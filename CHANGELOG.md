@@ -13,7 +13,7 @@
     - Bento: pastel tiles of different sizes, the step count leading.
     - Receipt: the period itemised like a till receipt, with a barcode drawn from your own days.
     - Poster: the month or year in big colour type, a bar for each day or month, and its records.
-  - Every month, and every year, opens with a different design, so each wrap looks new. You can swipe the card or pick another design, and your choice for that period is kept.
+  - Every month, and every year, opens with a different design, so each wrap looks new. You can swipe the card sideways or pick another design, and your choice for that period is kept. Scrolling up and down over the card scrolls the page.
   - Each design has its own thought written from your numbers, so the cards don't repeat one line. A year has its own lines ("You turned 0 into 442,249 steps. Next year, start from here.").
   - "What went well" and the figures are real: steps, goal days (counted from your first day with steps, so a year started in October isn't measured from January), streak, distance, sessions, best day or month, when you walk, climbing and time moving.
   - The page lists your wraps by year: each year's wrap, then its months.

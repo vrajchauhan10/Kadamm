@@ -4084,9 +4084,16 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         java.util.function.IntConsumer pick=ns->{int n=((ns%Wrap.STYLES.length)+Wrap.STYLES.length)%Wrap.STYLES.length;ks.edit().putInt("wrapStyle_"+per,n).apply();int y=scroller.getScrollY();wrapSlide=ns>style?1:-1;
             // Rebuilt after the touch that asked for it has finished: rebuilding inside it removed the views Android was still dispatching to.
             scroller.post(()->{if(!"Wraps".equals(page))return;renderPageNow();scroller.post(()->scroller.scrollTo(0,y));});};
-        float[] downX={0};box.setOnTouchListener((v,e)->{if(e.getActionMasked()==MotionEvent.ACTION_DOWN){downX[0]=e.getX();v.getParent().requestDisallowInterceptTouchEvent(true);return true;}
-            if(e.getActionMasked()==MotionEvent.ACTION_MOVE){iv.setTranslationX((e.getX()-downX[0])*.6f);return true;}
-            if(e.getActionMasked()==MotionEvent.ACTION_UP||e.getActionMasked()==MotionEvent.ACTION_CANCEL){float dx=e.getX()-downX[0];if(Math.abs(dx)>dp(60))pick.accept(style+(dx<0?1:-1));else iv.animate().translationX(0).setDuration(150).start();return true;}return false;});
+        // Sideways drags change the design; up and down are left to the page, so it still scrolls over the card.
+        float[] down={0,0};boolean[] side={false};int slop=android.view.ViewConfiguration.get(this).getScaledTouchSlop();
+        box.setOnTouchListener((v,e)->{switch(e.getActionMasked()){
+            case MotionEvent.ACTION_DOWN:down[0]=e.getX();down[1]=e.getY();side[0]=false;return true;
+            case MotionEvent.ACTION_MOVE:{float dx=e.getX()-down[0],dy=e.getY()-down[1];
+                if(!side[0]&&Math.abs(dx)>slop*2&&Math.abs(dx)>Math.abs(dy)*1.3f){side[0]=true;v.getParent().requestDisallowInterceptTouchEvent(true);}
+                if(side[0])iv.setTranslationX(dx*.6f);return true;}
+            case MotionEvent.ACTION_UP:{float dx=e.getX()-down[0];if(side[0]&&Math.abs(dx)>dp(60))pick.accept(style+(dx<0?1:-1));else iv.animate().translationX(0).setDuration(150).start();side[0]=false;return true;}
+            case MotionEvent.ACTION_CANCEL:iv.animate().translationX(0).setDuration(150).start();side[0]=false;return true;}
+            return false;});
         // Dots: which of the designs this is.
         LinearLayout dots=row();dots.setGravity(Gravity.CENTER);LinearLayout.LayoutParams dsp=lp(-1,18);dsp.topMargin=dp(8);content.addView(dots,dsp);
         for(int i=0;i<Wrap.STYLES.length;i++){View d0=new View(this);d0.setBackground(shape(i==style?lime:line,4));LinearLayout.LayoutParams dp0=lp(i==style?18:7,7);dp0.leftMargin=dp(3);dp0.rightMargin=dp(3);dots.addView(d0,dp0);}
