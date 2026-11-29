@@ -42,7 +42,7 @@ public class StepsWidget extends AppWidgetProvider {
         RemoteViews views=new RemoteViews(c.getPackageName(),R.layout.widget_steps);
         views.setImageViewBitmap(R.id.widget_ring,ring(c,data?steps:-1,goal,Math.min(1f,minutes/(float)Math.max(1,moveGoal))));
         views.setTextViewText(R.id.widget_caption,data?String.format(Locale.US,"of %,d · %d move min",goal,minutes):"Open Kadamm to set up steps");
-        views.setOnClickPendingIntent(R.id.widget_root,PendingIntent.getActivity(c,5,new Intent(c,MainActivity.class),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE));
+        views.setOnClickPendingIntent(R.id.widget_root,PendingIntent.getActivity(c,5,Reminders.launch(c),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE));
         for(int id:ids)manager.updateAppWidget(id,views);
     }
 

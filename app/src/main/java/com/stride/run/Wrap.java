@@ -37,7 +37,8 @@ final class Wrap {
         String label, shortLabel, prevName; boolean year;
         long steps, prevSteps, bestSteps; double km, prevKm, climb; long ms;
         int days, goalDays, activeDays, streak, sessions, bestIndex = -1, goal;
-        String bestText = "", personality = "", comparison = "";
+        String bestText = "", personality = "", comparison = "", thought = "", strongestDay = "";
+        double longestKm; List<String> highlights = new ArrayList<>();
         long[] series = new long[0]; String[] seriesLabels = new String[0];
         long[] groups = new long[0]; String[] groupLabels = new String[0]; int bestGroup = -1;
         boolean empty() { return steps <= 0 && sessions == 0; }
@@ -77,7 +78,7 @@ final class Wrap {
         for (int i = 0; i < hist.length(); i++) {
             JSONObject o = hist.optJSONObject(i); if (o == null || Insights.vehicle(o)) continue; String day = o.optString("day", "");
             if (day.startsWith(period)) {
-                d.sessions++; d.km += o.optDouble("distanceKm", 0); d.ms += o.optLong("durationMs", 0); d.climb += o.optDouble("elevGainM", 0);
+                d.sessions++; d.longestKm = Math.max(d.longestKm, o.optDouble("distanceKm", 0)); d.km += o.optDouble("distanceKm", 0); d.ms += o.optLong("durationMs", 0); d.climb += o.optDouble("elevGainM", 0);
                 long st = o.optLong("startTimeMs", o.optLong("id", 0)); if (st > 0) { Calendar cal = Calendar.getInstance(); cal.setTimeInMillis(st); startHours[cal.get(Calendar.HOUR_OF_DAY)]++; }
             } else if (day.startsWith(prevKey)) d.prevKm += o.optDouble("distanceKm", 0);
         }
@@ -93,8 +94,10 @@ final class Wrap {
             for (int i = 0; i < 12; i++) { mc.set(y, i, 1); d.seriesLabels[i] = new SimpleDateFormat("MMM", Locale.getDefault()).format(mc.getTime()); }
             d.groups = d.series; d.groupLabels = d.seriesLabels;
         } else {
-            d.series = new long[daily.size()]; d.seriesLabels = new String[daily.size()];
-            for (int i = 0; i < daily.size(); i++) { d.series[i] = daily.get(i); d.seriesLabels[i] = String.valueOf(i + 1); }
+            // Today is still going: it's in the totals but not on the line, where its half-day would look like a fall.
+            int upto = daily.size() - (dayKeys.size() > 0 && dayKeys.get(dayKeys.size() - 1).equals(today) && daily.size() > 1 ? 1 : 0);
+            d.series = new long[upto]; d.seriesLabels = new String[upto];
+            for (int i = 0; i < upto; i++) { d.series[i] = daily.get(i); d.seriesLabels[i] = String.valueOf(i + 1); }
             // Weeks of the month, Monday to Sunday.
             List<Long> wk = new ArrayList<>(); long cur = 0; int count = 0;
             Calendar cal = (Calendar) start.clone();
@@ -117,7 +120,37 @@ final class Wrap {
             d.personality = who + ": most steps " + hour(at) + "–" + hour(at + 2) + ".";
         }
         d.comparison = compare(d.km);
+        // Strongest weekday: the highest average over days that had steps.
+        double[] wsum = new double[8]; int[] wn = new int[8]; Calendar wc = (Calendar) start.clone();
+        for (int i = 0; i < daily.size(); i++) { if (daily.get(i) > 0) { int dw = wc.get(Calendar.DAY_OF_WEEK); wsum[dw] += daily.get(i); wn[dw]++; } wc.add(Calendar.DAY_OF_YEAR, 1); }
+        int bw = -1; double bv = 0; for (int i = 1; i <= 7; i++) if (wn[i] >= 2 && wsum[i] / wn[i] > bv) { bv = wsum[i] / wn[i]; bw = i; }
+        if (bw > 0) { Calendar t = Calendar.getInstance(); t.set(Calendar.DAY_OF_WEEK, bw); d.strongestDay = new SimpleDateFormat("EEEE", Locale.getDefault()).format(t.getTime()) + "s"; }
+        d.thought = thought(d); highlights(d);
         return d;
+    }
+
+    /** One line written from the period's own numbers: the most remarkable thing about it, said to keep you going. */
+    static String thought(Data d) {
+        String span = d.year ? "this year" : "this month"; int pct = d.changePct(); double rate = d.days > 0 ? d.goalDays / (double) d.days : 0;
+        if (d.streak >= 14) return d.streak + " days in a row on goal. That isn't luck any more. That's who you are now.";
+        if (pct != Integer.MIN_VALUE && pct >= 15 && d.prevSteps > 0) return pct + "% more steps than " + d.prevName + ". You didn't find time to move. You made it.";
+        if (rate >= .7) return d.goalDays + " of " + d.days + " days on goal. Small steps, kept every day, become big change.";
+        if (d.km >= 42.2) return String.format(Locale.US, "%.0f km on your own feet: %.1f marathons, one ordinary day at a time.", d.km, d.km / 42.195);
+        if (d.days > 0 && d.activeDays >= d.days / 2) return "You showed up on " + d.activeDays + " of " + d.days + " days. Showing up is the whole secret.";
+        if (pct != Integer.MIN_VALUE && pct < 0 && d.prevSteps > 0) return "Quieter than " + d.prevName + ", and that's alright. Rest is part of the road. The next step is still yours.";
+        return "Every step " + span + " was a choice for yourself. Keep choosing it.";
+    }
+    /** What went well, best first: up to three short lines. */
+    private static void highlights(Data d) {
+        List<String> h = d.highlights;
+        if (d.year && d.bestGroup >= 0 && d.groups[d.bestGroup] > 0) h.add("Best month: " + d.groupLabels[d.bestGroup] + ", " + compact(d.groups[d.bestGroup]) + " steps");
+        if (d.streak >= 3) h.add(d.streak + "-day goal streak");
+        if (d.bestIndex >= 0 && d.bestSteps > 0) h.add("Best day: " + d.bestText + ", " + String.format(Locale.US, "%,d", d.bestSteps) + " steps");
+        if (d.longestKm >= 1) h.add(String.format(Locale.US, "Longest session: %.1f km", d.longestKm));
+        if (!d.strongestDay.isEmpty()) h.add(d.strongestDay + " were your strongest days");
+        if (d.climb >= 30) h.add(String.format(Locale.US, "Climbed %,d m", Math.round(d.climb)));
+        if (d.activeDays > 0) h.add(d.activeDays + " active days (5,000+ steps)");
+        while (h.size() > 3) h.remove(h.size() - 1);
     }
     private static String hour(int h) { h = ((h % 24) + 24) % 24; return (h % 12 == 0 ? 12 : h % 12) + (h < 12 ? " am" : " pm"); }
 
@@ -136,13 +169,17 @@ final class Wrap {
     // ---- Drawing ----
     private static final int W = 1080, H = 1920;
     private static float U = W / 240f;
-    private static final class Pal { int bg, surface, raised, accent, accent2, text, muted, line; }
+    private static final class Pal { int bgTop, bgBottom, surface, text, muted, line; int[] hues; boolean dark; }
+    /** Soft, many-coloured: Kadamm's blue with the purple, teal, orange, green and pink of its tiles, never a wall of one colour. */
     private static Pal pal(boolean dark) {
-        Pal p = new Pal();
-        if (dark) { p.bg = Color.rgb(11, 11, 13); p.surface = Color.rgb(22, 22, 25); p.raised = Color.rgb(36, 36, 40); p.accent = Color.rgb(77, 144, 254); p.accent2 = Color.rgb(168, 199, 250); p.text = Color.rgb(245, 245, 247); p.muted = Color.rgb(154, 160, 166); p.line = Color.rgb(44, 44, 48); }
-        else { p.bg = Color.rgb(247, 247, 248); p.surface = Color.WHITE; p.raised = Color.rgb(239, 239, 241); p.accent = Color.rgb(26, 115, 232); p.accent2 = Color.rgb(94, 151, 246); p.text = Color.rgb(11, 11, 13); p.muted = Color.rgb(95, 99, 104); p.line = Color.rgb(227, 227, 230); }
+        Pal p = new Pal(); p.dark = dark;
+        if (dark) { p.bgTop = Color.rgb(11, 11, 13); p.bgBottom = Color.rgb(21, 19, 40); p.surface = Color.argb(150, 32, 32, 40); p.text = Color.rgb(245, 245, 247); p.muted = Color.rgb(154, 160, 166); p.line = Color.rgb(48, 48, 56);
+            p.hues = new int[]{Color.rgb(138, 180, 248), Color.rgb(197, 138, 249), Color.rgb(120, 217, 236), Color.rgb(252, 173, 112), Color.rgb(129, 201, 149), Color.rgb(255, 139, 203)}; }
+        else { p.bgTop = Color.rgb(244, 247, 255); p.bgBottom = Color.rgb(251, 245, 255); p.surface = Color.argb(200, 255, 255, 255); p.text = Color.rgb(11, 11, 13); p.muted = Color.rgb(95, 99, 104); p.line = Color.rgb(227, 227, 233);
+            p.hues = new int[]{Color.rgb(26, 115, 232), Color.rgb(147, 52, 230), Color.rgb(18, 158, 175), Color.rgb(232, 113, 10), Color.rgb(30, 142, 62), Color.rgb(208, 24, 132)}; }
         return p;
     }
+    private static int hue(Pal p, int i) { return p.hues[((i % p.hues.length) + p.hues.length) % p.hues.length]; }
     private static Typeface regular, medium, vibes, paris;
     private static void fonts(Context c) {
         if (regular != null) return;
@@ -155,10 +192,15 @@ final class Wrap {
     private static void text(Canvas c, String s, float xU, float yU, int color, float sizeU, boolean bold) { c.drawText(s, xU * U, yU * U, tp(color, sizeU, bold)); }
     private static void textRight(Canvas c, String s, float xU, float yU, int color, float sizeU, boolean bold) { TextPaint p = tp(color, sizeU, bold); p.setTextAlign(Paint.Align.RIGHT); c.drawText(s, xU * U, yU * U, p); }
     private static void spaced(Canvas c, String s, float xU, float yU, int color, float sizeU, boolean right) { TextPaint p = tp(color, sizeU, false); p.setLetterSpacing(.14f); if (right) p.setTextAlign(Paint.Align.RIGHT); c.drawText(s, xU * U, yU * U, p); }
+    /** Text filled with a colour sweep (blue into purple), for the one big number on a card. */
+    private static void gradientText(Canvas c, String s, float xU, float yU, float sizeU, int from, int to) {
+        TextPaint p = tp(from, sizeU, true); float w = p.measureText(s);
+        p.setShader(new android.graphics.LinearGradient(xU * U, 0, xU * U + w, 0, from, to, android.graphics.Shader.TileMode.CLAMP)); c.drawText(s, xU * U, yU * U, p);
+    }
     /** Wrapped text from the top-left; returns its height in units. */
     private static float para(Canvas c, String s, float xU, float yU, float wU, int color, float sizeU, boolean bold) {
         if (s == null || s.isEmpty()) return 0;
-        StaticLayout l = StaticLayout.Builder.obtain(s, 0, s.length(), tp(color, sizeU, bold), (int) (wU * U)).setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(0, 1.1f).build();
+        StaticLayout l = StaticLayout.Builder.obtain(s, 0, s.length(), tp(color, sizeU, bold), (int) (wU * U)).setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(0, 1.12f).build();
         c.save(); c.translate(xU * U, yU * U); l.draw(c); c.restore(); return l.getHeight() / U;
     }
     private static void round(Canvas c, float l, float t, float r, float b, float radU, int color) { Paint p = new Paint(Paint.ANTI_ALIAS_FLAG); p.setColor(color); c.drawRoundRect(new RectF(l * U, t * U, r * U, b * U), radU * U, radU * U, p); }
@@ -168,11 +210,48 @@ final class Wrap {
     private static String km(double v) { return v >= 100 ? String.format(Locale.US, "%,d km", Math.round(v)) : String.format(Locale.US, "%.1f km", v); }
     private static String change(Data d) { int p = d.changePct(); return p == Integer.MIN_VALUE ? "—" : (p >= 0 ? "+" : "") + p + "%"; }
 
+    /** A soft page: a gentle top-to-bottom wash and two blurred colour glows in the corners. */
+    private static void background(Canvas c, Pal p) {
+        Paint g = new Paint(); g.setShader(new android.graphics.LinearGradient(0, 0, 0, H, p.bgTop, p.bgBottom, android.graphics.Shader.TileMode.CLAMP)); c.drawRect(0, 0, W, H, g);
+        float a = p.dark ? .22f : .16f;
+        glow(c, W * .95f, H * .08f, W * .75f, alpha(hue(p, 1), a)); glow(c, W * .02f, H * .62f, W * .7f, alpha(hue(p, 2), a * .85f)); glow(c, W * .9f, H * .95f, W * .6f, alpha(hue(p, 0), a * .7f));
+    }
+    private static void glow(Canvas c, float x, float y, float r, int color) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG); p.setShader(new android.graphics.RadialGradient(x, y, r, color, alpha(color, 0), android.graphics.Shader.TileMode.CLAMP)); c.drawCircle(x, y, r, p);
+    }
+    private static void labelRow(Canvas c, Data d, Pal p) {
+        spaced(c, d.year ? "YOUR YEAR" : d.label, 16, 30, p.muted, 10, false);
+        spaced(c, d.year ? d.label : "WRAP", 224, 30, hue(p, 0), 10, true);
+    }
+    /** The thought, with a coloured bar beside it; returns its height. */
+    private static float thoughtBlock(Canvas c, Data d, Pal p, float y, float sizeU) {
+        float h = para(c, d.thought, 24, y, 200, p.text, sizeU, true);
+        Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG); bar.setShader(new android.graphics.LinearGradient(0, y * U, 0, (y + h) * U, hue(p, 0), hue(p, 1), android.graphics.Shader.TileMode.CLAMP));
+        c.drawRoundRect(new RectF(16 * U, (y + 1) * U, 18.5f * U, (y + h - 1) * U), U, U, bar); return h;
+    }
+    /** "What went well": coloured dots, one line each; returns the height used. */
+    private static float highlightsBlock(Canvas c, Data d, Pal p, float y) {
+        if (d.highlights.isEmpty()) return 0;
+        spaced(c, "WHAT WENT WELL", 16, y + 8, p.muted, 8.5f, false); float yy = y + 16;
+        Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
+        for (int i = 0; i < d.highlights.size(); i++) {
+            dot.setColor(hue(p, i + 2)); c.drawCircle(20 * U, (yy + 6.5f) * U, 3 * U, dot);
+            text(c, d.highlights.get(i), 28, yy + 10, p.text, 11, false); yy += 17;
+        }
+        return yy - y;
+    }
+    /** Four small figures in a row on a frosted strip. */
+    private static void statStrip(Canvas c, Data d, Pal p, float y) {
+        round(c, 16, y, 224, y + 44, 12, p.surface);
+        String[][] s = {{compact(d.steps), "steps"}, {d.goalDays + "/" + d.days, "goal days"}, {km(d.km), "in sessions"}, {change(d), "vs " + d.prevName}};
+        for (int i = 0; i < 4; i++) { float x = 24 + i * 52; text(c, s[i][0], x, y + 20, i == 3 ? hue(p, 4) : p.text, 12.5f, true); text(c, s[i][1], x, y + 34, p.muted, 8.5f, false); }
+    }
+
     /** The footer every card shares: the wordmark and the maker's signature. */
-    private static void footer(Canvas c, int wordmark, int sig, int rule) {
-        Paint lp = new Paint(); lp.setColor(rule); lp.setStrokeWidth(Math.max(1, U * .4f)); c.drawLine(16 * U, 405 * U, 224 * U, 405 * U, lp);
-        spaced(c, "KADAMM", 16, 418, wordmark, 10, false);
-        TextPaint a = tp(sig, 14, false); a.setTypeface(vibes); TextPaint v = tp(sig, 15, false); v.setTypeface(paris);
+    private static void footer(Canvas c, Pal p) {
+        Paint lp = new Paint(); lp.setColor(p.line); lp.setStrokeWidth(Math.max(1, U * .4f)); c.drawLine(16 * U, 405 * U, 224 * U, 405 * U, lp);
+        spaced(c, "KADAMM", 16, 418, hue(p, 0), 10, false);
+        TextPaint a = tp(p.muted, 14, false); a.setTypeface(vibes); TextPaint v = tp(p.muted, 15, false); v.setTypeface(paris);
         String by = Maker.by(), vv = Maker.v(); float wv = v.measureText(vv), x = 224 * U - wv;
         c.drawText(vv, x, 419 * U, v); a.setTextAlign(Paint.Align.RIGHT); c.drawText(by, x - U, 419 * U, a);
     }
@@ -181,23 +260,18 @@ final class Wrap {
         fonts(ctx); U = W / 240f;
         Bitmap b = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888); Canvas c = new Canvas(b);
         // Drawn in a 240 × 426.7 unit space (U = 4.5 px), so every style lays out the same at story size.
-        if (style == 0) nightLine(c, d, pal(dark));
-        else if (style == 1) editorial(c, d, pal(dark), dark);
-        else capsule(c, d, pal(dark), dark);
-        return b;
+        Pal p = pal(dark); background(c, p);
+        if (style == 0) nightLine(c, d, p); else if (style == 1) editorial(c, d, p); else capsule(c, d, p);
+        footer(c, p); return b;
     }
 
-    // A: your period as one line, with the goal dotted across and the best point marked.
+    // A: your period as one line in a colour sweep, the goal dotted across, the best point marked.
     private static void nightLine(Canvas c, Data d, Pal p) {
-        c.drawColor(p.bg);
-        spaced(c, d.year ? "YOUR YEAR" : d.shortLabel.toUpperCase(Locale.getDefault()), 16, 30, p.muted, 10, false);
-        spaced(c, d.year ? d.label : d.label.substring(d.label.lastIndexOf(' ') + 1), 224, 30, p.muted, 10, true);
-        text(c, d.year ? big(d.steps) : String.format(Locale.US, "%,d", d.steps), 16, 78, p.text, d.year && d.steps >= 1_000_000 ? 30 : 42, true);
-        text(c, d.year ? "steps this year" : "steps this month", 16, 94, p.muted, 11, false);
-        // The line
-        float l = 16, r = 224, t = 112, btm = 222; long max = 1; for (long v : d.series) max = Math.max(max, v);
-        long goalLine = d.year ? 0 : d.goal; max = Math.max(max, goalLine);
-        int n = d.series.length;
+        labelRow(c, d, p);
+        gradientText(c, d.year ? big(d.steps) : String.format(Locale.US, "%,d", d.steps), 16, 72, d.year && d.steps >= 1_000_000 ? 30 : 40, hue(p, 0), hue(p, 1));
+        text(c, d.year ? "steps this year" : "steps in " + d.shortLabel, 16, 86, p.muted, 11, false);
+        float l = 16, r = 224, t = 98, btm = 176; long max = 1; for (long v : d.series) max = Math.max(max, v);
+        long goalLine = d.year ? 0 : d.goal; max = Math.max(max, goalLine); int n = d.series.length;
         if (n >= 2) {
             Path line = new Path(), area = new Path(); float px = 0, py = 0;
             for (int i = 0; i < n; i++) {
@@ -207,73 +281,87 @@ final class Wrap {
                 px = x; py = y;
             }
             area.lineTo(r * U, btm * U); area.close();
-            Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG); fill.setColor(alpha(p.accent, .14f)); c.drawPath(area, fill);
-            if (goalLine > 0) { Paint g = new Paint(Paint.ANTI_ALIAS_FLAG); g.setColor(alpha(p.accent2, .7f)); g.setStrokeWidth(U * .5f); g.setStyle(Paint.Style.STROKE); g.setPathEffect(new DashPathEffect(new float[]{3 * U, 4 * U}, 0)); float gy = (btm - (btm - t) * goalLine / (float) max) * U; c.drawLine(l * U, gy, r * U, gy, g); }
-            Paint s = new Paint(Paint.ANTI_ALIAS_FLAG); s.setColor(p.accent); s.setStyle(Paint.Style.STROKE); s.setStrokeWidth(2.4f * U); s.setStrokeCap(Paint.Cap.ROUND); c.drawPath(line, s);
+            Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG); fill.setShader(new android.graphics.LinearGradient(0, t * U, 0, btm * U, alpha(hue(p, 1), .22f), alpha(hue(p, 0), 0), android.graphics.Shader.TileMode.CLAMP)); c.drawPath(area, fill);
+            if (goalLine > 0) { Paint g = new Paint(Paint.ANTI_ALIAS_FLAG); g.setColor(alpha(p.muted, .6f)); g.setStrokeWidth(U * .5f); g.setStyle(Paint.Style.STROKE); g.setPathEffect(new DashPathEffect(new float[]{3 * U, 4 * U}, 0)); float gy = (btm - (btm - t) * goalLine / (float) max) * U; c.drawLine(l * U, gy, r * U, gy, g); }
+            Paint s = new Paint(Paint.ANTI_ALIAS_FLAG); s.setStyle(Paint.Style.STROKE); s.setStrokeWidth(2.4f * U); s.setStrokeCap(Paint.Cap.ROUND);
+            s.setShader(new android.graphics.LinearGradient(l * U, 0, r * U, 0, new int[]{hue(p, 0), hue(p, 1), hue(p, 5)}, null, android.graphics.Shader.TileMode.CLAMP)); c.drawPath(line, s);
             int bi = d.year ? d.bestGroup : d.bestIndex;
-            if (bi >= 0 && bi < n) { Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG); dot.setColor(p.accent2); c.drawCircle((l + (r - l) * bi / (n - 1f)) * U, (btm - (btm - t) * d.series[bi] / (float) max) * U, 4.5f * U, dot); }
+            if (bi >= 0 && bi < n) { float bx = (l + (r - l) * bi / (n - 1f)) * U, by = (btm - (btm - t) * d.series[bi] / (float) max) * U; Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG); dot.setColor(alpha(hue(p, 3), .3f)); c.drawCircle(bx, by, 8 * U, dot); dot.setColor(hue(p, 3)); c.drawCircle(bx, by, 4 * U, dot); }
         }
-        String peak = d.year ? (d.bestGroup >= 0 ? "Best month: " + d.seriesLabels[d.bestGroup] + " · " + compact(d.groups[d.bestGroup]) + " steps" : "")
-                : (d.bestIndex >= 0 ? "Best day: " + d.bestText + " · " + String.format(Locale.US, "%,d", d.bestSteps) + " steps" : "");
-        text(c, peak, 16, 236, p.accent2, 11, false);
-        // Tiles
-        String[][] tiles = {{"Goal days", d.goalDays + " of " + d.days}, {"Distance", km(d.km)}, {"Sessions", String.valueOf(d.sessions)}, {"vs " + d.prevName, change(d)}};
-        for (int i = 0; i < 4; i++) {
-            float x = 16 + (i % 2) * 106, y = 248 + (i / 2) * 46; round(c, x, y, x + 102, y + 40, 10, p.surface);
-            text(c, tiles[i][0], x + 9, y + 15, p.muted, 9.5f, false); text(c, tiles[i][1], x + 9, y + 32, i == 3 ? p.accent : p.text, 14, true);
-        }
-        float h = para(c, d.personality, 16, 348, 208, p.muted, 11, false);
-        para(c, d.comparison.isEmpty() ? "" : "Sessions covered " + km(d.km) + ". " + d.comparison, 16, 350 + h, 208, p.muted, 11, false);
-        footer(c, p.accent, p.muted, p.line);
+        float y = 194; y += thoughtBlock(c, d, p, y, 13) + 10;
+        y += highlightsBlock(c, d, p, y) + 6;
+        statStrip(c, d, p, Math.min(y, 352));
     }
 
-    // B: a magazine page: one headline fact in a blue block, the rest set clean beneath it.
-    private static void editorial(Canvas c, Data d, Pal p, boolean dark) {
-        c.drawColor(p.bg); int blue = Color.rgb(26, 115, 232), onBlue = Color.WHITE, onBlueMuted = Color.rgb(210, 227, 252);
-        Paint bp = new Paint(Paint.ANTI_ALIAS_FLAG); bp.setColor(blue); Path blk = new Path();
-        blk.addRoundRect(new RectF(0, 0, W, 196 * U), new float[]{0, 0, 0, 0, 22 * U, 22 * U, 22 * U, 22 * U}, Path.Direction.CW); c.drawPath(blk, bp);
-        spaced(c, "KADAMM · " + d.label, 16, 30, onBlueMuted, 10, false);
+    // B: a magazine page: one headline fact on a soft colour panel, a thought, the figures and what went well.
+    private static void editorial(Canvas c, Data d, Pal p) {
+        Paint bp = new Paint(Paint.ANTI_ALIAS_FLAG); float a = p.dark ? .3f : .14f;
+        bp.setShader(new android.graphics.LinearGradient(0, 0, W, 170 * U, alpha(hue(p, 0), a), alpha(hue(p, 1), a), android.graphics.Shader.TileMode.CLAMP));
+        Path blk = new Path(); blk.addRoundRect(new RectF(0, 0, W, 168 * U), new float[]{0, 0, 0, 0, 24 * U, 24 * U, 24 * U, 24 * U}, Path.Direction.CW); c.drawPath(blk, bp);
+        labelRow(c, d, p);
         boolean useKm = d.km >= 1;
-        text(c, useKm ? "You covered" : "You took", 16, 70, onBlue, 15, false);
-        text(c, useKm ? km(d.km) : compact(d.steps), 16, 122, onBlue, 50, true);
-        para(c, useKm ? (d.comparison.isEmpty() ? "in your Kadamm sessions." : "in sessions. " + d.comparison) : "steps, every one counted.", 16, 134, 208, onBlueMuted, 12, false);
-        String[][] g = {{compact(d.steps), "steps"}, {String.valueOf(d.goalDays), "goal days"}, {String.valueOf(d.streak), d.streak == 1 ? "day streak" : "day streak, longest"}, {change(d), "vs " + d.prevName}};
-        for (int i = 0; i < 4; i++) {
-            float x = 16 + (i % 2) * 108, y = 236 + (i / 2) * 58;
-            text(c, g[i][0], x, y, i == 3 ? p.accent : p.text, 24, true); text(c, g[i][1], x, y + 16, p.muted, 11, false);
-        }
-        Paint lp = new Paint(); lp.setColor(p.line); lp.setStrokeWidth(Math.max(1, U * .4f)); c.drawLine(16 * U, 330 * U, 224 * U, 330 * U, lp);
-        float h = para(c, d.personality, 16, 338, 208, p.muted, 11, false);
-        String bestLine = d.year ? (d.bestGroup >= 0 ? "Best month: " + d.seriesLabels[d.bestGroup] + "." : "") : (d.bestIndex >= 0 ? "Best day: " + d.bestText + ", " + String.format(Locale.US, "%,d", d.bestSteps) + " steps." : "");
-        para(c, bestLine, 16, 342 + h, 208, p.muted, 11, false);
-        footer(c, p.accent, p.muted, p.line);
+        text(c, useKm ? "You covered" : "You took", 16, 62, p.text, 15, false);
+        gradientText(c, useKm ? km(d.km) : compact(d.steps), 16, 108, 46, hue(p, 0), hue(p, 1));
+        para(c, useKm ? (d.comparison.isEmpty() ? "in your Kadamm sessions." : "in sessions. " + d.comparison) : "steps, every one counted.", 16, 118, 208, p.muted, 11.5f, false);
+        float y = 182; y += thoughtBlock(c, d, p, y, 14) + 12;
+        String[][] g = {{compact(d.steps), "steps"}, {String.valueOf(d.goalDays), "goal days"}, {String.valueOf(d.streak), "best streak"}, {change(d), "vs " + d.prevName}};
+        for (int i = 0; i < 4; i++) { float x = 16 + i * 53; text(c, g[i][0], x, y + 18, hue(p, i == 3 ? 4 : i), 17, true); text(c, g[i][1], x, y + 31, p.muted, 9, false); }
+        y += 40; Paint lp = new Paint(); lp.setColor(p.line); lp.setStrokeWidth(Math.max(1, U * .4f)); c.drawLine(16 * U, y * U, 224 * U, y * U, lp);
+        y += 4; y += highlightsBlock(c, d, p, y) + 4;
+        if (y < 386) para(c, d.personality, 16, y, 208, p.muted, 10.5f, false);
     }
 
-    // C: each week (or month) as a capsule like the one in the Kadamm logo, filled by its steps.
-    private static void capsule(Canvas c, Data d, Pal p, boolean dark) {
-        int bg = dark ? p.bg : Color.rgb(26, 115, 232), ink = Color.WHITE, soft = dark ? p.muted : Color.rgb(210, 227, 252);
-        int track = dark ? p.raised : alpha(Color.WHITE, .2f), fill = dark ? p.accent : Color.WHITE, mark = dark ? p.accent2 : Color.rgb(11, 11, 13);
-        c.drawColor(bg);
-        spaced(c, d.label, 16, 30, soft, 10, false);
-        int n = d.groups.length; String[] words = {"Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"};
-        String head = d.year ? "Twelve months, twelve capsules." : (n <= 12 ? words[n] : String.valueOf(n)) + " weeks, " + (n <= 12 ? words[n].toLowerCase(Locale.US) : String.valueOf(n)) + " capsules.";
-        float hh = para(c, head, 16, 42, 208, ink, 24, true);
-        long max = 1; for (long v : d.groups) max = Math.max(max, v);
-        float top = 50 + hh, avail = 300 - top, rowH = Math.min(30, avail / Math.max(1, n)), capH = Math.min(20, rowH * .7f);
+    // C: each week (or month) as a capsule like the logo's, each in its own colour, filled by its steps.
+    private static void capsule(Canvas c, Data d, Pal p) {
+        labelRow(c, d, p);
+        float y = 42; y += thoughtBlock(c, d, p, y, 14.5f) + 10;
+        int n = d.groups.length; long max = 1; for (long v : d.groups) max = Math.max(max, v);
+        float avail = 268 - y, rowH = Math.min(26, avail / Math.max(1, n)), capH = Math.min(16, rowH * .68f);
         for (int i = 0; i < n; i++) {
-            float y = top + i * rowH, cy = y + capH / 2;
-            text(c, d.year ? d.groupLabels[i] : "Week " + (i + 1), 16, cy + 3.5f, soft, d.year ? 9.5f : 10.5f, false);
-            float l = 56, r = 182; round(c, l, y, r, y + capH, capH / 2, track);
-            float w = Math.max(capH, (r - l) * d.groups[i] / (float) max); round(c, l, y, l + w, y + capH, capH / 2, fill);
-            if (i == d.bestGroup) { Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG); dot.setColor(mark); c.drawCircle((l + w - capH / 2) * U, cy * U, capH * .16f * U, dot); }
-            textRight(c, compact(d.groups[i]), 224, cy + 3.5f, ink, d.year ? 9.5f : 10.5f, true);
+            float ry = y + i * rowH, cy = ry + capH / 2; int col = hue(p, i);
+            text(c, d.year ? d.groupLabels[i] : "Week " + (i + 1), 16, cy + 3.5f, p.muted, d.year ? 9 : 10, false);
+            float l = 54, r = 186; round(c, l, ry, r, ry + capH, capH / 2, alpha(col, p.dark ? .18f : .13f));
+            if (d.groups[i] > 0) { float w = Math.max(capH, (r - l) * d.groups[i] / (float) max); round(c, l, ry, l + w, ry + capH, capH / 2, col);
+                if (i == d.bestGroup) { Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG); dot.setColor(Color.WHITE); c.drawCircle((l + w - capH / 2) * U, cy * U, capH * .18f * U, dot); } }
+            textRight(c, d.groups[i] > 0 ? compact(d.groups[i]) : "—", 224, cy + 3.5f, d.groups[i] > 0 ? p.text : p.muted, d.year ? 9 : 10, true);
         }
-        float by = 330;
-        text(c, "Total", 16, by, soft, 10, false); text(c, d.year ? big(d.steps) : String.format(Locale.US, "%,d", d.steps), 16, by + 20, ink, d.year && d.steps >= 1_000_000 ? 16 : 20, true);
-        textRight(c, d.year ? "Best month" : "Best week", 224, by, soft, 10, false);
-        textRight(c, d.bestGroup >= 0 ? (d.year ? d.groupLabels[d.bestGroup] : "Week " + (d.bestGroup + 1)) : "—", 224, by + 20, ink, 20, true);
-        para(c, d.goalDays + " goal days · " + km(d.km) + " in " + d.sessions + (d.sessions == 1 ? " session" : " sessions") + " · " + change(d) + " vs " + d.prevName, 16, by + 32, 208, soft, 10.5f, false);
-        footer(c, ink, soft, dark ? p.line : alpha(Color.WHITE, .25f));
+        y = y + n * rowH + 14;
+        text(c, "Total", 16, y, p.muted, 9.5f, false); gradientText(c, d.year ? big(d.steps) : String.format(Locale.US, "%,d", d.steps), 16, y + 18, d.year && d.steps >= 1_000_000 ? 15 : 19, hue(p, 0), hue(p, 1));
+        textRight(c, d.year ? "Best month" : "Best week", 224, y, p.muted, 9.5f, false);
+        textRight(c, d.bestGroup >= 0 ? (d.year ? d.groupLabels[d.bestGroup] : "Week " + (d.bestGroup + 1)) : "—", 224, y + 18, hue(p, d.bestGroup), 19, true);
+        y += 28; y += highlightsBlock(c, d, p, y) + 4;
+        if (y < 384) para(c, d.personality, 16, y, 208, p.muted, 10.5f, false);
+    }
+
+    // ---- The wrap as a notification: last month's on the 1st, last year's on 1 January ----
+    static final String CHANNEL = "kadamm_wraps";
+    static void notifyIfDue(Context c) {
+        Calendar now = Calendar.getInstance(); if (now.get(Calendar.DAY_OF_MONTH) > 3 || now.get(Calendar.HOUR_OF_DAY) < 9) return;
+        Calendar last = (Calendar) now.clone(); last.add(Calendar.MONTH, -1);
+        post(c, new SimpleDateFormat("yyyy-MM", Locale.US).format(last.getTime()), 7601);
+        if (now.get(Calendar.MONTH) == Calendar.JANUARY) post(c, String.valueOf(now.get(Calendar.YEAR) - 1), 7602);
+    }
+    private static void post(Context c, String period, int id) {
+        android.content.SharedPreferences s = c.getSharedPreferences("kadamm_settings", Context.MODE_PRIVATE);
+        if (s.getBoolean("wrapSent_" + period, false)) return;
+        try {
+            Data d = of(c, period); if (d.empty()) { s.edit().putBoolean("wrapSent_" + period, true).apply(); return; }
+            Bitmap full = render(c, d, s.getInt("wrapStyle", 2), s.getBoolean("wrapDark", false));
+            Bitmap pic = Bitmap.createScaledBitmap(full, 540, 960, true); full.recycle();
+            android.app.NotificationManager nm = c.getSystemService(android.app.NotificationManager.class); if (nm == null) return;
+            if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new android.app.NotificationChannel(CHANNEL, "Month and year wraps", android.app.NotificationManager.IMPORTANCE_DEFAULT));
+            android.content.Intent open = Reminders.launch(c).putExtra("page", "Wraps").putExtra("wrapPeriod", period);
+            android.content.Intent share = Reminders.launch(c).putExtra("page", "Wraps").putExtra("wrapPeriod", period).putExtra("wrapShare", true);
+            int f = android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE;
+            String title = d.year ? "Your " + d.label + " wrap is ready" : "Your " + d.shortLabel + " wrap is ready";
+            String text = compact(d.steps) + " steps, " + d.goalDays + " goal days" + (d.km >= 1 ? ", " + km(d.km) + " in sessions" : "") + ". " + d.thought;
+            android.app.Notification.Builder b = android.os.Build.VERSION.SDK_INT >= 26 ? new android.app.Notification.Builder(c, CHANNEL) : new android.app.Notification.Builder(c);
+            b.setSmallIcon(R.drawable.ic_stat_kadamm).setColor(Color.rgb(26, 115, 232)).setContentTitle(title).setContentText(text)
+                .setLargeIcon(pic).setStyle(new android.app.Notification.BigPictureStyle().bigPicture(pic).setSummaryText(text))
+                .setContentIntent(android.app.PendingIntent.getActivity(c, id, open, f)).setAutoCancel(true)
+                .addAction(new android.app.Notification.Action.Builder(null, "Share", android.app.PendingIntent.getActivity(c, id + 10, share, f)).build());
+            nm.notify(id, b.build()); s.edit().putBoolean("wrapSent_" + period, true).apply();
+        } catch (Exception ignored) {}
     }
 
     /** Periods worth a wrap, newest first: months with data, then years with data. */

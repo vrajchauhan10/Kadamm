@@ -34,7 +34,7 @@ public class WeekWidget extends AppWidgetProvider {
         v.setTextViewText(R.id.ww_goal,data?(steps>=goal?String.format(Locale.US,"of %,d steps · goal reached",goal):String.format(Locale.US,"of %,d steps · %,d to go",goal,goal-steps)):"Open Kadamm to set up steps");
         v.setTextViewText(R.id.ww_more,String.format(Locale.US,"%.2f km  ·  %,d active kcal  ·  %d min",DaySteps.distanceToday(c)[0],DaySteps.activeKcalToday(c),minutes));
         v.setImageViewBitmap(R.id.ww_bars,bars(c,goal));
-        v.setOnClickPendingIntent(R.id.ww_root,PendingIntent.getActivity(c,8,new Intent(c,MainActivity.class),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE));
+        v.setOnClickPendingIntent(R.id.ww_root,PendingIntent.getActivity(c,8,Reminders.launch(c),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE));
         for(int id:ids)manager.updateAppWidget(id,v);
     }
     /** Monday-to-Sunday bars; goal days solid blue, today white. */

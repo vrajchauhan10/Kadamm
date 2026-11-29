@@ -223,7 +223,7 @@ public class RecorderService extends Service implements LocationListener, Sensor
             .setContentIntent(pi).setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false).setCategory("workout").build();
     }
     private Notification notification(String text){
-        Intent open=new Intent(this,MainActivity.class).putExtra("openLive",true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        Intent open=Reminders.launch(this).putExtra("openLive",true);
         PendingIntent pi=PendingIntent.getActivity(this,0,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         long now=SystemClock.elapsedRealtime(),ms=active&&!paused?elapsedBase+(now-runStart):prefs.getLong("elapsed",0);
         float km=prefs.getFloat("distance",0);long pace=km>=.05f?Math.round(ms/1000d/km):0;if(pace>3600)pace=0;

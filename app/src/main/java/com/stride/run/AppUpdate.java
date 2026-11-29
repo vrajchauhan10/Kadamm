@@ -108,7 +108,7 @@ final class AppUpdate {
             if(r==null)return;if(r.version.equals(s.getString("reminded",""))&&now-s.getLong("remindedAt",0)<REMIND_EVERY)return;
             s.edit().putString("reminded",r.version).putLong("remindedAt",now).apply();
             try{NotificationManager nm=c.getSystemService(NotificationManager.class);if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(new NotificationChannel(CHANNEL,"App updates",NotificationManager.IMPORTANCE_DEFAULT));
-                PendingIntent open=PendingIntent.getActivity(c,12,new Intent(c,MainActivity.class).putExtra("page","Profile").putExtra("offerUpdate",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+                PendingIntent open=PendingIntent.getActivity(c,12,Reminders.launch(c).putExtra("page","Profile").putExtra("offerUpdate",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
                 Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(c,CHANNEL):new Notification.Builder(c);
                 nm.notify(7311,b.setSmallIcon(R.drawable.ic_stat_kadamm).setContentTitle("Kadamm "+r.version+" is available").setContentText("You have "+current(c)+". Tap to update; your sessions and settings stay.").setContentIntent(open).setAutoCancel(true).build());}catch(Exception ignored){}
         });

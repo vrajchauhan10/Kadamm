@@ -70,14 +70,14 @@ final class Reminders {
         if(inactiveOn(c)&&inHours&&Messages.countToday(c,"move")<3&&lastMove>0&&now-lastMove>=after*60000L&&now-steps.getLong("inactiveNudgeAt",0)>=Math.max(2*after,60)*60000L){
             steps.edit().putLong("inactiveNudgeAt",now).apply();
             String span=after>=60&&after%60==0?(after==60?"an hour":after/60+" hours"):after+" minutes";
-            String[] m=Messages.pick(c,"move",Messages.MOVE,span);if(m!=null)post(c,32+Messages.countToday(c,"move"),m[0],Character.toUpperCase(m[1].charAt(0))+m[1].substring(1));
+            String[] m=Messages.pick(c,"move",Messages.MOVE,span);if(m!=null)postTo(c,32+Messages.countToday(c,"move"),m[0],Character.toUpperCase(m[1].charAt(0))+m[1].substring(1),"Today#sitting");
         }
     }
     /** The nightly session summary, with View (opens the day in History) and Share. */
     static void postSessions(Context c,String day,DaySummary d){
         String title="Today's sessions";String body=d.text("").trim();
-        PendingIntent view=PendingIntent.getActivity(c,71,new Intent(c,MainActivity.class).putExtra("page","DaySummary").putExtra("openDay",day),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent share=PendingIntent.getActivity(c,72,new Intent(c,MainActivity.class).putExtra("page","DaySummary").putExtra("openDay",day).putExtra("shareDay",day),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent view=PendingIntent.getActivity(c,71,Reminders.launch(c).putExtra("page","DaySummary").putExtra("openDay",day),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent share=PendingIntent.getActivity(c,72,Reminders.launch(c).putExtra("page","DaySummary").putExtra("openDay",day).putExtra("shareDay",day),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(c,CHANNEL):new Notification.Builder(c);
         b.setSmallIcon(R.drawable.ic_stat_kadamm).setColor(Color.rgb(26,115,232)).setContentTitle(title).setContentText(d.headline())
             .setStyle(new Notification.BigTextStyle().bigText(body)).setContentIntent(view).setAutoCancel(true)
@@ -107,7 +107,7 @@ final class Reminders {
         Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(c,"kadamm_live"):new Notification.Builder(c);
         b.setSmallIcon(R.drawable.ic_stat_kadamm).setColor(Color.rgb(26,115,232)).setContentTitle("Preview · Walking").setStyle(new Notification.DecoratedCustomViewStyle())
             .setCustomContentView(small).setCustomBigContentView(big).setAutoCancel(true).setShowWhen(false).setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setContentIntent(PendingIntent.getActivity(c,7,new Intent(c,MainActivity.class),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE));
+            .setContentIntent(PendingIntent.getActivity(c,7,Reminders.launch(c),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE));
         b.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(c,R.drawable.ic_pause),"Pause",null).build());
         b.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(c,R.drawable.ic_stop),"Finish",null).build());
         nm.notify(45,b.build());
@@ -135,8 +135,8 @@ final class Reminders {
             int[] l=look(sum.items.get(i).kind);big.setViewVisibility(rowIds[i],android.view.View.VISIBLE);
             big.setImageViewResource(icIds[i],l[0]);big.setInt(icIds[i],"setColorFilter",l[1]);big.setTextViewText(txIds[i],sum.items.get(i).text);
         }
-        PendingIntent open=PendingIntent.getActivity(c,6+id,new Intent(c,MainActivity.class).putExtra("page","Today"),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent walk=PendingIntent.getActivity(c,60+id,new Intent(c,MainActivity.class).putExtra("page","Today").putExtra("startWalk",true),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent open=PendingIntent.getActivity(c,6+id,Reminders.launch(c).putExtra("page","Today"),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent walk=PendingIntent.getActivity(c,60+id,Reminders.launch(c).putExtra("page","Today").putExtra("startWalk",true),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(c,CHANNEL):new Notification.Builder(c);
         b.setSmallIcon(R.drawable.ic_stat_kadamm).setColor(Color.rgb(26,115,232)).setContentTitle(prefix+sum.headline).setContentText(sum.text().replace("\n"," "))
             .setStyle(new Notification.DecoratedCustomViewStyle()).setCustomContentView(small).setCustomBigContentView(big).setContentIntent(open).setAutoCancel(true)
@@ -154,16 +154,19 @@ final class Reminders {
      * A Kadamm notification with today's progress built in: a step ring with the percentage as the large icon,
      * steps against the goal under the expanded text, and one-tap actions to open the app or start a walk.
      */
+    /** Opens Kadamm on the page a notification names, also when Kadamm is already running: without these flags Android
+     *  only brought the running app forward and dropped the page, so every notification landed on Home. */
+    static Intent launch(Context c){return new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);}
     static Notification.Builder rich(Context c,String channel,int id,String title,String text,String page,boolean walkAction){
         int goal=c.getSharedPreferences("kadamm_settings",Context.MODE_PRIVATE).getInt("stepGoal",10000);long steps=DaySteps.todayTotal(c);boolean done=steps>=goal;
-        PendingIntent open=PendingIntent.getActivity(c,6+id,new Intent(c,MainActivity.class).putExtra("page",page==null?"Today":page),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent open=PendingIntent.getActivity(c,6+id,Reminders.launch(c).putExtra("page",page==null?"Today":page),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(c,channel):new Notification.Builder(c);
         b.setSmallIcon(R.drawable.ic_stat_kadamm).setColor(done?Color.rgb(30,142,62):Color.rgb(26,115,232)).setContentTitle(title).setContentText(text)
             .setStyle(new Notification.BigTextStyle().bigText(text+String.format(Locale.US,"\n\n%,d of %,d steps today",steps,goal))).setContentIntent(open).setAutoCancel(true)
             .setLargeIcon(ring(c,steps,goal));
         if("Reports".equals(page))b.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(c,R.drawable.ic_chart),"Open report",open).build());
         else b.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(c,R.drawable.ic_home),"View today",open).build());
-        if(walkAction&&!done){PendingIntent walk=PendingIntent.getActivity(c,60+id,new Intent(c,MainActivity.class).putExtra("page","Today").putExtra("startWalk",true),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        if(walkAction&&!done){PendingIntent walk=PendingIntent.getActivity(c,60+id,Reminders.launch(c).putExtra("page","Today").putExtra("startWalk",true),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
             b.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(c,R.drawable.ic_walk),"Start a walk",walk).build());}
         return b;
     }
