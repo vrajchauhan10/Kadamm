@@ -6,17 +6,20 @@
   - Home is built once when the app opens, not three times.
   - Home is no longer rebuilt every minute while you're on it. A Health Connect sync now redraws only when something it brought in has changed. Its "synced at" time alone used to trigger a full rebuild, which made scrolling stutter for people with a lot of history.
 - Wraps: any month or year as a story-sized picture (1080 × 1920) to share or save, from Profile › Progress, the menu or Reports.
-  - Three styles:
-    - Night line: your days as one line in a colour sweep, with the goal dotted across and the best day marked.
+  - Six designs, each in Light and Dark on a soft multi-colour wash (Kadamm's blue with purple, teal, orange, green and pink):
+    - Night line: your days as one line in a colour sweep, the goal dotted across, the best day marked.
     - Editorial: one headline fact on a soft colour panel.
-    - Capsule: each week (or each month of a year) as a capsule like the logo's, each in its own colour.
-  - Each style comes in Light and Dark, on a soft wash with gentle colour glows in Kadamm's blue, purple, teal, orange, green and pink, never one strong colour.
-  - Every card leads with a thought written from your own numbers ("15 days in a row on goal. That isn't luck any more. That's who you are now.").
-  - Every card has "What went well": best month, goal streak, best day, longest session, strongest weekday, climbing, active days, as they apply. It also shows when you usually walk.
-  - Only real figures, and "crafted by V" on every card.
-  - A month still in progress leaves today off the line, so a half-day doesn't look like a fall.
-  - Months with nothing recorded show an empty capsule and "—".
-- Wrap notifications: on the 1st (from 9 am, until the 3rd), last month's wrap arrives as a notification with its picture and a Share button. On 1 January, last year's wrap arrives too. Each is sent once.
+    - Capsule: each week (or month) as a capsule like the logo's.
+    - Bento: pastel tiles of different sizes, the step count leading.
+    - Receipt: the period itemised like a till receipt, with a barcode drawn from your own days.
+    - Poster: the month or year in big colour type, a bar for each day or month, and its records.
+  - Every month, and every year, opens with a different design, so each wrap looks new. You can swipe the card or pick another design, and your choice for that period is kept.
+  - Each design has its own thought written from your numbers, so the cards don't repeat one line. A year has its own lines ("You turned 0 into 442,249 steps. Next year, start from here.").
+  - "What went well" and the figures are real: steps, goal days (counted from your first day with steps, so a year started in October isn't measured from January), streak, distance, sessions, best day or month, when you walk, climbing and time moving.
+  - The page lists your wraps by year: each year's wrap, then its months.
+  - Cards arrive with a little motion, sliding in from the side you swiped.
+  - "crafted by V" on every card.
+- Wrap notifications: on the 1st (from 9 am, until the 3rd), last month's wrap arrives as a notification with its picture (in that month's design) and a Share button. On 1 January, last year's wrap arrives too. Each is sent once.
 - Notifications open where they belong. With Kadamm already running, Android used to bring it forward and drop the page, so every notification landed on Home. Now every notification, update offer, live session card and widget opens its own page. The sitting reminder scrolls Home to Sitting breaks.
 - Switching tabs is instant. Home, History and Profile stay built: tapping or swiping to one you've already opened shows it as it was, and it's only rebuilt when its data has changed. Swiping moves the screen-sized view as one layer instead of redrawing the whole page every frame (90 % of frames now take 7 ms, down from 18 ms).
 - "Set up access" no longer stays on Home once everything is allowed. A watch app that's allowed but hasn't sent data yet is waiting, not missing access; the watch card and Connect your watch show that. The card also has "Hide" (for a week).

@@ -4071,35 +4071,56 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         brand("YOUR PROGRESS","Wraps",null);SharedPreferences ks=getSharedPreferences("kadamm_settings",MODE_PRIVATE);
         java.util.List<String> periods=Wrap.periods(this);
         if(periods.isEmpty()){LinearLayout e=card();e.addView(tx("Your first wrap appears once Kadamm has a day of steps or a session.",13,muted,false));return;}
-        if(wrapPeriod==null||!periods.contains(wrapPeriod)){Calendar now=Calendar.getInstance();if(now.get(Calendar.DAY_OF_MONTH)<=7)now.add(Calendar.MONTH,-1);String m=new SimpleDateFormat("yyyy-MM",Locale.US).format(now.getTime());wrapPeriod=periods.contains(m)?m:periods.get(Math.min(periods.size()-1,periods.size()>1?1:0));for(String x:periods)if(x.length()==7){if(!periods.contains(m))wrapPeriod=x;break;}}
-        int style=ks.getInt("wrapStyle",2);boolean dark=ks.getBoolean("wrapDark",darkTheme);
-        // Period
-        TextView ph=tx("PERIOD",10,muted,true);ph.setLetterSpacing(.08f);content.addView(ph);
-        android.widget.HorizontalScrollView hs=new android.widget.HorizontalScrollView(this);hs.setHorizontalScrollBarEnabled(false);LinearLayout.LayoutParams hsp=lp(-1,44);hsp.topMargin=dp(6);content.addView(hs,hsp);LinearLayout pr=row();hs.addView(pr);
-        for(String per:periods){boolean on=per.equals(wrapPeriod);String label=per.length()==4?per+" · year":new SimpleDateFormat("MMM yyyy",Locale.getDefault()).format(parseDay(per+"-01"));Button b=button(label,on?lime:raised,on?accentOn:ink);b.setPadding(dp(14),0,dp(14),0);LinearLayout.LayoutParams bp=lp(-2,-1);bp.rightMargin=dp(6);pr.addView(b,bp);b.setOnClickListener(v->{wrapPeriod=per;int y=scroller.getScrollY();renderPageNow();scroller.post(()->scroller.scrollTo(0,y));});}
-        // Style and theme
-        LinearLayout sr=row();LinearLayout.LayoutParams srp=lp(-1,40);srp.topMargin=dp(12);content.addView(sr,srp);
-        for(int i=0;i<Wrap.STYLES.length;i++){final int si=i;boolean on=i==style;Button b=button(Wrap.STYLES[i],on?lime:raised,on?accentOn:ink);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-1,1);if(i>0)bp.leftMargin=dp(6);sr.addView(b,bp);b.setOnClickListener(v->{ks.edit().putInt("wrapStyle",si).apply();int y=scroller.getScrollY();renderPageNow();scroller.post(()->scroller.scrollTo(0,y));});}
-        LinearLayout tr=row();LinearLayout.LayoutParams trp=lp(-1,40);trp.topMargin=dp(8);content.addView(tr,trp);
-        for(int i=0;i<2;i++){final boolean d2=i==1;boolean on=d2==dark;Button b=button(d2?"Dark":"Light",on?lime:raised,on?accentOn:ink);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-1,1);if(i>0)bp.leftMargin=dp(6);tr.addView(b,bp);b.setOnClickListener(v->{ks.edit().putBoolean("wrapDark",d2).apply();int y=scroller.getScrollY();renderPageNow();scroller.post(()->scroller.scrollTo(0,y));});}
-        // Preview, drawn off the main thread at full story size.
+        if(wrapPeriod==null||!periods.contains(wrapPeriod)){Calendar now=Calendar.getInstance();if(now.get(Calendar.DAY_OF_MONTH)<=7)now.add(Calendar.MONTH,-1);String m=new SimpleDateFormat("yyyy-MM",Locale.US).format(now.getTime());
+            wrapPeriod=null;if(periods.contains(m))wrapPeriod=m;else for(String x:periods)if(x.length()==7){wrapPeriod=x;break;}if(wrapPeriod==null)wrapPeriod=periods.get(0);}
+        final String per=wrapPeriod;int style=Wrap.styleFor(this,per);boolean dark=ks.getBoolean("wrapDark",darkTheme);
+        TextView title=tx(per.length()==4?"Your "+per+" wrap":"Your "+new SimpleDateFormat("MMMM yyyy",Locale.getDefault()).format(parseDay(per+"-01"))+" wrap",18,ink,true);content.addView(title);
+        content.addView(tx("A new design each "+(per.length()==4?"year":"month")+". Swipe the card or pick one below.",12,muted,false));
+        // Preview, drawn off the main thread at full story size; swipe it to change the design.
         int w=getResources().getDisplayMetrics().widthPixels-dp(40),h=w*16/9;
-        FrameLayout box=new FrameLayout(this);box.setBackground(shape(raised,18));box.setClipToOutline(true);LinearLayout.LayoutParams bxp=new LinearLayout.LayoutParams(w,h);bxp.topMargin=dp(14);content.addView(box,bxp);
+        FrameLayout box=new FrameLayout(this);box.setBackground(shape(raised,18));box.setClipToOutline(true);LinearLayout.LayoutParams bxp=new LinearLayout.LayoutParams(w,h);bxp.topMargin=dp(12);content.addView(box,bxp);
         TextView wait=tx("Drawing your wrap…",13,muted,false);wait.setGravity(Gravity.CENTER);box.addView(wait,new FrameLayout.LayoutParams(-1,-1));
         android.widget.ImageView iv=new android.widget.ImageView(this);iv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);box.addView(iv,new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout br=row();LinearLayout.LayoutParams brp=lp(-1,50);brp.topMargin=dp(12);content.addView(br,brp);
+        java.util.function.IntConsumer pick=ns->{int n=((ns%Wrap.STYLES.length)+Wrap.STYLES.length)%Wrap.STYLES.length;ks.edit().putInt("wrapStyle_"+per,n).apply();int y=scroller.getScrollY();wrapSlide=ns>style?1:-1;
+            // Rebuilt after the touch that asked for it has finished: rebuilding inside it removed the views Android was still dispatching to.
+            scroller.post(()->{if(!"Wraps".equals(page))return;renderPageNow();scroller.post(()->scroller.scrollTo(0,y));});};
+        float[] downX={0};box.setOnTouchListener((v,e)->{if(e.getActionMasked()==MotionEvent.ACTION_DOWN){downX[0]=e.getX();v.getParent().requestDisallowInterceptTouchEvent(true);return true;}
+            if(e.getActionMasked()==MotionEvent.ACTION_MOVE){iv.setTranslationX((e.getX()-downX[0])*.6f);return true;}
+            if(e.getActionMasked()==MotionEvent.ACTION_UP||e.getActionMasked()==MotionEvent.ACTION_CANCEL){float dx=e.getX()-downX[0];if(Math.abs(dx)>dp(60))pick.accept(style+(dx<0?1:-1));else iv.animate().translationX(0).setDuration(150).start();return true;}return false;});
+        // Dots: which of the designs this is.
+        LinearLayout dots=row();dots.setGravity(Gravity.CENTER);LinearLayout.LayoutParams dsp=lp(-1,18);dsp.topMargin=dp(8);content.addView(dots,dsp);
+        for(int i=0;i<Wrap.STYLES.length;i++){View d0=new View(this);d0.setBackground(shape(i==style?lime:line,4));LinearLayout.LayoutParams dp0=lp(i==style?18:7,7);dp0.leftMargin=dp(3);dp0.rightMargin=dp(3);dots.addView(d0,dp0);}
+        android.widget.HorizontalScrollView hs=new android.widget.HorizontalScrollView(this);hs.setHorizontalScrollBarEnabled(false);LinearLayout.LayoutParams hsp=lp(-1,40);hsp.topMargin=dp(8);content.addView(hs,hsp);LinearLayout sr=row();hs.addView(sr);
+        for(int i=0;i<Wrap.STYLES.length;i++){final int si=i;boolean on=i==style;Button b=button(Wrap.STYLES[i],on?lime:raised,on?accentOn:ink);b.setPadding(dp(14),0,dp(14),0);LinearLayout.LayoutParams bp=lp(-2,-1);bp.rightMargin=dp(6);sr.addView(b,bp);b.setOnClickListener(v->{if(si!=style)pick.accept(si);});if(on)hs.post(()->hs.smoothScrollTo(Math.max(0,b.getLeft()-dp(40)),0));}
+        LinearLayout tr=row();LinearLayout.LayoutParams trp=lp(-1,40);trp.topMargin=dp(8);content.addView(tr,trp);
+        for(int i=0;i<2;i++){final boolean d2=i==1;boolean on=d2==dark;Button b=button(d2?"Dark":"Light",on?lime:raised,on?accentOn:ink);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-1,1);if(i>0)bp.leftMargin=dp(6);tr.addView(b,bp);b.setOnClickListener(v->{if(d2==dark)return;ks.edit().putBoolean("wrapDark",d2).apply();int y=scroller.getScrollY();wrapSlide=0;renderPageNow();scroller.post(()->scroller.scrollTo(0,y));});}
+        LinearLayout br=row();LinearLayout.LayoutParams brp=lp(-1,50);brp.topMargin=dp(10);content.addView(br,brp);
         Button share=button("Share",lime,accentOn),save=button("Save to Photos",raised,ink);share.setTextSize(15);br.addView(share,new LinearLayout.LayoutParams(0,-1,1));LinearLayout.LayoutParams svp=new LinearLayout.LayoutParams(0,-1,1);svp.leftMargin=dp(8);br.addView(save,svp);
         share.setEnabled(false);save.setEnabled(false);
-        String per=wrapPeriod,forPage=renderedPage;
+        // Your wraps, by year: the year's own wrap first, then its months.
+        TextView yh=tx("YOUR WRAPS",10,muted,true);yh.setLetterSpacing(.08f);LinearLayout.LayoutParams yhp=lp(-1,-2);yhp.topMargin=dp(22);content.addView(yh,yhp);
+        java.util.List<String> years=new java.util.ArrayList<>();for(String x:periods)if(x.length()==4)years.add(x);
+        for(String yr:years){LinearLayout yc=card();LinearLayout yrow=row();yrow.setGravity(Gravity.CENTER_VERTICAL);yc.addView(yrow);
+            yrow.addView(tx(yr,22,ink,true),new LinearLayout.LayoutParams(0,-2,1));boolean yOn=yr.equals(per);Button yb=button(yOn?"Year wrap ✓":"Year wrap",yOn?lime:raised,yOn?accentOn:ink);yb.setPadding(dp(14),0,dp(14),0);yrow.addView(yb,lp(-2,38));yb.setOnClickListener(v->{wrapPeriod=yr;wrapSlide=0;renderPageNow();scroller.post(()->scroller.smoothScrollTo(0,0));});
+            LinearLayout grid=col();LinearLayout.LayoutParams gp=lp(-1,-2);gp.topMargin=dp(10);yc.addView(grid,gp);LinearLayout rowM=null;int k=0;
+            for(String m:periods){if(m.length()!=7||!m.startsWith(yr))continue;if(k%4==0){rowM=row();LinearLayout.LayoutParams rp=lp(-1,40);if(k>0)rp.topMargin=dp(6);grid.addView(rowM,rp);}
+                boolean on=m.equals(per);Button mb=button(new SimpleDateFormat("MMM",Locale.getDefault()).format(parseDay(m+"-01")),on?lime:raised,on?accentOn:ink);LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(0,-1,1);if(k%4>0)mp.leftMargin=dp(6);rowM.addView(mb,mp);
+                mb.setOnClickListener(v->{wrapPeriod=m;wrapSlide=0;renderPageNow();scroller.post(()->scroller.smoothScrollTo(0,0));});k++;}
+            for(int f=k%4;f>0&&f<4;f++){View pad=new View(this);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(0,1,1);pp.leftMargin=dp(6);rowM.addView(pad,pp);}}
+        int slide=wrapSlide;wrapSlide=0;
         new Thread(()->{Wrap.Data d=Wrap.of(this,per);android.graphics.Bitmap bmp=d.empty()?null:Wrap.render(this,d,style,dark);
             runOnUiThread(()->{if(!"Wraps".equals(page)||!per.equals(wrapPeriod))return;
                 if(bmp==null){wait.setText("Nothing recorded in this period yet.");return;}
                 wrapBitmap=bmp;iv.setImageBitmap(bmp);wait.setVisibility(View.GONE);share.setEnabled(true);save.setEnabled(true);
+                // Arrives with a little motion: sliding in from the side you swiped, or rising into place.
+                if(!reducedMotion()){if(slide!=0){iv.setTranslationX(slide*w*.6f);iv.setAlpha(0f);iv.animate().translationX(0).alpha(1f).setDuration(260).setInterpolator(EASE).start();}
+                    else{iv.setScaleX(.92f);iv.setScaleY(.92f);iv.setAlpha(0f);iv.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(380).setInterpolator(new android.view.animation.OvershootInterpolator(1.1f)).start();}}
                 String caption="My "+(d.year?d.label:d.shortLabel+" "+per.substring(0,4))+" on Kadamm";
                 share.setOnClickListener(v->{try{java.io.File dir=new java.io.File(getCacheDir(),"share");dir.mkdirs();java.io.File f=new java.io.File(dir,"kadamm-wrap.png");try(java.io.FileOutputStream out=new java.io.FileOutputStream(f)){bmp.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out);}
                     shareSheet("Share your wrap",caption,androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".files",f),"image/png");}catch(Exception e){toast("Couldn't prepare the picture");}});
                 save.setOnClickListener(v->saveToPhotos(bmp));if(wrapShareNow){wrapShareNow=false;share.performClick();}});},"KadammWrap").start();
     }
+    private int wrapSlide;
     private Date parseDay(String k){try{return new SimpleDateFormat("yyyy-MM-dd",Locale.US).parse(k);}catch(Exception e){return new Date();}}
     private void renderAchievements(){
         brand("YOUR PROGRESS","Achievements",null);

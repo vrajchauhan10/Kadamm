@@ -30,7 +30,7 @@ import java.util.Map;
  */
 final class Wrap {
     private Wrap() {}
-    static final String[] STYLES = {"Night line", "Editorial", "Capsule"};
+    static final String[] STYLES = {"Night line", "Editorial", "Capsule", "Bento", "Receipt", "Poster"};
 
     /** One period's figures. */
     static final class Data {
@@ -38,7 +38,8 @@ final class Wrap {
         long steps, prevSteps, bestSteps; double km, prevKm, climb; long ms;
         int days, goalDays, activeDays, streak, sessions, bestIndex = -1, goal;
         String bestText = "", personality = "", comparison = "", thought = "", strongestDay = "";
-        double longestKm; List<String> highlights = new ArrayList<>();
+        double longestKm; List<String> highlights = new ArrayList<>(); String walkHours = "";
+        final Map<String, String> lines = new java.util.LinkedHashMap<>();
         long[] series = new long[0]; String[] seriesLabels = new String[0];
         long[] groups = new long[0]; String[] groupLabels = new String[0]; int bestGroup = -1;
         boolean empty() { return steps <= 0 && sessions == 0; }
@@ -73,6 +74,8 @@ final class Wrap {
             if (n > d.bestSteps) { d.bestSteps = n; d.bestIndex = daily.size() - 1; }
             double[] h = DaySteps.hoursOn(c, k); if (h != null) for (int i = 0; i < 24; i++) hours[i] += h[i];
         }
+        // Days count from the first one with any steps, so a year you started in October isn't measured from January.
+        for (int i = 0; i < daily.size(); i++) if (daily.get(i) > 0) { d.days -= i; break; }
         for (Map.Entry<String, Long> e : totals.entrySet()) if (e.getKey().startsWith(prevKey)) d.prevSteps += e.getValue();
         int[] startHours = new int[24];
         for (int i = 0; i < hist.length(); i++) {
@@ -117,7 +120,7 @@ final class Wrap {
         else { int bs = 0; for (int i = 0; i < 24; i++) if (startHours[i] > bs) { bs = startHours[i]; at = i; } }
         if (at >= 0) {
             String who = at < 9 ? "An early walker" : at < 12 ? "A morning walker" : at < 17 ? "An afternoon walker" : at < 21 ? "An evening walker" : "A night walker";
-            d.personality = who + ": most steps " + hour(at) + "–" + hour(at + 2) + ".";
+            d.personality = who + ": most steps " + hour(at) + "–" + hour(at + 2) + "."; d.walkHours = hour(at) + "–" + hour(at + 2);
         }
         d.comparison = compare(d.km);
         // Strongest weekday: the highest average over days that had steps.
@@ -125,20 +128,57 @@ final class Wrap {
         for (int i = 0; i < daily.size(); i++) { if (daily.get(i) > 0) { int dw = wc.get(Calendar.DAY_OF_WEEK); wsum[dw] += daily.get(i); wn[dw]++; } wc.add(Calendar.DAY_OF_YEAR, 1); }
         int bw = -1; double bv = 0; for (int i = 1; i <= 7; i++) if (wn[i] >= 2 && wsum[i] / wn[i] > bv) { bv = wsum[i] / wn[i]; bw = i; }
         if (bw > 0) { Calendar t = Calendar.getInstance(); t.set(Calendar.DAY_OF_WEEK, bw); d.strongestDay = new SimpleDateFormat("EEEE", Locale.getDefault()).format(t.getTime()) + "s"; }
-        d.thought = thought(d); highlights(d);
+        lines(d); d.thought = thoughtFor(d, 0); highlights(d);
         return d;
     }
 
-    /** One line written from the period's own numbers: the most remarkable thing about it, said to keep you going. */
-    static String thought(Data d) {
-        String span = d.year ? "this year" : "this month"; int pct = d.changePct(); double rate = d.days > 0 ? d.goalDays / (double) d.days : 0;
-        if (d.streak >= 14) return d.streak + " days in a row on goal. That isn't luck any more. That's who you are now.";
-        if (pct != Integer.MIN_VALUE && pct >= 15 && d.prevSteps > 0) return pct + "% more steps than " + d.prevName + ". You didn't find time to move. You made it.";
-        if (rate >= .7) return d.goalDays + " of " + d.days + " days on goal. Small steps, kept every day, become big change.";
-        if (d.km >= 42.2) return String.format(Locale.US, "%.0f km on your own feet: %.1f marathons, one ordinary day at a time.", d.km, d.km / 42.195);
-        if (d.days > 0 && d.activeDays >= d.days / 2) return "You showed up on " + d.activeDays + " of " + d.days + " days. Showing up is the whole secret.";
-        if (pct != Integer.MIN_VALUE && pct < 0 && d.prevSteps > 0) return "Quieter than " + d.prevName + ", and that's alright. Rest is part of the road. The next step is still yours.";
-        return "Every step " + span + " was a choice for yourself. Keep choosing it.";
+    /**
+     * Every thought the period's numbers support, by angle. Each design picks a different angle, so a month's six
+     * cards don't repeat one line, and a year has its own lines.
+     */
+    private static void lines(Data d) {
+        Map<String, String> l = d.lines; int pct = d.changePct(); boolean up = pct != Integer.MIN_VALUE && d.prevSteps > 0 && pct >= 10, down = pct != Integer.MIN_VALUE && d.prevSteps > 0 && pct < 0;
+        if (d.year) {
+            l.put("start", "You turned 0 into " + String.format(Locale.US, "%,d", d.steps) + " steps. Next year, start from here.");
+            if (d.bestGroup >= 0 && d.groups[d.bestGroup] > 0) l.put("peak", d.groupLabels[d.bestGroup] + " was your peak. Now you know what you're capable of.");
+            if (d.goalDays > 0) l.put("goals", d.goalDays + " goal days this year. Small steps, kept, became a habit.");
+            if (d.streak >= 3) l.put("streak", "Your longest run on goal was " + d.streak + " days. Next year, beat it by one.");
+            if (d.km >= 1) l.put("km", String.format(Locale.US, "%s on your own feet this year. ", km(d.km)) + (d.comparison.isEmpty() ? "Every one of them chosen." : d.comparison));
+            if (d.sessions > 0) l.put("show", d.sessions + (d.sessions == 1 ? " session" : " sessions") + ". Every one of them started with deciding to go.");
+            if (up) l.put("change", pct + "% more steps than " + d.prevName + ". This was the year you moved more.");
+            l.put("paid", "A year paid in full, one step at a time. No refunds on progress.");
+            l.put("every", "Every step this year was a choice for yourself. Keep choosing it.");
+            return;
+        }
+        if (up) l.put("change", pct + "% more steps than " + d.prevName + ". You didn't find time to move. You made it.");
+        if (down) l.put("quiet", "Quieter than " + d.prevName + ", and that's alright. Rest is part of the road. The next step is still yours.");
+        if (d.streak >= 7) l.put("streak", d.streak + " days in a row on goal. That isn't luck any more. That's who you are now.");
+        if (d.goalDays > 0) l.put("goals", d.goalDays + (d.goalDays == 1 ? " day" : " days") + " you beat your goal. Every one of them was a promise kept.");
+        if (d.km >= 1) l.put("km", km(d.km) + " on your own feet. " + (d.comparison.isEmpty() ? "Every one of them chosen." : d.comparison));
+        if (d.groups.length >= 3) { int last = d.groups.length - 1; boolean lastFull = d.days >= 28;
+            if (d.bestGroup == last || (lastFull && d.bestGroup == last - 1 && d.groups[last] < d.groups[last - 1] / 2)) l.put("finish", "Your best week came at the end. You're finishing stronger than you start.");
+            else if (d.bestGroup >= 0) l.put("finish", "Week " + (d.bestGroup + 1) + " was your best. That version of you is still here. Bring them back."); }
+        if (!d.walkHours.isEmpty()) l.put("time", "Most of your steps came " + d.walkHours + ". That's your hour. Protect it.");
+        if (d.days > 0 && d.activeDays > 0) l.put("show", "You showed up on " + d.activeDays + " of " + d.days + " days. Showing up is the whole secret.");
+        if (d.bestSteps > 0) l.put("best", String.format(Locale.US, "Your best day was %,d steps. You can do that again, on purpose.", d.bestSteps));
+        l.put("paid", "Paid in full, one step at a time. No refunds on progress.");
+        l.put("every", "Every step this month was a choice for yourself. Keep choosing it.");
+    }
+    private static final String[][] MONTH_ANGLES = {
+        {"change", "streak", "goals", "quiet", "show", "every"}, {"km", "goals", "show", "every"}, {"finish", "goals", "streak", "every"},
+        {"time", "best", "show", "every"}, {"paid"}, {"show", "goals", "streak", "quiet", "every"}};
+    private static final String[][] YEAR_ANGLES = {
+        {"change", "peak", "goals", "every"}, {"km", "show", "every"}, {"peak", "goals", "every"}, {"streak", "goals", "show", "every"}, {"paid"}, {"start", "every"}};
+    /** The thought for one design: its own angle when the numbers support it, else the next that isn't taken. */
+    static String thoughtFor(Data d, int style) {
+        for (String k : (d.year ? YEAR_ANGLES : MONTH_ANGLES)[style]) { String t = d.lines.get(k); if (t != null) return t; }
+        return d.lines.get("every");
+    }
+    /** The design a period opens with: a different one each month and each year, unless you picked one for it. */
+    static int styleFor(Context c, String period) {
+        int saved = c.getSharedPreferences("kadamm_settings", Context.MODE_PRIVATE).getInt("wrapStyle_" + period, -1); if (saved >= 0 && saved < STYLES.length) return saved;
+        if (period.length() == 4) return new int[]{5, 3, 0, 1}[Integer.parseInt(period) % 4];
+        int i = Integer.parseInt(period.substring(0, 4)) * 12 + Integer.parseInt(period.substring(5, 7)); return i % STYLES.length;
     }
     /** What went well, best first: up to three short lines. */
     private static void highlights(Data d) {
@@ -261,7 +301,9 @@ final class Wrap {
         Bitmap b = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888); Canvas c = new Canvas(b);
         // Drawn in a 240 × 426.7 unit space (U = 4.5 px), so every style lays out the same at story size.
         Pal p = pal(dark); background(c, p);
-        if (style == 0) nightLine(c, d, p); else if (style == 1) editorial(c, d, p); else capsule(c, d, p);
+        d.thought = thoughtFor(d, style);
+        switch (style) { case 0: nightLine(c, d, p); break; case 1: editorial(c, d, p); break; case 2: capsule(c, d, p); break;
+            case 3: bento(c, d, p); break; case 4: receipt(c, d, p); break; default: poster(c, d, p); }
         footer(c, p); return b;
     }
 
@@ -346,7 +388,7 @@ final class Wrap {
         if (s.getBoolean("wrapSent_" + period, false)) return;
         try {
             Data d = of(c, period); if (d.empty()) { s.edit().putBoolean("wrapSent_" + period, true).apply(); return; }
-            Bitmap full = render(c, d, s.getInt("wrapStyle", 2), s.getBoolean("wrapDark", false));
+            int style = styleFor(c, period); Bitmap full = render(c, d, style, s.getBoolean("wrapDark", false));
             Bitmap pic = Bitmap.createScaledBitmap(full, 540, 960, true); full.recycle();
             android.app.NotificationManager nm = c.getSystemService(android.app.NotificationManager.class); if (nm == null) return;
             if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new android.app.NotificationChannel(CHANNEL, "Month and year wraps", android.app.NotificationManager.IMPORTANCE_DEFAULT));
@@ -362,6 +404,99 @@ final class Wrap {
                 .addAction(new android.app.Notification.Action.Builder(null, "Share", android.app.PendingIntent.getActivity(c, id + 10, share, f)).build());
             nm.notify(id, b.build()); s.edit().putBoolean("wrapSent_" + period, true).apply();
         } catch (Exception ignored) {}
+    }
+
+
+    private static int mix(int a, int b, float t) { return Color.rgb((int) (Color.red(a) + (Color.red(b) - Color.red(a)) * t), (int) (Color.green(a) + (Color.green(b) - Color.green(a)) * t), (int) (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t)); }
+    /** A pastel tile and the deep ink of the same hue that reads on it. */
+    private static int[] tile(Pal p, int i) { int h = hue(p, i); return p.dark ? new int[]{alpha(h, .17f), h} : new int[]{mix(h, Color.WHITE, .8f), mix(h, Color.BLACK, .45f)}; }
+    private static void tileBox(Canvas c, Pal p, int i, float l, float t, float r, float b, String label, String value, float valueSize, String note) {
+        int[] k = tile(p, i); round(c, l, t, r, b, 14, k[0]);
+        text(c, label, l + 9, t + 15, alpha(k[1], .8f), 9.5f, false);
+        boolean tall = b - t > 70; float vy = tall ? (t + 22 + (b - t - 22 - (note == null ? 0 : 12)) / 2 + valueSize * .36f) : (note == null ? b - 10 : b - 20);
+        TextPaint vp = tp(k[1], valueSize, true); float maxW = (r - l - 16) * U;
+        float sz = valueSize; while (vp.measureText(value) > maxW && sz > 9) { sz -= .5f; vp.setTextSize(sz * U); }
+        c.drawText(value, (l + 9) * U, vy * U, vp);
+        if (note != null) text(c, note, l + 9, tall ? vy + 13 : b - 8, alpha(k[1], .8f), 9.5f, false);
+    }
+
+    // D: pastel tiles of different sizes, the big number leading.
+    private static void bento(Canvas c, Data d, Pal p) {
+        labelRow(c, d, p);
+        float L = 16, R = 224, M = (L + R) / 2, g = 3.5f;
+        tileBox(c, p, 0, L, 42, R, 152, "Steps", d.year ? big(d.steps) : String.format(Locale.US, "%,d", d.steps), d.year && d.steps >= 1_000_000 ? 26 : 34, change(d).equals("—") ? null : change(d) + " on " + d.prevName);
+        tileBox(c, p, 1, L, 158, M - g, 210, "Goal days", d.goalDays + "/" + d.days, 19, null);
+        tileBox(c, p, 2, M + g, 158, R, 210, "Distance", km(d.km), 19, null);
+        tileBox(c, p, 3, L, 216, M - g, 330, "Best streak", String.valueOf(d.streak), 44, d.streak == 1 ? "day on goal" : "days on goal");
+        String best = d.year ? (d.bestGroup >= 0 ? d.groupLabels[d.bestGroup] + " · " + compact(d.groups[d.bestGroup]) : "—") : (d.bestIndex >= 0 ? compact(d.bestSteps) + " · " + d.bestText : "—");
+        tileBox(c, p, 4, M + g, 216, R, 270, d.year ? "Best month" : "Best day", best, 14, null);
+        tileBox(c, p, 5, M + g, 276, R, 330, d.walkHours.isEmpty() ? "Sessions" : "You walk", d.walkHours.isEmpty() ? String.valueOf(d.sessions) : d.walkHours, 14, null);
+        para(c, d.thought, 16, 340, 208, p.text, 13, true);
+    }
+
+    // E: the period itemised like a till receipt, with a barcode drawn from your own days.
+    private static void receipt(Canvas c, Data d, Pal p) {
+        int paper = p.dark ? Color.rgb(26, 26, 31) : Color.WHITE, ink = p.dark ? Color.rgb(235, 235, 240) : Color.rgb(32, 33, 36), faint = p.dark ? Color.rgb(140, 145, 152) : Color.rgb(120, 124, 130);
+        float l = 22, r = 218, t = 36, b = 394;
+        Path paperPath = new Path(); paperPath.moveTo(l * U, t * U);
+        for (float x = l; x < r; x += 8) { paperPath.lineTo((x + 4) * U, (t - 4) * U); paperPath.lineTo(Math.min(r, x + 8) * U, t * U); }
+        paperPath.lineTo(r * U, b * U);
+        for (float x = r; x > l; x -= 8) { paperPath.lineTo((x - 4) * U, (b + 4) * U); paperPath.lineTo(Math.max(l, x - 8) * U, b * U); }
+        paperPath.close();
+        Paint sh = new Paint(Paint.ANTI_ALIAS_FLAG); sh.setColor(alpha(Color.BLACK, p.dark ? .4f : .08f)); c.save(); c.translate(0, 2 * U); c.drawPath(paperPath, sh); c.restore();
+        Paint pp = new Paint(Paint.ANTI_ALIAS_FLAG); pp.setColor(paper); c.drawPath(paperPath, pp);
+        Typeface mono = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL), monoB = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD);
+        TextPaint h = tp(hue(p, 0), 13, false); h.setTypeface(monoB); h.setLetterSpacing(.3f); h.setTextAlign(Paint.Align.CENTER); c.drawText("KADAMM", 120 * U, 58 * U, h);
+        TextPaint sub = tp(faint, 8.5f, false); sub.setTypeface(mono); sub.setTextAlign(Paint.Align.CENTER); c.drawText("RECEIPT · " + d.label, 120 * U, 70 * U, sub);
+        Paint dash = new Paint(Paint.ANTI_ALIAS_FLAG); dash.setColor(faint); dash.setStrokeWidth(U * .5f); dash.setPathEffect(new DashPathEffect(new float[]{3 * U, 2.5f * U}, 0));
+        float y = 80; c.drawLine((l + 10) * U, y * U, (r - 10) * U, y * U, dash); y += 14;
+        List<String[]> items = new ArrayList<>();
+        items.add(new String[]{"STEPS", String.format(Locale.US, "%,d", d.steps)}); items.add(new String[]{"DISTANCE", km(d.km).toUpperCase(Locale.US)});
+        items.add(new String[]{"SESSIONS", String.valueOf(d.sessions)}); items.add(new String[]{"GOAL DAYS", d.goalDays + " / " + d.days});
+        items.add(new String[]{"BEST STREAK", d.streak + (d.streak == 1 ? " DAY" : " DAYS")});
+        if (d.year && d.bestGroup >= 0) items.add(new String[]{"BEST MONTH", d.groupLabels[d.bestGroup].toUpperCase(Locale.getDefault())});
+        if (d.bestIndex >= 0) items.add(new String[]{"BEST DAY · " + d.bestText.toUpperCase(Locale.getDefault()), String.format(Locale.US, "%,d", d.bestSteps)});
+        if (d.climb >= 1) items.add(new String[]{"CLIMBED", String.format(Locale.US, "%,d M", Math.round(d.climb))});
+        if (d.ms > 0) items.add(new String[]{"TIME MOVING", String.format(Locale.US, "%dH %02dM", d.ms / 3600000, (d.ms / 60000) % 60)});
+        TextPaint il = tp(ink, 10, false); il.setTypeface(mono); TextPaint ir = tp(ink, 10, false); ir.setTypeface(mono); ir.setTextAlign(Paint.Align.RIGHT);
+        float step = Math.min(17, 150f / Math.max(1, items.size()));
+        for (String[] it : items) { c.drawText(it[0], (l + 12) * U, y * U, il); c.drawText(it[1], (r - 12) * U, y * U, ir); y += step; }
+        y -= 4; c.drawLine((l + 10) * U, y * U, (r - 10) * U, y * U, dash); y += 16;
+        TextPaint tl = tp(ink, 12, true); tl.setTypeface(monoB); TextPaint tr = tp(d.changePct() != Integer.MIN_VALUE && d.changePct() < 0 ? faint : hue(p, 4), 12, true); tr.setTypeface(monoB); tr.setTextAlign(Paint.Align.RIGHT);
+        c.drawText("VS " + d.prevName.toUpperCase(Locale.getDefault()), (l + 12) * U, y * U, tl); c.drawText(change(d), (r - 12) * U, y * U, tr); y += 8;
+        c.drawLine((l + 10) * U, y * U, (r - 10) * U, y * U, dash); y += 8;
+        TextPaint q = tp(ink, 11, true); StaticLayout ql = StaticLayout.Builder.obtain(d.thought, 0, d.thought.length(), q, (int) ((r - l - 28) * U)).setAlignment(Layout.Alignment.ALIGN_CENTER).setLineSpacing(0, 1.1f).build();
+        c.save(); c.translate((l + 14) * U, y * U); ql.draw(c); c.restore(); y += ql.getHeight() / U + 8;
+        // Barcode: one bar per day (or month), thicker as it had more steps.
+        float bt = y + 4, bb = Math.min(bt + 36, 352); long max = 1; for (long v : d.series) max = Math.max(max, v);
+        int n = Math.max(1, d.series.length); float span = (r - l - 28) / n; Paint bar = new Paint(); bar.setColor(ink);
+        for (int i = 0; i < d.series.length; i++) { float w = Math.max(.4f, span * (.15f + .7f * d.series[i] / (float) max)); float x = l + 14 + i * span; c.drawRect(x * U, bt * U, (x + w) * U, bb * U, bar); }
+        TextPaint bc = tp(faint, 7.5f, false); bc.setTypeface(mono); bc.setTextAlign(Paint.Align.CENTER); c.drawText("ONE BAR FOR EVERY " + (d.year ? "MONTH" : "DAY"), 120 * U, (bb + 9) * U, bc);
+        TextPaint ty = tp(ink, 9.5f, true); ty.setTypeface(monoB); ty.setTextAlign(Paint.Align.CENTER); ty.setLetterSpacing(.12f);
+        c.drawText("* THANK YOU FOR EVERY STEP *", 120 * U, Math.min(bb + 26, 384) * U, ty);
+    }
+
+    // F: a poster: the period in big colour type, its own thought, a bar for each day or month, and its records.
+    private static void poster(Canvas c, Data d, Pal p) {
+        spaced(c, d.year ? "KADAMM · YEAR WRAP" : "KADAMM · MONTH WRAP", 16, 30, p.muted, 10, false);
+        String big = d.year ? d.label : d.shortLabel.substring(0, Math.min(3, d.shortLabel.length())).toUpperCase(Locale.getDefault());
+        TextPaint bp = tp(hue(p, 0), 78, true); float w = bp.measureText(big);
+        bp.setShader(new android.graphics.LinearGradient(16 * U, 0, 16 * U + w, 0, new int[]{hue(p, 0), hue(p, 1), hue(p, 5)}, null, android.graphics.Shader.TileMode.CLAMP));
+        c.drawText(big, 16 * U, 100 * U, bp);
+        if (!d.year) text(c, d.label.substring(d.label.lastIndexOf(' ') + 1), 16 + w / U + 6, 100, p.muted, 16, true);
+        float y = 112; y += para(c, d.thought, 16, y, 208, p.text, 15, true) + 12;
+        float bt = y, bb = y + 70; long max = 1; for (long v : d.series) max = Math.max(max, v); int n = Math.max(1, d.series.length);
+        float gap = d.year ? 3 : 1.2f, bw = (208 - gap * (n - 1)) / n;
+        for (int i = 0; i < d.series.length; i++) {
+            float hh = d.series[i] > 0 ? Math.max(3, 70 * d.series[i] / (float) max) : 2.5f; float x = 16 + i * (bw + gap);
+            round(c, x, bb - hh, x + bw, bb, Math.min(bw / 2, 3), d.series[i] > 0 ? hue(p, d.year ? i : i / 7) : p.line);
+        }
+        if (d.year) { TextPaint ml = tp(p.muted, 8, false); ml.setTextAlign(Paint.Align.CENTER); for (int i = 0; i < 12; i++) c.drawText(d.groupLabels[i].substring(0, 1), (16 + i * (bw + gap) + bw / 2) * U, (bb + 10) * U, ml); }
+        y = bb + 18;
+        String[][] t = {{d.year ? "Best month" : "Best day", d.year ? (d.bestGroup >= 0 ? d.groupLabels[d.bestGroup] : "—") : (d.bestIndex >= 0 ? String.format(Locale.US, "%,d", d.bestSteps) : "—")},
+            {"Sessions", String.valueOf(d.sessions)}, {"Longest streak", d.streak + (d.streak == 1 ? " day" : " days")}, {d.year ? "Steps" : "Distance", d.year ? big(d.steps) : km(d.km)}};
+        for (int i = 0; i < 4; i++) { float x = 16 + (i % 2) * 106, yy = y + (i / 2) * 44; round(c, x, yy, x + 102, yy + 38, 10, p.surface); text(c, t[i][0], x + 9, yy + 14, p.muted, 9, false); text(c, t[i][1], x + 9, yy + 30, p.text, 13, true); }
+        y += 92; int fit = (int) ((398 - (y - 4) - 16) / 17); if (fit > 0) { List<String> keep = new ArrayList<>(d.highlights); d.highlights.removeIf(x -> x.startsWith("Best month")); while (d.highlights.size() > fit) d.highlights.remove(d.highlights.size() - 1); highlightsBlock(c, d, p, y - 4); d.highlights.clear(); d.highlights.addAll(keep); }
     }
 
     /** Periods worth a wrap, newest first: months with data, then years with data. */
