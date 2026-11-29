@@ -152,6 +152,9 @@ final class Progress {
         b.add(new Badge(EASY,"km3","3 km session","Cover 3 km in one session",P,maxKm,3,"km"));
         b.add(new Badge(EASY,"week25k","25K week","25,000 steps in one week",F,bestWeek,25000,"steps"));
         b.add(new Badge(EASY,"climb50","Hill starter","50 m of climbing in one session",X,maxGain,50,"m"));
+        b.add(new Badge(EASY,"s5","Five sessions","Record 5 sessions",K,sessions,5,"sessions"));
+        b.add(new Badge(EASY,"day7500","7.5K day","7,500 steps in one day",F,maxDay,7500,"steps"));
+        b.add(new Badge(EASY,"min45","45 minutes","A 45-minute session",M,longestMin,45,"min"));
         // Medium
         b.add(new Badge(MEDIUM,"day10k","10K day","10,000 steps in one day",F,maxDay,10000,"steps"));
         b.add(new Badge(MEDIUM,"streak7","7-day streak","Reach your goal 7 days in a row",B,st[1],7,"days"));
@@ -171,6 +174,9 @@ final class Progress {
         b.add(new Badge(MEDIUM,"month200k","200K month","200,000 steps in one month",F,bestMonth,200000,"steps"));
         b.add(new Badge(MEDIUM,"km7","7 km session","Cover 7 km in one session",P,maxKm,7,"km"));
         b.add(new Badge(MEDIUM,"climb250","Climber","250 m of climbing in total",X,totalGain,250,"m"));
+        b.add(new Badge(MEDIUM,"s50","Fifty sessions","Record 50 sessions",K,sessions,50,"sessions"));
+        b.add(new Badge(MEDIUM,"week75k","75K week","75,000 steps in one week",F,bestWeek,75000,"steps"));
+        b.add(new Badge(MEDIUM,"goal50","Goal habit","Reach your goal on 50 days",T,st[2],50,"days"));
         // Hard
         b.add(new Badge(HARD,"day20k","20K day","20,000 steps in one day",F,maxDay,20000,"steps"));
         b.add(new Badge(HARD,"streak30","30-day streak","Reach your goal 30 days in a row",B,st[1],30,"days"));
@@ -190,6 +196,8 @@ final class Progress {
         b.add(new Badge(HARD,"month300k","300K month","300,000 steps in one month",F,bestMonth,300000,"steps"));
         b.add(new Badge(HARD,"total250","250 km club","250 km across all sessions",C,totalKm,250,"km"));
         b.add(new Badge(HARD,"climb200","Hill day","200 m of climbing in one session",X,maxGain,200,"m"));
+        b.add(new Badge(HARD,"km15","15 km session","Cover 15 km in one session",P,maxKm,15,"km"));
+        b.add(new Badge(HARD,"month400k","400K month","400,000 steps in one month",F,bestMonth,400000,"steps"));
         // Extreme
         b.add(new Badge(EXTREME,"day30k","30K day","30,000 steps in one day",F,maxDay,30000,"steps"));
         b.add(new Badge(EXTREME,"streak100","Century streak","Reach your goal 100 days in a row",B,st[1],100,"days"));

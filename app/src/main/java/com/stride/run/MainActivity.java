@@ -68,13 +68,19 @@ public class MainActivity extends Activity {
             if(!dragging&&Math.abs(dx)>dp(20)&&Math.abs(dx)>Math.abs(dy)*1.7f){
                 dragging=true;MotionEvent cancel=MotionEvent.obtain(ev);cancel.setAction(MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();
                 content.animate().cancel();if(!page.equals(renderedPage))renderPageNow();
+                // Drawn once into a layer and only moved while the finger drags, instead of redrawing the whole page each move.
+                scroller.setLayerType(View.LAYER_TYPE_HARDWARE,null);
             }
-            if(dragging){int i=tabIndex(page);boolean edge=(dx>0&&i==0)||(dx<0&&i==2);content.setTranslationX(edge?dx*.18f:dx);content.setAlpha(edge?1f:Math.max(.3f,1f-Math.abs(dx)/Math.max(1,content.getWidth())));return true;}
+            if(dragging){int i=tabIndex(page);boolean edge=(dx>0&&i==0)||(dx<0&&i==2);scroller.setTranslationX(edge?dx*.18f:dx);scroller.setAlpha(edge?1f:Math.max(.3f,1f-Math.abs(dx)/Math.max(1,scroller.getWidth())));return true;}
         }
         if(dragging&&(a==MotionEvent.ACTION_UP||a==MotionEvent.ACTION_CANCEL)){
             dragging=false;int i=tabIndex(page),next=dx<0?i+1:i-1;long dt=System.currentTimeMillis()-gestureDownAt;
             boolean commit=a==MotionEvent.ACTION_UP&&i>=0&&next>=0&&next<=2&&(Math.abs(dx)>content.getWidth()*.28f||(dt<320&&Math.abs(dx)>dp(64)));
-            if(commit){page=TABS[next];slideTo(dx<0?1:-1);}else content.animate().translationX(0).alpha(1f).setDuration(170).start();
+            View was=scroller;int dir=dx<0?1:-1;
+            if(commit){float w=Math.max(1,scroller.getWidth());
+                // Finish the swipe in the direction it was going, then show the kept tab sliding in from the far side.
+                scroller.animate().translationX(-dir*w).alpha(0f).setDuration(110).withEndAction(()->{rememberScroll();page=TABS[next];showTab(dir);}).start();}
+            else scroller.animate().translationX(0).alpha(1f).setDuration(170).withEndAction(()->was.setLayerType(View.LAYER_TYPE_NONE,null)).start();
             return true;
         }
         return super.dispatchTouchEvent(ev);
@@ -247,6 +253,27 @@ public class MainActivity extends Activity {
     private static final String[] TABS={"Today","History","Profile"};private String renderedPage="";private boolean dragging=false;
     private int tabIndex(String p){return "Today".equals(p)?0:"History".equals(p)?1:"Profile".equals(p)?2:-1;}
     /** Slides the outgoing tab off and the incoming one in from the side it lives on. */
+    // ---- Tabs stay built: Home, History and Profile each keep their own page, so switching only swaps views. ----
+    private final LinearLayout[] tabViews=new LinearLayout[3];private final String[] tabPrint=new String[3];private LinearLayout otherView;
+    /** Makes the page's own container the one being shown and drawn into. */
+    private void attach(String p){
+        if(otherView==null)otherView=content;int i=tabIndex(p);LinearLayout v;
+        if(i<0)v=otherView;else{if(tabViews[i]==null){tabViews[i]=col();tabViews[i].setPadding(dp(20),dp(18),dp(20),dp(20));}v=tabViews[i];}
+        if(content!=v||v.getParent()!=scroller){content.animate().cancel();content.setAlpha(1f);content.setTranslationX(0);content.setTranslationY(0);scroller.removeAllViews();scroller.addView(v);content=v;}
+    }
+    /** What a built tab shows; when it's unchanged the tab is shown as it was instead of being built again. */
+    private String tabState(){return healthPrint()+"|"+todayKey()+"|"+darkTheme+"|"+dailyGoal()+"|"+prefs.getBoolean("active",false)+"|"+history().length()+"|"+(System.currentTimeMillis()/600000);}
+    /** Drops every kept tab, so the next visit builds it fresh (after a setting or theme change). */
+    private void forgetTabs(){for(int i=0;i<3;i++)tabPrint[i]=null;}
+    private void showTab(int dir){
+        int i=tabIndex(page);String st=tabState();attach(page);
+        if(st.equals(tabPrint[i])&&content.getChildCount()>0){trackBack();styleNavItem(navToday,page.equals("Today"));styleNavItem(navHistory,page.equals("History"));styleNavItem(navProfile,page.equals("Profile"));renderedPage=page;
+            Integer y=scrollMemory.get(page);int sy=y==null?0:y;scroller.post(()->scroller.scrollTo(0,sy));android.util.Log.d("KadammPerf",page+" shown from memory");}
+        else{Integer y=scrollMemory.get(page);restoreScroll=y==null?0:y;renderPageNow();}
+        scroller.animate().cancel();if(reducedMotion()){scroller.setTranslationX(0);scroller.setAlpha(1f);scroller.setLayerType(View.LAYER_TYPE_NONE,null);return;}
+        // The screen-sized scroller moves, not the page inside it (which can be many screens tall): a cheap layer to animate.
+        scroller.setLayerType(View.LAYER_TYPE_HARDWARE,null);scroller.setAlpha(0f);scroller.setTranslationX(dir*dp(48));scroller.post(()->scroller.animate().alpha(1f).translationX(0).setDuration(180).setInterpolator(EASE).withEndAction(()->scroller.setLayerType(View.LAYER_TYPE_NONE,null)).start());
+    }
     private void slideTo(int dir){
         float w=Math.max(1,content.getWidth());content.animate().cancel();
         if(reducedMotion()){content.setTranslationX(0);content.setAlpha(1f);scroller.scrollTo(0,0);renderPageNow();return;}
@@ -256,8 +283,8 @@ public class MainActivity extends Activity {
     }
     private final java.util.HashMap<String,Integer> scrollMemory=new java.util.HashMap<>();private int restoreScroll=-1;
     private void rememberScroll(){if(renderedPage!=null&&scroller!=null)scrollMemory.put(renderedPage,scroller.getScrollY());}
-    private void renderPage(){rememberScroll();int from=tabIndex(renderedPage),to=tabIndex(page);if(from>=0&&to>=0&&from!=to&&content.getChildCount()>0){slideTo(to>from?1:-1);return;}content.setTranslationX(0);float motion=1f;try{motion=android.provider.Settings.Global.getFloat(getContentResolver(),"animator_duration_scale",1f);}catch(Exception ignored){}if(content.getChildCount()==0||motion<=0f){renderPageNow();return;}content.animate().cancel();content.animate().alpha(0f).setDuration(75).withLayer().withEndAction(()->{renderPageNow();content.setAlpha(0f);content.setTranslationY(dp(10));content.post(()->content.animate().alpha(1f).translationY(0).setDuration(200).setInterpolator(EASE).withLayer().start());}).start();}
-    private void renderPageNow(){long perfStart=android.os.SystemClock.uptimeMillis();renderPageInner();if(restoreScroll>=0){int y=restoreScroll;restoreScroll=-1;scroller.post(()->scroller.scrollTo(0,y));}android.util.Log.d("KadammPerf",page+" built in "+(android.os.SystemClock.uptimeMillis()-perfStart)+" ms");}
+    private void renderPage(){rememberScroll();int from=tabIndex(renderedPage),to=tabIndex(page);if(from>=0&&to>=0&&from!=to&&content.getChildCount()>0){showTab(to>from?1:-1);return;}content.setTranslationX(0);float motion=1f;try{motion=android.provider.Settings.Global.getFloat(getContentResolver(),"animator_duration_scale",1f);}catch(Exception ignored){}if(content.getChildCount()==0||motion<=0f){renderPageNow();return;}content.animate().cancel();content.animate().alpha(0f).setDuration(75).withLayer().withEndAction(()->{renderPageNow();content.setAlpha(0f);content.setTranslationY(dp(10));content.post(()->content.animate().alpha(1f).translationY(0).setDuration(200).setInterpolator(EASE).withLayer().start());}).start();}
+    private void renderPageNow(){long perfStart=android.os.SystemClock.uptimeMillis();if(scroller!=null)attach(page);renderPageInner();{int ti=tabIndex(page);if(ti>=0)tabPrint[ti]=tabState();}if(restoreScroll>=0){int y=restoreScroll;restoreScroll=-1;scroller.post(()->scroller.scrollTo(0,y));}android.util.Log.d("KadammPerf",page+" built in "+(android.os.SystemClock.uptimeMillis()-perfStart)+" ms");}
     /**
      * Where Back goes: sub-pages remember the page they were opened from (Profile → Achievements → a session),
      * so Back and swipe-down return there instead of jumping to Today. Switching tabs starts a fresh trail.

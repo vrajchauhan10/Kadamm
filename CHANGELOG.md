@@ -5,16 +5,17 @@
 - Faster:
   - Home is built once when the app opens, not three times.
   - Home is no longer rebuilt every minute while you're on it. A Health Connect sync now redraws only when something it brought in has changed. Its "synced at" time alone used to trigger a full rebuild, which made scrolling stutter for people with a lot of history.
+- Switching tabs is instant. Home, History and Profile stay built: tapping or swiping to one you've already opened shows it as it was, and it's only rebuilt when its data has changed. Swiping moves the screen-sized view as one layer instead of redrawing the whole page every frame (90 % of frames now take 7 ms, down from 18 ms).
 - "Set up access" no longer stays on Home once everything is allowed. A watch app that's allowed but hasn't sent data yet is waiting, not missing access; the watch card and Connect your watch show that. The card also has "Hide" (for a week).
 - Achievements:
   - Earned now: badges you've just earned are at the top. Tapping the badge banner on Home goes there.
   - Your badges: a compact grid of 8 with "Show all".
   - Still to earn: back in tiers (Easy, Medium, Hard, Extreme), each showing how many you've earned, closest first.
   - The banner names the new badges.
-- 22 new badges (67 in all):
-  - Goal getter, 3 km session, 25K week, Hill starter.
-  - 15K day, Two-week streak, Goal regular, 200K month, 7 km session, Climber.
-  - 25K day, 60-day streak, Goal machine, 300K month, 250 km club, Hill day.
+- 30 new badges (75 in all):
+  - Goal getter, 3 km session, 25K week, Hill starter, Five sessions, 7.5K day, 45 minutes.
+  - 15K day, Two-week streak, Goal regular, 200K month, 7 km session, Climber, Fifty sessions, 75K week, Goal habit.
+  - 25K day, 60-day streak, Goal machine, 300K month, 250 km club, Hill day, 15 km session, 400K month.
   - Year-long streak, 1,000 km club, Ten million, 30 km session, 150K week, High altitude.
 
 ## 10.4.0 (versionCode 64)
