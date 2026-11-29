@@ -45,7 +45,7 @@ import java.util.Map;
 
 public class MainActivity extends Activity {
     private static final int PERMISSIONS=100;
-    private static final String APP_VERSION="10.4.0";private int dailyGoal(){return getSharedPreferences("kadamm_settings",MODE_PRIVATE).getInt("stepGoal",10000);}
+    private static final String APP_VERSION="10.5.0";private int dailyGoal(){return getSharedPreferences("kadamm_settings",MODE_PRIVATE).getInt("stepGoal",10000);}
     private int bg,panel,raised,lime,violet,accentOn,ink,muted,line,focus,positive,warning,critical; private boolean darkTheme=true,previousMoving=false;
     private SharedPreferences prefs,historyPrefs; private FrameLayout root,drawerLayer; private LinearLayout shell,content,nav,drawer,navToday,navHistory,navProfile; private View drawerScrim; private ScrollView scroller; private TextView timer,distance,pace,steps,status,start,todayCount,todayDistance,dailyStepValue,dailyGoalMessage,accuracyLabel,activityModeLabel,todayActiveTime,todayWalkDistance,todayRunDistance,todayCaloriesValue;private ProgressBar dailyGoalProgress,dailyDistanceProgress; private TextView dailyDistanceValue;private View dailyGoalCard; private RouteView route; private Handler handler=new Handler(Looper.getMainLooper()); private String page="Today",activityType="Walk",activityRange="7D"; private Calendar shownMonth=Calendar.getInstance(),selectedDate=Calendar.getInstance(); private JSONObject lastSession; private float gestureDownX,gestureDownY;private long gestureDownAt;
     private static final int STEP_PERMISSION=101;private ProgressRingView ring;private TextView heroPercent,heroRemaining,heroDistance,heroSource,heroStart,heroNote;private View trackCard;private LinearLayout trackStats,trackEnd;private TextView heroSessions;private TextView liveSpeed,liveElev,liveKcal;private Map<String,Long> dayTotals;private double idleLat,idleLon;private float idleAcc;private boolean hasIdle,stepListening,stepSetupShown,resumed,syncing;private long lastHealthRefresh;
@@ -170,7 +170,7 @@ public class MainActivity extends Activity {
     /** Tapping the tab you are on (or double-tapping any tab) scrolls back to the top. */
     private LinearLayout navItem(String title,String icon){LinearLayout item=col();item.setGravity(Gravity.CENTER);item.setFocusable(true);String shown="Today".equals(title)?"Home":title;item.setContentDescription(shown);item.setOnClickListener(v->{if(title.equals(page)&&scroller!=null){scroller.smoothScrollTo(0,0);return;}long now=android.os.SystemClock.uptimeMillis();boolean dbl=title.equals(lastNavTap)&&now-lastNavAt<400;lastNavTap=title;lastNavAt=now;navigate(title);if(dbl&&scroller!=null)scroller.post(()->scroller.smoothScrollTo(0,0));});android.widget.ImageView symbol=icon(iconRes(title),muted,2);item.addView(symbol,lp(-1,28));TextView label=tx(shown,11,muted,true);label.setGravity(Gravity.CENTER);item.addView(label,lp(-1,20));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);p.setMargins(dp(3),0,dp(3),0);nav.addView(item,p);return item;}
     private void navigate(String destination){page=destination;closeDrawer();renderPage();}
-    private void openDrawer(){buildDrawerContents();drawer.setBackgroundColor(panel);drawerLayer.setVisibility(View.VISIBLE);drawerLayer.setAlpha(0f);drawerLayer.animate().alpha(1f).setDuration(reducedMotion()?0:160).start();drawer.setTranslationX(-drawer.getLayoutParams().width);drawer.animate().translationX(0).setInterpolator(new android.view.animation.DecelerateInterpolator()).setDuration(reducedMotion()?0:240).start();}
+    private void openDrawer(){long dt0=android.os.SystemClock.uptimeMillis();buildDrawerContents();android.util.Log.d("KadammPerf","drawer built in "+(android.os.SystemClock.uptimeMillis()-dt0)+" ms");drawer.setBackgroundColor(panel);drawerLayer.setVisibility(View.VISIBLE);drawerLayer.setAlpha(0f);drawerLayer.animate().alpha(1f).setDuration(reducedMotion()?0:160).start();drawer.setTranslationX(-drawer.getLayoutParams().width);drawer.animate().translationX(0).setInterpolator(new android.view.animation.DecelerateInterpolator()).setDuration(reducedMotion()?0:240).start();}
     private void closeDrawer(){if(drawerLayer==null||drawerLayer.getVisibility()!=View.VISIBLE)return;drawer.animate().translationX(-drawer.getLayoutParams().width).setDuration(reducedMotion()?0:160).start();drawerLayer.animate().alpha(0f).setDuration(reducedMotion()?0:120).withEndAction(()->drawerLayer.setVisibility(View.GONE)).start();}
     private boolean reducedMotion(){try{return android.provider.Settings.Global.getFloat(getContentResolver(),"animator_duration_scale",1f)<=0f;}catch(Exception e){return false;}}
     private LinearLayout drawerList;
@@ -304,7 +304,8 @@ public class MainActivity extends Activity {
     private static final String[][] HOME_SECTIONS={{"body","Your body today"},{"labs","Lab results"},{"coach","Coach"},{"trainer","Trainer"},{"plan","Today's plan"},{"hourly","Steps by hour"},{"spread","Step spread"},{"quality","Movement quality"},{"sitting","Sitting breaks"},{"tiles","Today at a glance"},{"route","Live route map"},{"week","This week"},{"reports","Reports"},{"badges","New badges"}};
     private boolean homeShows(String key){return !(","+getSharedPreferences("kadamm_settings",MODE_PRIVATE).getString("homeHidden","")+",").contains(","+key+",");}
     /** Draws a section; a hidden one is drawn but not shown, so nothing that refers to it breaks. */
-    private void homeSection(String key,Runnable draw){if(!homeShows(key)&&!key.equals("route")){int n=content.getChildCount();try{draw.run();}finally{for(int i=n;i<content.getChildCount();i++)content.getChildAt(i).setVisibility(View.GONE);}return;}draw.run();}
+    private void homeSection(String key,Runnable draw){long t0=android.os.SystemClock.uptimeMillis();try{homeSection0(key,draw);}finally{long d=android.os.SystemClock.uptimeMillis()-t0;if(d>=8)android.util.Log.d("KadammPerf","  section "+key+" "+d+" ms");}}
+    private void homeSection0(String key,Runnable draw){if(!homeShows(key)&&!key.equals("route")){int n=content.getChildCount();try{draw.run();}finally{for(int i=n;i<content.getChildCount();i++)content.getChildAt(i).setVisibility(View.GONE);}return;}draw.run();}
     private void editHome(){
         String[] names=new String[HOME_SECTIONS.length];boolean[] on=new boolean[names.length];for(int i=0;i<names.length;i++){names[i]=HOME_SECTIONS[i][1];on[i]=homeShows(HOME_SECTIONS[i][0]);}
         dialog().setTitle("Show on Home").setMultiChoiceItems(names,on,(d,w,checked)->on[w]=checked).setPositiveButton("Save",(d,w)->{StringBuilder b=new StringBuilder();for(int i=0;i<on.length;i++)if(!on[i]){if(b.length()>0)b.append(',');b.append(HOME_SECTIONS[i][0]);}
@@ -2313,9 +2314,15 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         SensorManager sm=(SensorManager)getSystemService(SENSOR_SERVICE);Sensor counter=sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
         if(counter!=null)stepListening=sm.registerListener(stepListener,counter,SensorManager.SENSOR_DELAY_UI);
     }
+    /** What a Health Connect sync can change on screen. Equal before and after means the redraw is skipped:
+     *  a full rebuild every minute was what made Home stutter for people with a lot of history. */
+    private String healthPrint(){SharedPreferences h=getSharedPreferences("kadamm_health",MODE_PRIVATE);StringBuilder b=new StringBuilder();
+        for(String k:new String[]{"healthDays","vitals","minuteDays","healthSources","healthOrigin","healthStatus","healthSourceTotals"}){String v=h.getString(k,"");if(k.equals("vitals"))v=v.replaceAll("\"at\":\\d+","");b.append(v.length()).append(':').append(v.hashCode()).append('|');}
+        b.append(h.getLong("healthDayTotal",-1)).append('|').append(h.getBoolean("healthConnected",false)).append('|').append(DaySteps.todayTotal(this)).append('|').append(history().length());return b.toString();}
     private void refreshHealth(boolean force){
         long now=android.os.SystemClock.elapsedRealtime();if(!force&&now-lastHealthRefresh<120000)return;lastHealthRefresh=now;
-        try{HealthSync.refresh(this,()->{StepsWidget.refresh(this);if(resumed&&!dragging&&("Health".equals(page)||"Today".equals(page)||"Body".equals(page)||"Profile".equals(page)||"Trainer".equals(page)||"WatchSetup".equals(page))){int y=scroller.getScrollY();renderPageNow();scroller.post(()->scroller.scrollTo(0,y));}syncing=false;});}catch(Throwable ignored){}
+        String before=healthPrint();
+        try{HealthSync.refresh(this,()->{StepsWidget.refresh(this);String after=healthPrint();boolean changed=!before.equals(after);if(!changed&&!"WatchSetup".equals(page)){syncing=false;return;}if(resumed&&!dragging&&("Health".equals(page)||"Today".equals(page)||"Body".equals(page)||"Profile".equals(page)||"Trainer".equals(page)||"WatchSetup".equals(page))){int y=scroller.getScrollY();renderPageNow();scroller.post(()->scroller.scrollTo(0,y));}syncing=false;});}catch(Throwable ignored){}
     }
     @Override protected void onResume(){
         super.onResume();Pro.forgetApps();resumed=true;checkForUpdateOnce();WidgetTick.schedule(this);handler.removeCallbacks(refresh);handler.post(refresh);startStepCounting();refreshHealth(true);handler.postDelayed(()->SessionMetrics.warm(this,history()),1500);handler.postDelayed(()->{WearBridge.pushToday(this);WearBridge.pushLive(this);WearBridge.ping(this);},4000);SleepTracker.register(this);handler.removeCallbacks(bodyTick);handler.postDelayed(bodyTick,2000);
@@ -3724,7 +3731,9 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         boolean anyData=!Pro.connectedSources(this).isEmpty();
         String paired=bluetoothWatch();paired=paired==null?null:paired.split("\\|")[0];
         for(Pro.App a:Pro.watchAppsFor(this,paired)){
-            if(a.blocked()||a.partly()&&(!a.allowed.contains("HEART_RATE")||!a.allowed.contains("SLEEP"))||!sentFrom(a.pkg)&&!sentFrom(Pro.FIT)){
+            // Only real access gaps belong here. An app that's allowed but hasn't sent data yet is waiting, not missing
+            // access: the watch card and Connect your watch show that, so this card can go away once everything is allowed.
+            if(a.blocked()||a.partly()&&(!a.allowed.contains("HEART_RATE")||!a.allowed.contains("SLEEP"))||!home&&!sentFrom(a.pkg)&&!sentFrom(Pro.FIT)){
                 items.add(new Object[]{"Connect your watch",(paired!=null?paired:a.label)+"'s data isn't reaching Kadamm yet. A short guide checks each step for you.","Start",(Runnable)()->navigate("WatchSetup")});break;}}
         // 3. Phone permissions.
         if(!home&&!DaySteps.permitted(this))items.add(new Object[]{"Physical activity","Counts your steps all day with the phone's step sensor.","Allow",(Runnable)this::requestStepPermission});
@@ -3734,9 +3743,11 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         android.os.PowerManager pm=(android.os.PowerManager)getSystemService(POWER_SERVICE);
         if(pm!=null&&!pm.isIgnoringBatteryOptimizations(getPackageName()))items.add(new Object[]{"Run in the background","Without it, Android pauses Kadamm when closed, so watch data and steps stop syncing for hours.","Allow",(Runnable)()->{try{startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,Uri.parse("package:"+getPackageName())));}catch(Exception e){openAppSettings();}}});
         accessShown=!items.isEmpty();if(items.isEmpty())return;
+        SharedPreferences ks=getSharedPreferences("kadamm_settings",MODE_PRIVATE);if(home&&System.currentTimeMillis()<ks.getLong("accessHiddenUntil",0)){accessShown=false;return;}
         LinearLayout c=card();c.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{blend(panel,lime,darkTheme?.16f:.08f),panel}){{setCornerRadius(dp(16));setStroke(dp(1),blend(line,lime,.35f));}});
         LinearLayout h=row();h.setGravity(Gravity.CENTER_VERTICAL);c.addView(h,lp(-1,-2));TextView t=tx("SET UP ACCESS",10,lime,true);t.setLetterSpacing(.08f);h.addView(t,new LinearLayout.LayoutParams(0,-2,1));
         h.addView(tx(items.size()+(items.size()==1?" step left":" steps left"),11,muted,true));
+        if(home){TextView hide=tx("Hide",12,lime,true);hide.setPadding(dp(12),dp(6),dp(4),dp(6));hide.setContentDescription("Hide for a week");hide.setOnClickListener(v->{ks.edit().putLong("accessHiddenUntil",System.currentTimeMillis()+7L*86400000L).apply();toast("Hidden for a week. Permissions are in Profile › App settings.");renderPageNow();});h.addView(hide);}
         
         for(int i=0;i<items.size();i++){Object[] it=items.get(i);
             LinearLayout r=row();r.setGravity(Gravity.CENTER_VERTICAL);LinearLayout.LayoutParams rp=lp(-1,-2);rp.topMargin=dp(12);c.addView(r,rp);
@@ -4017,7 +4028,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         LinearLayout c=card();GradientDrawable g=shape(blend(panel,flame(),darkTheme?.18f:.10f),16);g.setStroke(dp(1),blend(line,flame(),.4f));c.setBackground(g);
         LinearLayout r=row();c.addView(r);android.widget.ImageView ic=icon(R.drawable.ic_trophy,darkTheme?Color.rgb(11,11,13):Color.WHITE,8);ic.setBackground(shape(flame(),12));r.addView(ic,lp(40,40));
         LinearLayout t=col();LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,-2,1);tp.leftMargin=dp(12);r.addView(t,tp);
-        StringBuilder names=new StringBuilder();for(Progress.Badge b:fresh){if(names.length()>0)names.append(", ");names.append(b.name);}
+        StringBuilder names=new StringBuilder();for(int i=0;i<Math.min(3,fresh.size());i++){if(names.length()>0)names.append(", ");names.append(fresh.get(i).name);}if(fresh.size()>3)names.append(" and "+(fresh.size()-3)+" more");
         t.addView(tx(fresh.size()==1?"New badge: "+fresh.get(0).name:fresh.size()+" new badges",15,ink,true));t.addView(tx(fresh.size()==1?"Tap to see it with your badges":names.toString(),11,muted,false));
         c.setFocusable(true);c.setOnClickListener(v->{scrollToEarned=true;navigate("Achievements");});
     }
@@ -4044,20 +4055,30 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         for(int t=0;t<4;t++){LinearLayout cl=col();legend.addView(cl,new LinearLayout.LayoutParams(0,-2,1));cl.addView(tx(earnedTier[t]+"/"+perTier[t],14,ink,true));TextView n=tx(MetricViews.TIER_NAMES[t],10,darkTheme?MetricViews.TIER[t][0]:MetricViews.TIER[t][1],true);cl.addView(n);}
         // The badges you have, all together, highest tier first: what the Profile count means.
         java.util.List<Progress.Badge> mine=new java.util.ArrayList<>();for(Progress.Badge b:all)if(b.earned())mine.add(b);mine.sort((x,y)->newIds.contains(x.id)!=newIds.contains(y.id)?(newIds.contains(x.id)?-1:1):y.tier-x.tier);
-        TextView yb=tx("YOUR BADGES  ·  "+mine.size()+" EARNED",11,ink,true);yb.setLetterSpacing(.08f);LinearLayout.LayoutParams ybp=lp(-1,-2);ybp.topMargin=dp(22);content.addView(yb,ybp);earnedAnchor=yb;
+        if(!freshList.isEmpty()){
+            TextView jn=tx("EARNED NOW",11,flame(),true);jn.setLetterSpacing(.08f);LinearLayout.LayoutParams jnp=lp(-1,-2);jnp.topMargin=dp(22);content.addView(jn,jnp);earnedAnchor=jn;
+            if(freshList.size()>2){LinearLayout fs=shelf();for(Progress.Badge b:freshList){LinearLayout cell=col();cell.setGravity(Gravity.CENTER_HORIZONTAL);cell.setPadding(dp(10),dp(14),dp(10),dp(12));GradientDrawable cg=shape(blend(panel,MetricViews.TIER[b.tier][0],darkTheme?.2f:.16f),18);cg.setStroke(dp(2),MetricViews.TIER[b.tier][0]);cell.setBackground(cg);LinearLayout.LayoutParams clp=lp(132,-2);clp.rightMargin=dp(8);fs.addView(cell,clp);
+                cell.addView(new MetricViews.Medal(this,th,b.tier,b.icon,true,1),lp(60,60));TextView n=tx(b.name,13,ink,true);n.setGravity(Gravity.CENTER);n.setMaxLines(2);LinearLayout.LayoutParams np=lp(-1,-2);np.topMargin=dp(6);cell.addView(n,np);
+                TextView d=tx(b.desc,10,muted,false);d.setGravity(Gravity.CENTER);d.setMaxLines(2);cell.addView(d,lp(-1,-2));TextView tt=tx(MetricViews.TIER_NAMES[b.tier].toUpperCase(Locale.US)+" · NEW",9,darkTheme?MetricViews.TIER[b.tier][0]:MetricViews.TIER[b.tier][1],true);tt.setGravity(Gravity.CENTER);tt.setPadding(0,dp(4),0,0);cell.addView(tt,lp(-1,-2));cell.setOnClickListener(v->badgeDetail(b));}}
+            else for(Progress.Badge b:freshList){LinearLayout nc=card();GradientDrawable ng=shape(blend(panel,MetricViews.TIER[b.tier][0],darkTheme?.2f:.16f),18);ng.setStroke(dp(2),MetricViews.TIER[b.tier][0]);nc.setBackground(ng);
+                LinearLayout nr=row();nr.setGravity(Gravity.CENTER_VERTICAL);nc.addView(nr);nr.addView(new MetricViews.Medal(this,th,b.tier,b.icon,true,1),lp(72,72));
+                LinearLayout nt=col();LinearLayout.LayoutParams ntp=new LinearLayout.LayoutParams(0,-2,1);ntp.leftMargin=dp(14);nr.addView(nt,ntp);
+                nt.addView(tx(b.name,18,ink,true));nt.addView(tx(b.desc,12,muted,false));TextView tt=tx(MetricViews.TIER_NAMES[b.tier].toUpperCase(Locale.US)+" BADGE · NEW",10,darkTheme?MetricViews.TIER[b.tier][0]:MetricViews.TIER[b.tier][1],true);tt.setPadding(0,dp(4),0,0);nt.addView(tt);
+                nc.setOnClickListener(v->badgeDetail(b));}}
+        TextView yb=tx("YOUR BADGES  ·  "+mine.size()+" EARNED",11,ink,true);yb.setLetterSpacing(.08f);LinearLayout.LayoutParams ybp=lp(-1,-2);ybp.topMargin=dp(22);content.addView(yb,ybp);if(earnedAnchor==null)earnedAnchor=yb;
         if(mine.isEmpty())content.addView(withTop(tx("None yet. Your first one comes with your first goal day or session.",12,muted,false),6));
         else{LinearLayout grid=col();LinearLayout.LayoutParams gdp=lp(-1,-2);gdp.topMargin=dp(10);content.addView(grid,gdp);LinearLayout gr=null;
-            int shown=showAllBadges?mine.size():Math.min(6,mine.size());
-            for(int i=0;i<shown;i++){if(i%3==0){gr=row();gr.setGravity(Gravity.TOP);LinearLayout.LayoutParams grp=lp(-1,-2);if(i>0)grp.topMargin=dp(8);grid.addView(gr,grp);}
-                Progress.Badge b=mine.get(i);LinearLayout cell=col();cell.setGravity(Gravity.CENTER_HORIZONTAL);cell.setPadding(dp(6),dp(12),dp(6),dp(10));
+            int shown=showAllBadges?mine.size():Math.min(8,mine.size());
+            for(int i=0;i<shown;i++){if(i%4==0){gr=row();gr.setGravity(Gravity.TOP);LinearLayout.LayoutParams grp=lp(-1,-2);if(i>0)grp.topMargin=dp(8);grid.addView(gr,grp);}
+                Progress.Badge b=mine.get(i);LinearLayout cell=col();cell.setGravity(Gravity.CENTER_HORIZONTAL);cell.setPadding(dp(4),dp(10),dp(4),dp(8));
                 GradientDrawable cg=shape(blend(panel,MetricViews.TIER[b.tier][0],darkTheme?.14f:.12f),18);cg.setStroke(dp(1),blend(line,MetricViews.TIER[b.tier][0],.5f));cell.setBackground(cg);
-                LinearLayout.LayoutParams clp=new LinearLayout.LayoutParams(0,-2,1);if(i%3>0)clp.leftMargin=dp(8);gr.addView(cell,clp);
-                cell.addView(new MetricViews.Medal(this,th,b.tier,b.icon,true,1),lp(56,56));
-                TextView bn=tx(b.name,12,ink,true);bn.setGravity(Gravity.CENTER);bn.setMaxLines(2);LinearLayout.LayoutParams bnp=lp(-1,-2);bnp.topMargin=dp(6);cell.addView(bn,bnp);
-                TextView bt=tx(newIds.contains(b.id)?"NEW · "+MetricViews.TIER_NAMES[b.tier]:MetricViews.TIER_NAMES[b.tier],10,darkTheme?MetricViews.TIER[b.tier][0]:MetricViews.TIER[b.tier][1],true);bt.setGravity(Gravity.CENTER);cell.addView(bt,lp(-1,-2));
+                LinearLayout.LayoutParams clp=new LinearLayout.LayoutParams(0,-2,1);if(i%4>0)clp.leftMargin=dp(6);gr.addView(cell,clp);
+                cell.addView(new MetricViews.Medal(this,th,b.tier,b.icon,true,1),lp(44,44));
+                TextView bn=tx(b.name,10,ink,true);bn.setGravity(Gravity.CENTER);bn.setMaxLines(2);LinearLayout.LayoutParams bnp=lp(-1,-2);bnp.topMargin=dp(6);cell.addView(bn,bnp);
+                TextView bt=tx(newIds.contains(b.id)?"NEW":MetricViews.TIER_NAMES[b.tier],9,darkTheme?MetricViews.TIER[b.tier][0]:MetricViews.TIER[b.tier][1],true);bt.setGravity(Gravity.CENTER);cell.addView(bt,lp(-1,-2));
                 cell.setContentDescription(b.name+", "+MetricViews.TIER_NAMES[b.tier]+", earned. "+b.desc);cell.setOnClickListener(v->badgeDetail(b));}
-            for(int k=shown%3;k>0&&k<3;k++){View pad=new View(this);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(0,1,1);pp.leftMargin=dp(8);gr.addView(pad,pp);}
-            if(mine.size()>6){TextView more=tx(showAllBadges?"Show fewer":"Show all "+mine.size(),13,lime,true);more.setGravity(Gravity.CENTER);more.setBackground(rippleOn(Color.TRANSPARENT,12));more.setFocusable(true);content.addView(more,lp(-1,44));
+            for(int k=shown%4;k>0&&k<4;k++){View pad=new View(this);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(0,1,1);pp.leftMargin=dp(6);gr.addView(pad,pp);}
+            if(mine.size()>8){TextView more=tx(showAllBadges?"Show fewer":"Show all "+mine.size(),13,lime,true);more.setGravity(Gravity.CENTER);more.setBackground(rippleOn(Color.TRANSPARENT,12));more.setFocusable(true);content.addView(more,lp(-1,44));
                 more.setOnClickListener(v->{showAllBadges=!showAllBadges;int y=scroller.getScrollY();renderPageNow();scroller.post(()->scroller.scrollTo(0,y));});}}
         // Current streak with a flame.
         int[] st=DaySteps.streaks(totals,goal);Long tv=totals.get(todayKey());long todaySteps=tv==null?0:tv;
@@ -4070,11 +4091,13 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         ProgressBar gp=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);gp.setMax(1000);gp.setProgress((int)Math.min(1000,todaySteps*1000/Math.max(1,goal)));gp.setProgressTintList(android.content.res.ColorStateList.valueOf(flame()));gp.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(raised));
         LinearLayout.LayoutParams gpp=lp(-1,8);gpp.topMargin=dp(12);sc.addView(gp,gpp);
         sc.addView(tx(todaySteps>=goal?"Today's goal done, streak extended":String.format(Locale.US,"%,d more steps today to keep it going",goal-todaySteps),11,todaySteps>=goal?positive:muted,todaySteps>=goal));
-        // In progress
-        java.util.List<Progress.Badge> close=new java.util.ArrayList<>();for(Progress.Badge b:all)if(!b.earned()&&b.fraction()>0)close.add(b);
-        close.sort((x,y)->Float.compare(y.fraction(),x.fraction()));
-        for(Progress.Badge b:all)if(!b.earned()&&b.fraction()<=0)close.add(b);
-        if(!close.isEmpty()){shelfTitle("STILL TO EARN  ·  "+close.size()+"  ·  closest first",null);LinearLayout s1=shelf();for(Progress.Badge b:close)medalCell(s1,b,true);}
+        // Still to earn
+        // What's left, tier by tier, closest first in each.
+        TextView lt=tx("STILL TO EARN  ·  "+(all.size()-earned),11,ink,true);lt.setLetterSpacing(.08f);LinearLayout.LayoutParams ltp=lp(-1,-2);ltp.topMargin=dp(24);content.addView(lt,ltp);
+        for(int t=0;t<4;t++){java.util.List<Progress.Badge> left=new java.util.ArrayList<>();for(Progress.Badge b:all)if(b.tier==t&&!b.earned())left.add(b);left.sort((x,y)->Float.compare(y.fraction(),x.fraction()));
+            shelfTitle(MetricViews.TIER_NAMES[t].toUpperCase(Locale.US)+"  ·  "+earnedTier[t]+" of "+perTier[t]+" earned",MetricViews.TIER[t]);
+            if(left.isEmpty()){TextView ae=tx("All earned ✓",12,positive,true);ae.setPadding(dp(20),dp(6),0,0);content.addView(ae);continue;}
+            LinearLayout tsh=shelf();for(Progress.Badge b:left)medalCell(tsh,b,true);}
         // Personal bests as gold medals: tap one to open its session.
         java.util.List<Insights.Record> recs=Insights.records(h,totals);
         if(!recs.isEmpty()){shelfTitle("PERSONAL BESTS",null);LinearLayout s2=shelf();

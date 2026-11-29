@@ -1,5 +1,22 @@
 # Changelog
 
+## 10.5.0 (versionCode 65)
+
+- Faster:
+  - Home is built once when the app opens, not three times.
+  - Home is no longer rebuilt every minute while you're on it. A Health Connect sync now redraws only when something it brought in has changed. Its "synced at" time alone used to trigger a full rebuild, which made scrolling stutter for people with a lot of history.
+- "Set up access" no longer stays on Home once everything is allowed. A watch app that's allowed but hasn't sent data yet is waiting, not missing access; the watch card and Connect your watch show that. The card also has "Hide" (for a week).
+- Achievements:
+  - Earned now: badges you've just earned are at the top. Tapping the badge banner on Home goes there.
+  - Your badges: a compact grid of 8 with "Show all".
+  - Still to earn: back in tiers (Easy, Medium, Hard, Extreme), each showing how many you've earned, closest first.
+  - The banner names the new badges.
+- 22 new badges (67 in all):
+  - Goal getter, 3 km session, 25K week, Hill starter.
+  - 15K day, Two-week streak, Goal regular, 200K month, 7 km session, Climber.
+  - 25K day, 60-day streak, Goal machine, 300K month, 250 km club, Hill day.
+  - Year-long streak, 1,000 km club, Ten million, 30 km session, 150K week, High altitude.
+
 ## 10.4.0 (versionCode 64)
 
 - Organised by what you're doing. The menu is now Track (Today, History, Routes, Places), Health (Body, Lab results, Kadamm Trainer), Progress (Reports, Achievements, Goals), Data & devices (Step sources, Connect your watch, Import history, Storage & backup) and App settings (Permissions, Notifications, Auto-tracking, Share). Profile uses the same groups, so every setting has one place.

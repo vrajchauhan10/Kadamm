@@ -148,6 +148,10 @@ final class Progress {
         b.add(new Badge(EASY,"early","Early bird","A session started before 7 am",M,early?1:0,1,""));
         b.add(new Badge(EASY,"night","Night owl","A session started after 9 pm",M,night?1:0,1,""));
         b.add(new Badge(EASY,"weekend","Weekend warrior","Sessions on a Saturday and the Sunday after",K,weekend?1:0,1,""));
+        b.add(new Badge(EASY,"goal1","Goal getter","Reach your daily goal once",T,st[2],1,"days"));
+        b.add(new Badge(EASY,"km3","3 km session","Cover 3 km in one session",P,maxKm,3,"km"));
+        b.add(new Badge(EASY,"week25k","25K week","25,000 steps in one week",F,bestWeek,25000,"steps"));
+        b.add(new Badge(EASY,"climb50","Hill starter","50 m of climbing in one session",X,maxGain,50,"m"));
         // Medium
         b.add(new Badge(MEDIUM,"day10k","10K day","10,000 steps in one day",F,maxDay,10000,"steps"));
         b.add(new Badge(MEDIUM,"streak7","7-day streak","Reach your goal 7 days in a row",B,st[1],7,"days"));
@@ -161,6 +165,12 @@ final class Progress {
         b.add(new Badge(MEDIUM,"four","Four a week","4 sessions in one week",K,bestWeekSessions,4,"sessions"));
         b.add(new Badge(MEDIUM,"speed","Speed walker","2 km or more at 10:00 /km or faster",X,speedWalk?1:0,1,""));
         b.add(new Badge(MEDIUM,"indoor10","Treadmill trooper","10 indoor sessions",W,indoor,10,"sessions"));
+        b.add(new Badge(MEDIUM,"day15k","15K day","15,000 steps in one day",F,maxDay,15000,"steps"));
+        b.add(new Badge(MEDIUM,"streak14","Two-week streak","Reach your goal 14 days in a row",B,st[1],14,"days"));
+        b.add(new Badge(MEDIUM,"goal10","Goal regular","Reach your goal on 10 days",T,st[2],10,"days"));
+        b.add(new Badge(MEDIUM,"month200k","200K month","200,000 steps in one month",F,bestMonth,200000,"steps"));
+        b.add(new Badge(MEDIUM,"km7","7 km session","Cover 7 km in one session",P,maxKm,7,"km"));
+        b.add(new Badge(MEDIUM,"climb250","Climber","250 m of climbing in total",X,totalGain,250,"m"));
         // Hard
         b.add(new Badge(HARD,"day20k","20K day","20,000 steps in one day",F,maxDay,20000,"steps"));
         b.add(new Badge(HARD,"streak30","30-day streak","Reach your goal 30 days in a row",B,st[1],30,"days"));
@@ -174,6 +184,12 @@ final class Progress {
         b.add(new Badge(HARD,"sweep7","Seven-day sweep","A session on 7 days in a row",K,sweep,7,"days"));
         b.add(new Badge(HARD,"power","Power walker","3 km or more at 9:00 /km or faster",X,powerWalk?1:0,1,""));
         b.add(new Badge(HARD,"min120","Two-hour trek","A 2-hour session",M,longestMin,120,"min"));
+        b.add(new Badge(HARD,"day25k","25K day","25,000 steps in one day",F,maxDay,25000,"steps"));
+        b.add(new Badge(HARD,"streak60","60-day streak","Reach your goal 60 days in a row",B,st[1],60,"days"));
+        b.add(new Badge(HARD,"goal100","Goal machine","Reach your goal on 100 days",T,st[2],100,"days"));
+        b.add(new Badge(HARD,"month300k","300K month","300,000 steps in one month",F,bestMonth,300000,"steps"));
+        b.add(new Badge(HARD,"total250","250 km club","250 km across all sessions",C,totalKm,250,"km"));
+        b.add(new Badge(HARD,"climb200","Hill day","200 m of climbing in one session",X,maxGain,200,"m"));
         // Extreme
         b.add(new Badge(EXTREME,"day30k","30K day","30,000 steps in one day",F,maxDay,30000,"steps"));
         b.add(new Badge(EXTREME,"streak100","Century streak","Reach your goal 100 days in a row",B,st[1],100,"days"));
@@ -184,6 +200,12 @@ final class Progress {
         b.add(new Badge(EXTREME,"s365","Year of walking","365 sessions recorded",K,sessions,365,"sessions"));
         b.add(new Badge(EXTREME,"climb1000","Mountain goat","1,000 m of climbing in total",X,totalGain,1000,"m"));
         b.add(new Badge(EXTREME,"sub30","Sub-30 5K","5 km in under 30 minutes",U,sub30?1:0,1,""));
+        b.add(new Badge(EXTREME,"streak365","Year-long streak","Reach your goal 365 days in a row",B,st[1],365,"days"));
+        b.add(new Badge(EXTREME,"total1000","1,000 km club","1,000 km across all sessions",C,totalKm,1000,"km"));
+        b.add(new Badge(EXTREME,"steps10m","Ten million","10,000,000 steps in total",W,allSteps,10000000,"steps"));
+        b.add(new Badge(EXTREME,"km30","30 km session","Cover 30 km in one session",P,maxKm,30,"km"));
+        b.add(new Badge(EXTREME,"week150k","150K week","150,000 steps in one week",F,bestWeek,150000,"steps"));
+        b.add(new Badge(EXTREME,"climb3000","High altitude","3,000 m of climbing in total",X,totalGain,3000,"m"));
         return b;
     }
     private static String next(String day){try{Calendar c=Calendar.getInstance();c.setTime(new SimpleDateFormat("yyyy-MM-dd",Locale.US).parse(day));c.add(Calendar.DAY_OF_YEAR,1);return DaySteps.key(c.getTimeInMillis());}catch(Exception e){return "";}}
