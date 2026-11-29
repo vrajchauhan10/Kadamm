@@ -5,6 +5,12 @@
 - Faster:
   - Home is built once when the app opens, not three times.
   - Home is no longer rebuilt every minute while you're on it. A Health Connect sync now redraws only when something it brought in has changed. Its "synced at" time alone used to trigger a full rebuild, which made scrolling stutter for people with a lot of history.
+- Wraps: any month or year as a story-sized picture (1080 × 1920) to share or save.
+  - Three styles in Kadamm's own blue: Night line (your days as one line, the goal dotted across, the best day marked), Editorial (one headline fact in a blue block, the rest set clean beneath) and Capsule (each week, or each month of a year, drawn as a capsule like the logo's, filled by its steps).
+  - Each style comes in Light and Dark.
+  - Every card shows real figures only: steps, goal days, longest goal streak, distance and sessions, change against the period before, the best day or month, when you usually walk, and how far your session distance is compared with a real trip.
+  - Every card has "crafted by V".
+  - Open it from Profile › Progress, the menu, or Reports.
 - Switching tabs is instant. Home, History and Profile stay built: tapping or swiping to one you've already opened shows it as it was, and it's only rebuilt when its data has changed. Swiping moves the screen-sized view as one layer instead of redrawing the whole page every frame (90 % of frames now take 7 ms, down from 18 ms).
 - "Set up access" no longer stays on Home once everything is allowed. A watch app that's allowed but hasn't sent data yet is waiting, not missing access; the watch card and Connect your watch show that. The card also has "Hide" (for a week).
 - Achievements:
