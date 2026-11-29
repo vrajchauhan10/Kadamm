@@ -13,9 +13,9 @@
   - Still to earn: back in tiers (Easy, Medium, Hard, Extreme), each showing how many you've earned, closest first.
   - The banner names the new badges.
 - 30 new badges (75 in all):
-  - Goal getter, 3 km session, 25K week, Hill starter, Five sessions, 7.5K day, 45 minutes.
-  - 15K day, Two-week streak, Goal regular, 200K month, 7 km session, Climber, Fifty sessions, 75K week, Goal habit.
-  - 25K day, 60-day streak, Goal machine, 300K month, 250 km club, Hill day, 15 km session, 400K month.
+  - Goal getter, 3 km session, 25K week, Hill starter.
+  - 15K day, Two-week streak, Goal regular, 200K month, 7 km session, Climber, Fifty sessions, 75K week, Goal habit, 90 minutes.
+  - 25K day, 60-day streak, Goal machine, 300K month, 250 km club, Hill day, 15 km session, 400K month, 45-day streak, 125K week.
   - Year-long streak, 1,000 km club, Ten million, 30 km session, 150K week, High altitude.
 
 ## 10.4.0 (versionCode 64)
