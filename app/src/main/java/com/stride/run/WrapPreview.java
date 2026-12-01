@@ -21,7 +21,7 @@ public class WrapPreview extends BroadcastReceiver {
                     try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(dir, period + "-" + s + (k == 1 ? "-dark" : "-light") + ".png"))) { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o); }
                     b.recycle();
                 }
-            } catch (Exception ignored) {} finally { r.finish(); }
+            } catch (Exception ex) { android.util.Log.w("KadammWrap", "preview failed", ex); } finally { r.finish(); }
         }).start();
     }
 }

@@ -1,5 +1,19 @@
 # Changelog
 
+## 10.5.7 (versionCode 72)
+
+- Wraps: a seventh design, Stats card.
+  - It shows your top activity (walking or running), your profile photo (or initials) on a badge, and four figures: steps, distance, goal days and time moving, each with its change against the period before.
+  - It also shows chips for your streak, active days and climbing, a thought, and a ribbon in Kadamm's colours.
+- Every design now compares with the period before:
+  - Night line, Editorial and Capsule: a strip with steps, distance, goal days and sessions, each with its change.
+  - Bento: the change on the steps, goal days and distance tiles.
+  - Receipt: a "vs" block for steps, distance and goal days.
+  - Poster: the change on its tiles, and a line for steps and goal days.
+  - Stats card: next to each figure.
+- A month or year still in progress is compared with the same days of the one before ("vs 1–15 Nov", or "vs 1 Nov" on the first day), not with the whole of it, so 1 December no longer shows −99%. Thoughts say "the same days of November" too.
+- Night line on a month's first day says the line starts tomorrow instead of leaving an empty space.
+
 ## 10.5.6 (versionCode 71)
 
 - Steps the phone counts from road vibration in a car, bus, train or on a bike are left out of your day. Counting is otherwise unchanged from 10.5.0.
