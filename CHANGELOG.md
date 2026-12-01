@@ -8,6 +8,10 @@
   - Dates are turned into day keys and back without building a date formatter each time: the "by bedtime" forecast went from 463 ms to 61 ms, and every screen that walks your days gains from it.
   - The Kadamm insight card no longer re-reads the whole session history on every Home build (289 ms → 8 ms); the weekly report job doesn't either.
   - Saved step totals, hours and Health Connect minute data are parsed once and reused until they change.
+- No white screen and no wait when switching apps:
+  - The opening animation (logo and growing circle on a light background) plays only on a fresh start, at most every 6 hours, and never when Android brings Kadamm back after closing it in the background.
+  - Coming back from another app rebuilds the page only when a permission, battery setting or Health Connect access actually changed there. Before, Home was rebuilt on every return while "Set up access" showed.
+  - Switching tabs reuses Home as it was even after you've taken more steps. The step count and ring already update every second, and Home was being rebuilt for each new step.
 - Floors: when no app shares floors with Health Connect (Samsung Health and Google Fit don't), the Floors tile says so, and that Kadamm sessions count floors with the phone's barometer, instead of "none counted yet".
 
 ## 10.5.7 (versionCode 72)
