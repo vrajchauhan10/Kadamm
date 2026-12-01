@@ -58,7 +58,7 @@ final class DaySteps {
     /** Records one raw TYPE_STEP_COUNTER value. Safe to call from any listener, as often as it fires. */
     static void ingest(Context context,float raw){
         Context c=context.getApplicationContext();
-        boolean changed=false;
+        boolean changed=false;long vehFrom=0,vehTo=0,vehDelta=0;
         synchronized(LOCK){
             SharedPreferences p=c.getSharedPreferences(PREFS,Context.MODE_PRIVATE);
             long now=System.currentTimeMillis(),elapsed=SystemClock.elapsedRealtime(),counter=(long)raw;
@@ -77,6 +77,7 @@ final class DaySteps {
                     try{
                         JSONObject days=new JSONObject(p.getString("days","{}"));
                         long gapFrom=rebooted?Math.max(lastAt,now-elapsed):lastAt;
+                        vehFrom=gapFrom;vehTo=now;vehDelta=delta;
                         if(lastAt>0&&now-gapFrom>GAP_MS){
                             // A long gap: Android didn't let Kadamm read the sensor (phone asleep, battery saver). The
                             // steps are real but their time isn't known: they're placed over the gap's waking hours
@@ -102,6 +103,7 @@ final class DaySteps {
             }
             e.putLong("lastCounter",counter).putLong("lastAt",now).putLong("lastElapsed",elapsed).apply();
         }
+        if(vehDelta>0&&vehFrom>0)VehicleSteps.reading(c,vehFrom,vehTo,vehDelta);
         if(changed){checkGoal(c);StepsWidget.refresh(c);}
     }
 
@@ -205,7 +207,7 @@ final class DaySteps {
     }
     /** Kadamm's own steps per hour for a day, or null before Kadamm counted that day. */
     static double[] hoursOn(Context c,String day){
-        try{JSONArray h=new JSONObject(c.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getString("hours","{}")).optJSONArray(day);if(h==null)return null;double[] out=new double[24];for(int i=0;i<24;i++)out[i]=Math.round(h.optDouble(i));return out;}catch(Exception e){return null;}
+        try{JSONArray h=new JSONObject(c.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getString("hours","{}")).optJSONArray(day);if(h==null)return null;double[] out=new double[24];for(int i=0;i<24;i++)out[i]=Math.max(0,Math.round(h.optDouble(i))-VehicleSteps.removedHour(c,day,i));return out;}catch(Exception e){return null;}
     }
     /** Saves one sitting stretch [start, end] under its day, keeping 35 days. Stored as "sits2" since 10.4.0: the
      *  older "sits" guessed when you got up after a reading gap and showed walks as sitting, so they aren't used. */
@@ -290,7 +292,7 @@ final class DaySteps {
 
     /** Steps the phone counter credited to a day. */
     static long phoneOn(Context c,String day){
-        try{return new JSONObject(c.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getString("days","{}")).optLong(day,0);}catch(Exception e){return 0;}
+        try{return Math.max(0,new JSONObject(c.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getString("days","{}")).optLong(day,0)-VehicleSteps.removed(c,day));}catch(Exception e){return 0;}
     }
     static long startedAt(Context c){return c.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getLong("startedAt",0);}
 
@@ -407,6 +409,9 @@ final class DaySteps {
     static Map<String,Long> allDayTotals(Context c){
         HashMap<String,Long> out=new HashMap<>();
         merge(out,c.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getString("days","{}"));
+        // Steps counted in a vehicle are left out of the phone's days (VehicleSteps).
+        try{JSONObject veh=new JSONObject(VehicleSteps.enabled(c)?c.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getString("vehRemoved","{}"):"{}");
+            for(java.util.Iterator<String> it=veh.keys();it.hasNext();){String k=it.next();Long v=out.get(k);if(v!=null)out.put(k,Math.max(0,v-veh.optLong(k)));}}catch(Exception ignored){}
         if(hcSteps(c))merge(out,c.getSharedPreferences("kadamm_health",Context.MODE_PRIVATE).getString("healthDays","{}"));
         HashMap<String,Long> bySession=new HashMap<>();JSONArray all=sessions(c);
         for(int i=0;i<all.length();i++){

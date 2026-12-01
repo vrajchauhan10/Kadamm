@@ -15,7 +15,7 @@ public class WrapPreview extends BroadcastReceiver {
         PendingResult r = goAsync();
         new Thread(() -> {
             try {
-                Wrap.Data d = Wrap.of(c, period); java.io.File dir = new java.io.File(c.getCacheDir(), "wrap-preview"); dir.mkdirs();
+                VehicleSteps.importLedger(c); Wrap.Data d = Wrap.of(c, period); java.io.File dir = new java.io.File(c.getCacheDir(), "wrap-preview"); dir.mkdirs();
                 for (int s = 0; s < Wrap.STYLES.length; s++) for (int k = 0; k < 2; k++) {
                     android.graphics.Bitmap b = Wrap.render(c, d, s, k == 1);
                     try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(dir, period + "-" + s + (k == 1 ? "-dark" : "-light") + ".png"))) { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o); }

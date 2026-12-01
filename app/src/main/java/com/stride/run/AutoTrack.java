@@ -41,10 +41,11 @@ final class AutoTrack {
         Context c=context.getApplicationContext();
         if(!DaySteps.permitted(c))return;
         try{
-            if(!enabled(c)){ActivityRecognition.getClient(c).removeActivityTransitionUpdates(intent(c));return;}
+            // Always on (for leaving vehicle steps out of the day, VehicleSteps); auto-tracking uses the same events.
             List<ActivityTransition> t=new ArrayList<>();
             // Getting into a vehicle finishes an automatic session; SessionRules then cuts the ride out.
-            t.add(new ActivityTransition.Builder().setActivityType(DetectedActivity.IN_VEHICLE).setActivityTransition(ActivityTransition.ACTIVITY_TRANSITION_ENTER).build());
+            for(int type:new int[]{DetectedActivity.IN_VEHICLE,DetectedActivity.ON_BICYCLE})for(int tr:new int[]{ActivityTransition.ACTIVITY_TRANSITION_ENTER,ActivityTransition.ACTIVITY_TRANSITION_EXIT})
+                t.add(new ActivityTransition.Builder().setActivityType(type).setActivityTransition(tr).build());
             for(int type:new int[]{DetectedActivity.WALKING,DetectedActivity.RUNNING}){
                 t.add(new ActivityTransition.Builder().setActivityType(type).setActivityTransition(ActivityTransition.ACTIVITY_TRANSITION_ENTER).build());
                 t.add(new ActivityTransition.Builder().setActivityType(type).setActivityTransition(ActivityTransition.ACTIVITY_TRANSITION_EXIT).build());
@@ -93,14 +94,23 @@ final class AutoTrack {
         @Override public void onReceive(Context c,Intent i){
             String a=i.getAction();
             if(Intent.ACTION_BOOT_COMPLETED.equals(a)||Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)){sync(c);StepSyncJob.schedule(c);return;}
-            if(!enabled(c)||!ActivityTransitionResult.hasResult(i))return;
+            if(!ActivityTransitionResult.hasResult(i))return;
             ActivityTransitionResult result=ActivityTransitionResult.extractResult(i);if(result==null)return;
+            // Vehicle and bicycle trips, and walking that ends them, for VehicleSteps (whether or not auto-tracking is on).
             for(ActivityTransitionEvent e:result.getTransitionEvents()){
+                long at=System.currentTimeMillis()-(android.os.SystemClock.elapsedRealtimeNanos()-e.getElapsedRealTimeNanos())/1000000L;
+                int type=e.getActivityType();boolean veh=type==DetectedActivity.IN_VEHICLE||type==DetectedActivity.ON_BICYCLE,enter=e.getTransitionType()==ActivityTransition.ACTIVITY_TRANSITION_ENTER;
+                android.util.Log.i("KadammVehicle",(veh?"vehicle ":"type "+type+" ")+(enter?"enter":"exit")+" at "+at);
+                if(veh||enter&&(type==DetectedActivity.WALKING||type==DetectedActivity.RUNNING))VehicleSteps.transition(c,veh,enter,at);
+            }
+            if(!enabled(c))return;
+            for(ActivityTransitionEvent e:result.getTransitionEvents()){
+                if((e.getActivityType()==DetectedActivity.IN_VEHICLE||e.getActivityType()==DetectedActivity.ON_BICYCLE)&&e.getTransitionType()==ActivityTransition.ACTIVITY_TRANSITION_EXIT)continue;
                 if(e.getTransitionType()==ActivityTransition.ACTIVITY_TRANSITION_EXIT){clearCandidate(c);continue;}
                 if(e.getTransitionType()!=ActivityTransition.ACTIVITY_TRANSITION_ENTER)continue;
                 android.content.SharedPreferences st=c.getSharedPreferences("stride_state",Context.MODE_PRIVATE);
-                if(e.getActivityType()==DetectedActivity.IN_VEHICLE)clearCandidate(c);
-                if(e.getActivityType()==DetectedActivity.IN_VEHICLE){
+                if((e.getActivityType()==DetectedActivity.IN_VEHICLE||e.getActivityType()==DetectedActivity.ON_BICYCLE))clearCandidate(c);
+                if((e.getActivityType()==DetectedActivity.IN_VEHICLE||e.getActivityType()==DetectedActivity.ON_BICYCLE)){
                     if(st.getBoolean("active",false)&&st.getBoolean("autoSession",false))try{c.startService(new Intent(c,RecorderService.class).setAction(RecorderService.ACTION_STOP));}catch(Exception ignored){}
                     return;
                 }

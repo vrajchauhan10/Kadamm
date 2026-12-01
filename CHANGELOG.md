@@ -1,5 +1,14 @@
 # Changelog
 
+## 10.5.6 (versionCode 71)
+
+- Steps the phone counts from road vibration in a car, bus, train or on a bike are left out of your day. Counting is otherwise unchanged from 10.5.0.
+  - Trips come from Android's activity recognition (getting into and out of a vehicle or onto a bike), whether or not auto-tracking is on. Each trip starts 2 minutes before Android noticed it, because it notices late.
+  - Only steps inside a trip, and slower than walking pace (60 a minute), are left out. Walking at 60+ steps a minute counts even during a trip and ends the trip there, so a trip Android never closes can't swallow a walk. A trip with no end closes by itself after 3 hours.
+  - Step sources lists today's trips with the steps left out, and "I was walking" counts a trip's steps again. "Leave out steps in vehicles" can be turned off on the Step sources page.
+  - Trips and minute steps saved by the unreleased 10.5.1–10.5.4 builds are used once: on 30 November, 693 steps from two evening car trips are left out, and on 1 December 781 from the morning ride. The 9:26 am walk counts in full.
+  - Health Connect step totals (when you use them) come from other apps and can still include vehicle steps.
+
 ## 10.5.5 (versionCode 70)
 
 - Step counting is back to the 10.5.0 rule: the phone's step counter counts every step it records, and the day shows the most complete source, never a sum.
