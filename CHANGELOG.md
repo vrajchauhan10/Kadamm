@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.5.5 (versionCode 70)
+
+- Step counting is back to the 10.5.0 rule: the phone's step counter counts every step it records, and the day shows the most complete source, never a sum.
+- The step checker added in the unreleased 10.5.1–10.5.4 builds is removed. It marked whole mornings of walking as a vehicle trip and dropped them (on 1 December it kept 215 of 3,524 steps). The phone's own count was never deleted, so those days show their real totals again.
+- Unreleased 10.5.1–10.5.4 changes (live session "checked steps", the "This wasn't walking" list, performance tweaks) are set aside with it.
+
 ## 10.5.0 (versionCode 65)
 
 - Faster:
