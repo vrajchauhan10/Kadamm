@@ -25,7 +25,7 @@ import java.util.TreeMap;
  * Sources for the formulas are noted where they are used. Indoor sessions have no GPS, so their distance,
  * pace and splits come from steps × the configured stride and are flagged {@link #estimatedDistance}.
  */
-final class SessionMetrics {
+final class SessionMetrics implements java.io.Serializable {
     /** Intensity zones, light to vigorous. Cadence bounds from CADENCE-Adults (Tudor-Locke et al., 2019): 100 spm ≈ 3 METs, 130 spm ≈ 6 METs. */
     static final String[] ZONES={"Light","Easy","Moderate","Brisk","Vigorous"};
     static final int[] CADENCE_FROM={80,100,115,130};
@@ -94,7 +94,7 @@ final class SessionMetrics {
     /** Speeds (km/h) by 30-second window while moving, for pace zones: {seconds, km/h}. */
     final List<double[]> speeds=new ArrayList<>();
 
-    static final class Split { int index;double fraction=1,pace,cadence=-1,elev=Double.NaN;long sec;boolean fastest,slowest; }
+    static final class Split implements java.io.Serializable { int index;double fraction=1,pace,cadence=-1,elev=Double.NaN;long sec;boolean fastest,slowest; }
 
     private SessionMetrics(long id){this.id=id;}
 
@@ -105,25 +105,54 @@ final class SessionMetrics {
     static SessionMetrics of(Context c,JSONObject o){
         long id=o.optLong("id");String sig=signature(o)+"/"+settingsKey(c)+"/"+DaySteps.hcSteps(c);
         synchronized(cache){Object[] hit=cache.get(id);if(hit!=null&&sig.equals(hit[0]))return (SessionMetrics)hit[1];}
-        if(appContext==null)appContext=c.getApplicationContext();SessionMetrics m=compute(c,o);
+        if(appContext==null)appContext=c.getApplicationContext();
+        // Saved from an earlier run of the app when nothing about the session or the settings has changed.
+        SessionMetrics m=DiskCache.get(appContext,"m",String.valueOf(id),sig);
+        if(m==null){m=compute(c,o);DiskCache.put(appContext,"m",String.valueOf(id),sig,m);}
         synchronized(cache){cache.put(id,new Object[]{sig,m});}
         return m;
     }
+    // ---- Light summary: the two figures badges need, without loading a whole analysis ----
+    private static java.util.HashMap<Long,Object[]> light;private static boolean lightDirty;
+    /** {intensity minutes, fastest 5 km in seconds or -1} for a session: from memory, a small saved file, or a full analysis. */
+    static double[] light(Context c,JSONObject o){
+        long id=o.optLong("id");String sig=signature(o)+"/"+settingsKey(c)+"/"+DaySteps.hcSteps(c);
+        synchronized(cache){Object[] hit=cache.get(id);if(hit!=null&&sig.equals(hit[0])){SessionMetrics m=(SessionMetrics)hit[1];return lightOf(m);}}
+        synchronized(SessionMetrics.class){
+            if(light==null){if(appContext==null)appContext=c.getApplicationContext();java.util.HashMap<Long,Object[]> l=DiskCache.get(appContext,"s","light","1");light=l!=null?l:new java.util.HashMap<>();}
+            Object[] x=light.get(id);if(x!=null&&sig.equals(x[0]))return (double[])x[1];
+        }
+        double[] v=lightOf(of(c,o));
+        synchronized(SessionMetrics.class){light.put(id,new Object[]{sig,v});lightDirty=true;}
+        return v;
+    }
+    private static double[] lightOf(SessionMetrics m){Double b=m.best.get(5000);return new double[]{m.intensityMin,b==null?-1:b};}
+    /** Saves the light summaries if any changed (after warming, off the main thread). */
+    static void saveLight(){Context a=appContext;if(a==null)return;java.util.HashMap<Long,Object[]> copy;synchronized(SessionMetrics.class){if(!lightDirty||light==null)return;copy=new java.util.HashMap<>(light);lightDirty=false;}DiskCache.put(a,"s","light","1",copy);}
     private static volatile boolean warmed;
     /** True once every saved session has been analysed, so callers on the main thread can use the cache freely. */
     static boolean ready(){return warmed;}
+    private static final java.util.List<Runnable> onWarm=new java.util.ArrayList<>();
+    /** Runs once analysis is ready (on the main thread), or straight away if it already is. */
+    static void whenReady(Runnable r){synchronized(onWarm){if(!warmed){onWarm.add(r);return;}}r.run();}
+    private static void notifyWarm(){java.util.List<Runnable> rs;synchronized(onWarm){rs=new java.util.ArrayList<>(onWarm);onWarm.clear();}android.os.Handler h=new android.os.Handler(android.os.Looper.getMainLooper());for(Runnable r:rs)h.post(r);}
     /** Fills the cache off the main thread, so the first look at a session or a report doesn't stall. */
+    private static volatile boolean warming;
     static void warm(Context c,JSONArray hist){
-        Context app=c.getApplicationContext();
+        Context app=c.getApplicationContext();if(appContext==null)appContext=app;
+        if(warming)return;warming=true;
         Thread t=new Thread(()->{
-            for(int i=0;i<hist.length();i++){JSONObject o=hist.optJSONObject(i);if(o!=null)try{of(app,o);}catch(Exception ignored){}}
-            warmed=true;
-            // Places and records walk every route point too; doing them here keeps Profile's first open quick.
+            // Badges' two figures first (quick, from one small file), then every full analysis (from disk when saved).
+            for(int i=0;i<hist.length();i++){JSONObject o=hist.optJSONObject(i);if(o!=null)try{light(app,o);}catch(Exception ignored){}}
+            saveLight();
+            // Places and records (saved to disk too) next, so Profile's first open is quick.
             try{Insights.coverage(hist);Insights.records(hist,DaySteps.allDayTotals(app));}catch(Exception ignored){}
-        },"KadammMetrics");t.setPriority(Thread.MIN_PRIORITY);t.start();
+            for(int i=0;i<hist.length();i++){JSONObject o=hist.optJSONObject(i);if(o!=null)try{of(app,o);}catch(Exception ignored){}}
+            warmed=true;warming=false;notifyWarm();
+        },"KadammMetrics");t.setPriority(Thread.NORM_PRIORITY-1);t.start();
     }
     private static SharedPreferences settings(Context c){return c.getSharedPreferences("kadamm_settings",Context.MODE_PRIVATE);}
-    private static String settingsKey(Context c){SharedPreferences s=settings(c);return s.getInt("strideLengthCm",72)+"/"+s.getInt("ageYears",0)+"/"+s.getInt("maxHr",0);}
+    static String settingsKey(Context c){SharedPreferences s=settings(c);return s.getInt("strideLengthCm",72)+"/"+s.getInt("ageYears",0)+"/"+s.getInt("maxHr",0);}
     /** Maximum heart rate: the user's own figure if set, else 208 − 0.7 × age (Tanaka 2001); -1 without either. */
     /**
      * Maximum heart rate: the user's own figure; else 208 − 0.7 × age (Tanaka 2001); else the highest heart rate the
@@ -411,7 +440,7 @@ final class SessionMetrics {
             new android.location.altitude.AltitudeConverter().addMslAltitudeToLocation(appContext,l);if(l.hasMslAltitude())out=l.getMslAltitudeMeters();}catch(Exception ignored){}
         synchronized(geoidCache){geoidCache.put(key,out);}return out;
     }
-    private static Context appContext;
+    static Context appContext;
     private static double altAt(List<double[]> alt,double[] sm,double m){for(int i=0;i<alt.size();i++)if(alt.get(i)[1]>=m)return sm[i];return alt.isEmpty()?Double.NaN:sm[sm.length-1];}
 
     private static void heartRate(Context c,SessionMetrics x,JSONObject o){

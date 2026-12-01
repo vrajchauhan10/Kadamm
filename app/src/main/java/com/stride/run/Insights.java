@@ -85,7 +85,7 @@ final class Insights {
         return total>=km&&o.optLong("durationMs",0)>0?o.optLong("durationMs")/1000d/total*km:-1;
     }
 
-    static final class Record{
+    static final class Record implements java.io.Serializable{
         final String label,value,date;final long sessionId;
         Record(String label,String value,String date,long sessionId){this.label=label;this.value=value;this.date=date;this.sessionId=sessionId;}
     }
@@ -97,7 +97,10 @@ final class Insights {
     private static JSONArray recordsFor;private static Map<String,Long> recordsDays;private static List<Record> recordsLast;
     static synchronized List<Record> records(JSONArray hist,Map<String,Long> days){
         if(hist==recordsFor&&days.equals(recordsDays))return recordsLast;
-        List<Record> r=computeRecords(hist,days);recordsFor=hist;recordsDays=new java.util.HashMap<>(days);recordsLast=r;return r;
+        android.content.Context ctx=SessionMetrics.appContext;String sig=ctx==null?null:DaySteps.sessionsSig(ctx)+"/"+days.hashCode()+"/"+SessionMetrics.settingsKey(ctx)+"/"+DaySteps.hcSteps(ctx);
+        List<Record> r=null;if(sig!=null&&hist==DaySteps.sessions(ctx)){java.util.ArrayList<Record> d=DiskCache.get(ctx,"i","records",sig);r=d;}
+        if(r==null){r=computeRecords(hist,days);if(sig!=null&&hist==DaySteps.sessions(ctx))DiskCache.put(ctx,"i","records",sig,new java.util.ArrayList<>(r));}
+        recordsFor=hist;recordsDays=new java.util.HashMap<>(days);recordsLast=r;return r;
     }
     private static List<Record> computeRecords(JSONArray hist,Map<String,Long> days){
         List<Record> out=new ArrayList<>();
@@ -117,7 +120,7 @@ final class Insights {
         String bestDay=null;long most=0;
         for(Map.Entry<String,Long> e:days.entrySet())if(e.getValue()>most){most=e.getValue();bestDay=e.getKey();}
         if(bestDay!=null){
-            String label=bestDay;try{label=new SimpleDateFormat("EEE, d MMM yyyy",Locale.getDefault()).format(new SimpleDateFormat("yyyy-MM-dd",Locale.US).parse(bestDay));}catch(Exception ignored){}
+            String label=bestDay;try{label=new SimpleDateFormat("EEE, d MMM yyyy",Locale.getDefault()).format(DaySteps.parseDay(bestDay));}catch(Exception ignored){}
             out.add(new Record("Most steps in a day",String.format(Locale.US,"%,d",most),label,0));
         }
         return out;
@@ -165,7 +168,7 @@ final class Insights {
     static String ago(long ms){return new SimpleDateFormat("d MMM",Locale.getDefault()).format(new Date(ms));}
 
     // ---- Places you walk ----
-    static final class Coverage {
+    static final class Coverage implements java.io.Serializable {
         /** Every saved route joined into one, each session starting a new stretch. */
         String route="[]";
         int sessions;double uniqueKm,weekKm,monthKm,totalKm;
@@ -184,7 +187,10 @@ final class Insights {
     /** Cached per parsed history (it is reused until sessions change), since walking every route point takes a while. */
     static synchronized Coverage coverage(JSONArray hist){
         if(hist==coverageFor&&coverageLast!=null)return coverageLast;
-        Coverage cv=computeCoverage(hist);coverageFor=hist;coverageLast=cv;return cv;
+        android.content.Context ctx=SessionMetrics.appContext;boolean own=ctx!=null&&hist==DaySteps.sessions(ctx);String sig=own?DaySteps.sessionsSig(ctx):null;
+        Coverage cv=own?DiskCache.get(ctx,"i","coverage",sig):null;
+        if(cv==null){cv=computeCoverage(hist);if(own)DiskCache.put(ctx,"i","coverage",sig,cv);}
+        coverageFor=hist;coverageLast=cv;return cv;
     }
     private static Coverage computeCoverage(JSONArray hist){
         Coverage cv=new Coverage();java.util.HashMap<Long,Long> first=new java.util.HashMap<>();java.util.HashMap<Long,double[]> where=new java.util.HashMap<>();JSONArray all=new JSONArray();

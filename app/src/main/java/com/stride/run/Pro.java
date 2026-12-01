@@ -328,6 +328,11 @@ final class Pro {
         if(hc<0&&ses<0)return new double[]{-1,0};return hc>=ses?new double[]{hc,1}:new double[]{ses,2};
     }
 
+    /** Whether any app has shared floors with Health Connect in the last 30 days. */
+    static boolean floorsShared(Context c){return !Vitals.series(Vitals.all(c),"floors").isEmpty();}
+    /** Why there's no floor count, in a few words for a tile. */
+    static String floorsMissing(Context c){return floorsShared(c)?"none counted yet today":"no app shares floors · sessions count them";}
+
     // ---- Which watch ----
     /** The apps and watches Health Connect data came from, and when it last synced. */
     static String connectedSources(Context c){return Vitals.sources(Vitals.all(c));}

@@ -10,7 +10,28 @@ import android.content.Intent;
  * adb shell am broadcast -n com.stride.run/.WrapPreview --es period 2026-11
  */
 public class WrapPreview extends BroadcastReceiver {
+    /** Developer check: times the data work behind Home, History and Profile (no screen needed). */
+    private static void perf(Context c) {
+        String[] names = {"sessions", "allDayTotals", "todayTotal", "phoneOn x20", "hoursOn x7", "badges", "records", "coverage", "vitals", "minuteDays", "wrapOf", "floors x7", "streaks", "forecast", "coachToday", "trainerBuild", "trainerCoachToday", "insightsCoach"};
+        org.json.JSONArray h = DaySteps.sessions(c);
+        for (int round = 0; round < 2; round++) for (int k = 0; k < names.length; k++) {
+            long t0 = System.nanoTime();
+            try { switch (k) {
+                case 0: DaySteps.sessions(c); break; case 1: DaySteps.allDayTotals(c); break; case 2: DaySteps.todayTotal(c); break;
+                case 3: for (int j = 0; j < 20; j++) DaySteps.phoneOn(c, DaySteps.todayKey()); break;
+                case 4: for (int j = 0; j < 7; j++) DaySteps.hoursOn(c, DaySteps.todayKey()); break;
+                case 5: Progress.badges(c, h, DaySteps.allDayTotals(c), 10000); break; case 6: Insights.records(h, DaySteps.allDayTotals(c)); break;
+                case 7: Insights.coverage(h); break; case 8: Vitals.all(c); break; case 9: DaySteps.minuteDays(c); break;
+                case 10: Wrap.of(c, DaySteps.todayKey().substring(0, 7)); break;
+                case 11: for (int j = 0; j < 7; j++) Pro.floors(c, h, DaySteps.todayKey()); break; case 12: DaySteps.streaks(DaySteps.allDayTotals(c), 10000); break;
+                case 13: Trends.forecast(c, 10000); break; case 14: Coach.today(c); break; case 15: Trainer.build(c, h); break;
+                case 16: TrainerCoach.today(c, h); break; case 17: break;
+            } } catch (Exception e) { android.util.Log.w("KadammPerf", names[k] + " failed", e); }
+            android.util.Log.d("KadammPerf", "round " + round + " " + names[k] + " " + (System.nanoTime() - t0) / 1000000 + " ms");
+        }
+    }
     @Override public void onReceive(Context c, Intent i) {
+        if (i.getBooleanExtra("perf", false)) { perf(c); return; }
         String period = i.getStringExtra("period"); if (period == null) return;
         PendingResult r = goAsync();
         new Thread(() -> {

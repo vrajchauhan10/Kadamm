@@ -52,7 +52,32 @@ final class DaySteps {
     /** True when Kadamm can count steps all day without any other app. */
     static boolean ready(Context c){return sensorPresent(c)&&permitted(c);}
 
-    static String key(long timeMs){return new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new Date(timeMs));}
+    /** A saved JSON object, parsed once and reused until the saved text changes. Read-only for callers. */
+    private static final java.util.HashMap<String,Object[]> jsonCache=new java.util.HashMap<>();
+    static JSONObject json(Context c,String prefs,String key){
+        String raw=c.getSharedPreferences(prefs,Context.MODE_PRIVATE).getString(key,"{}");
+        synchronized(jsonCache){Object[] hit=jsonCache.get(prefs+"/"+key);if(hit!=null&&(hit[0]==raw||raw.equals(hit[0])))return (JSONObject)hit[1];}
+        JSONObject o;try{o=new JSONObject(raw);}catch(Exception e){o=new JSONObject();}
+        synchronized(jsonCache){jsonCache.put(prefs+"/"+key,new Object[]{raw,o});}return o;
+    }
+    /**
+     * "yyyy-MM-dd" for a time in the phone's time zone. Called thousands of times while drawing a screen, so it reuses
+     * one Calendar per thread (re-created if the time zone changes) instead of building a date formatter each time.
+     */
+    private static final ThreadLocal<Calendar> keyCal=new ThreadLocal<>();
+    /** The start of a "yyyy-MM-dd" day in the phone's time zone; same result as SimpleDateFormat.parse, much faster. */
+    static java.util.Date parseDay(String k) throws java.text.ParseException{
+        if(k==null||k.length()<10||k.charAt(4)!='-'||k.charAt(7)!='-')throw new java.text.ParseException(String.valueOf(k),0);
+        try{int y=Integer.parseInt(k.substring(0,4)),m=Integer.parseInt(k.substring(5,7)),d=Integer.parseInt(k.substring(8,10));
+            Calendar c=Calendar.getInstance();c.clear();c.set(y,m-1,d);return c.getTime();}catch(NumberFormatException e){throw new java.text.ParseException(k,0);}
+    }
+    static String key(long timeMs){
+        java.util.TimeZone tz=java.util.TimeZone.getDefault();Calendar k=keyCal.get();
+        if(k==null||!k.getTimeZone().getID().equals(tz.getID())){k=Calendar.getInstance(tz);keyCal.set(k);}
+        k.setTimeInMillis(timeMs);int y=k.get(Calendar.YEAR),m=k.get(Calendar.MONTH)+1,d=k.get(Calendar.DAY_OF_MONTH);
+        char[] o=new char[10];o[0]=(char)('0'+y/1000%10);o[1]=(char)('0'+y/100%10);o[2]=(char)('0'+y/10%10);o[3]=(char)('0'+y%10);o[4]='-';
+        o[5]=(char)('0'+m/10);o[6]=(char)('0'+m%10);o[7]='-';o[8]=(char)('0'+d/10);o[9]=(char)('0'+d%10);return new String(o);
+    }
     static String todayKey(){return key(System.currentTimeMillis());}
 
     /** Records one raw TYPE_STEP_COUNTER value. Safe to call from any listener, as often as it fires. */
@@ -207,7 +232,7 @@ final class DaySteps {
     }
     /** Kadamm's own steps per hour for a day, or null before Kadamm counted that day. */
     static double[] hoursOn(Context c,String day){
-        try{JSONArray h=new JSONObject(c.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getString("hours","{}")).optJSONArray(day);if(h==null)return null;double[] out=new double[24];for(int i=0;i<24;i++)out[i]=Math.max(0,Math.round(h.optDouble(i))-VehicleSteps.removedHour(c,day,i));return out;}catch(Exception e){return null;}
+        try{JSONArray h=json(c,PREFS,"hours").optJSONArray(day);if(h==null)return null;double[] out=new double[24];for(int i=0;i<24;i++)out[i]=Math.max(0,Math.round(h.optDouble(i))-VehicleSteps.removedHour(c,day,i));return out;}catch(Exception e){return null;}
     }
     /** Saves one sitting stretch [start, end] under its day, keeping 35 days. Stored as "sits2" since 10.4.0: the
      *  older "sits" guessed when you got up after a reading gap and showed walks as sitting, so they aren't used. */
@@ -292,12 +317,15 @@ final class DaySteps {
 
     /** Steps the phone counter credited to a day. */
     static long phoneOn(Context c,String day){
-        try{return Math.max(0,new JSONObject(c.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getString("days","{}")).optLong(day,0)-VehicleSteps.removed(c,day));}catch(Exception e){return 0;}
+        try{return Math.max(0,json(c,PREFS,"days").optLong(day,0)-VehicleSteps.removed(c,day));}catch(Exception e){return 0;}
     }
     static long startedAt(Context c){return c.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getLong("startedAt",0);}
 
     /** Per-day movement quality from Health Connect minute steps: {day: {p30, brisk, sit, h[24]}} (see HealthSync.dailyMinutes). */
-    static JSONObject minuteDays(Context c){if(!hcSteps(c))return new JSONObject();try{return new JSONObject(c.getSharedPreferences("kadamm_health",Context.MODE_PRIVATE).getString("minuteDays","{}"));}catch(Exception e){return new JSONObject();}}
+    static JSONObject minuteDays(Context c){if(!hcSteps(c))return new JSONObject();return json(c,"kadamm_health","minuteDays");}
+    /** A short fingerprint of the saved sessions, for caches that must notice any change. */
+    static String sessionsSig(Context c){sessions(c);return parsedSig;}
+    private static String parsedSig="";
     private static String parsedRaw;private static JSONArray parsed=new JSONArray();
     /**
      * Saved sessions, parsed once and reused until the stored text changes. The history is about a megabyte of
@@ -308,7 +336,7 @@ final class DaySteps {
         String raw=c.getSharedPreferences("kadamm_history",Context.MODE_PRIVATE).getString("sessions","[]");
         if(raw==parsedRaw||raw.equals(parsedRaw))return parsed;
         try{parsed=new JSONArray(raw);}catch(Exception e){parsed=new JSONArray();}
-        parsedRaw=raw;return parsed;
+        parsedRaw=raw;parsedSig=raw.length()+":"+raw.hashCode();return parsed;
     }
     /** Steps recorded inside Kadamm sessions on a day, including the session in progress. */
     static long sessionOn(Context c,String day){
@@ -408,11 +436,11 @@ final class DaySteps {
     /** Every day Kadamm knows a step total for. Built once per screen so charts and streaks agree. */
     static Map<String,Long> allDayTotals(Context c){
         HashMap<String,Long> out=new HashMap<>();
-        merge(out,c.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getString("days","{}"));
+        merge(out,json(c,PREFS,"days"));
         // Steps counted in a vehicle are left out of the phone's days (VehicleSteps).
-        try{JSONObject veh=new JSONObject(VehicleSteps.enabled(c)?c.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getString("vehRemoved","{}"):"{}");
+        try{JSONObject veh=VehicleSteps.enabled(c)?json(c,PREFS,"vehRemoved"):new JSONObject();
             for(java.util.Iterator<String> it=veh.keys();it.hasNext();){String k=it.next();Long v=out.get(k);if(v!=null)out.put(k,Math.max(0,v-veh.optLong(k)));}}catch(Exception ignored){}
-        if(hcSteps(c))merge(out,c.getSharedPreferences("kadamm_health",Context.MODE_PRIVATE).getString("healthDays","{}"));
+        if(hcSteps(c))merge(out,json(c,"kadamm_health","healthDays"));
         HashMap<String,Long> bySession=new HashMap<>();JSONArray all=sessions(c);
         for(int i=0;i<all.length();i++){
             JSONObject s=all.optJSONObject(i);
@@ -425,9 +453,8 @@ final class DaySteps {
         if(today>0||hasTodayData(c))out.put(todayKey(),today);
         return out;
     }
-    private static void merge(HashMap<String,Long> out,String json){
+    private static void merge(HashMap<String,Long> out,JSONObject o){
         try{
-            JSONObject o=new JSONObject(json);
             for(Iterator<String> it=o.keys();it.hasNext();){String k=it.next();long v=o.optLong(k,0);Long old=out.get(k);if(old==null||v>old)out.put(k,v);}
         }catch(Exception ignored){}
     }
@@ -439,7 +466,7 @@ final class DaySteps {
         for(String k:totals.keySet())if(earliest==null||k.compareTo(earliest)<0)earliest=k;
         if(earliest==null)return new int[]{0,0,0};
         Calendar d=Calendar.getInstance(),end=Calendar.getInstance();
-        try{d.setTime(new SimpleDateFormat("yyyy-MM-dd",Locale.US).parse(earliest));}catch(Exception e){return new int[]{0,0,0};}
+        try{d.setTime(DaySteps.parseDay(earliest));}catch(Exception e){return new int[]{0,0,0};}
         for(int guard=0;!d.after(end)&&guard<4000;guard++,d.add(Calendar.DAY_OF_YEAR,1)){
             Long v=totals.get(key(d.getTimeInMillis()));
             if(v!=null&&v>=goal){run++;achieved++;longest=Math.max(longest,run);}else run=0;

@@ -1,5 +1,15 @@
 # Changelog
 
+## 10.5.8 (versionCode 73)
+
+- Faster everywhere, measured on a 120-session history:
+  - Session analysis, places explored and personal records are saved to the app's cache, so they aren't worked out again on every start. On a cold start: records 3.1 s → 13 ms, places explored 4.7 s → 73 ms, badges 1.9 s → 0.22 s (badges keep their two figures per session in one small file).
+  - Analysis starts right after the first screen (not 1.5 s later), and Home draws the trainer card once it's ready.
+  - Dates are turned into day keys and back without building a date formatter each time: the "by bedtime" forecast went from 463 ms to 61 ms, and every screen that walks your days gains from it.
+  - The Kadamm insight card no longer re-reads the whole session history on every Home build (289 ms → 8 ms); the weekly report job doesn't either.
+  - Saved step totals, hours and Health Connect minute data are parsed once and reused until they change.
+- Floors: when no app shares floors with Health Connect (Samsung Health and Google Fit don't), the Floors tile says so, and that Kadamm sessions count floors with the phone's barometer, instead of "none counted yet".
+
 ## 10.5.7 (versionCode 72)
 
 - Wraps: a seventh design, Stats card.

@@ -58,7 +58,7 @@ final class Reminders {
         String weekKey=DaySteps.key(Progress.week(0).start.getTimeInMillis());
         if(c.getSharedPreferences("kadamm_settings",Context.MODE_PRIVATE).getBoolean("notifyWeekly",true)&&cal.get(Calendar.DAY_OF_WEEK)==Calendar.MONDAY&&minute>=9*60&&!weekKey.equals(steps.getString("weeklySent",""))){
             steps.edit().putString("weeklySent",weekKey).apply();
-            org.json.JSONArray hist;try{hist=new org.json.JSONArray(c.getSharedPreferences("kadamm_history",Context.MODE_PRIVATE).getString("sessions","[]"));}catch(Exception e){hist=new org.json.JSONArray();}
+            org.json.JSONArray hist=DaySteps.sessions(c);
             java.util.Map<String,Long> totals=DaySteps.allDayTotals(c);Progress.Summary last=Progress.summarize(Progress.week(-1),hist,totals,goal),before=Progress.summarize(Progress.week(-2),hist,totals,goal);
             String change=before.steps>0?String.format(Locale.US," (%+d%% vs the week before)",Math.round((last.steps-before.steps)*100.0/before.steps)):"";
             postTo(c,33,"Your week in Kadamm",String.format(Locale.US,"%,d steps%s, %d of 7 goal days, %d sessions. Tap for your report.",last.steps,change,last.goalDays,last.sessions),"Reports");

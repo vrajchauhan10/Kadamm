@@ -103,7 +103,7 @@ final class Wrap {
             } else if (day.compareTo(pFrom) >= 0 && day.compareTo(pTo) < 0) { d.prevKm += o.optDouble("distanceKm", 0); d.prevSessions++; d.prevMs += o.optLong("durationMs", 0); }
         }
         if (d.bestIndex >= 0) {
-            try { java.util.Date bd = new SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(dayKeys.get(d.bestIndex));
+            try { java.util.Date bd = DaySteps.parseDay(dayKeys.get(d.bestIndex));
                 d.bestText = new SimpleDateFormat(d.year ? "d MMM" : "EEE d", Locale.getDefault()).format(bd); } catch (Exception ignored) {}
         }
         // Series: each day of a month, or each month of a year.

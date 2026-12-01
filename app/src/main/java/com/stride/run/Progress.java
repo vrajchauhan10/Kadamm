@@ -116,14 +116,15 @@ final class Progress {
                 if(ms>=5*60000){if(h<7&&h>=4)early=true;if(h>=21)night=true;}
                 int dow=cal.get(Calendar.DAY_OF_WEEK);if(dow==Calendar.SATURDAY||dow==Calendar.SUNDAY){Calendar sat=(Calendar)cal.clone();if(dow==Calendar.SUNDAY)sat.add(Calendar.DAY_OF_YEAR,-1);weekendDays.add(DaySteps.key(sat.getTimeInMillis())+(dow==Calendar.SATURDAY?"s":"u"));}
                 String w=wk.format(cal.getTime());Integer n=perWeek.get(w);perWeek.put(w,(n==null?0:n)+1);
-                if(c!=null){Double m=whoWeek.get(w);whoWeek.put(w,(m==null?0:m)+SessionMetrics.of(c,o).intensityMin);}
+                if(c!=null){Double m=whoWeek.get(w);whoWeek.put(w,(m==null?0:m)+SessionMetrics.light(c,o)[0]);}
             }
             boolean isRun="Run".equals(o.optString("type"))||o.optDouble("runDistanceKm",0)>km*.5;
             double pace=km>0?o.optLong("movingMs",ms)/1000d/km:0;
             if(!isRun&&!"indoor".equals(o.optString("activityMode"))&&km>=2&&pace>0&&pace<=600)speedWalk=true;
             if(!isRun&&!"indoor".equals(o.optString("activityMode"))&&km>=3&&pace>0&&pace<=540)powerWalk=true;
-            if(c!=null){Double t=SessionMetrics.of(c,o).best.get(5000);if(t!=null&&t<=1800)sub30=true;}
+            if(c!=null){double t=SessionMetrics.light(c,o)[1];if(t>0&&t<=1800)sub30=true;}
         }
+        if(c!=null)SessionMetrics.saveLight();
         for(String d:weekendDays)if(d.endsWith("s")&&weekendDays.contains(d.substring(0,d.length()-1)+"u"))weekend=true;
         for(int n:perWeek.values())bestWeekSessions=Math.max(bestWeekSessions,n);
         for(double v:whoWeek.values())bestWho=Math.max(bestWho,v);
@@ -131,7 +132,7 @@ final class Progress {
         List<String> days=new ArrayList<>(sessionDays);java.util.Collections.sort(days);int runDays=0;String prev=null;
         for(String d:days){runDays=prev!=null&&d.equals(next(prev))?runDays+1:1;sweep=Math.max(sweep,runDays);prev=d;}
         long bestWeek=0,bestMonth=0;Map<String,Long> wsum=new java.util.HashMap<>(),msum=new java.util.HashMap<>();
-        for(Map.Entry<String,Long> e:totals.entrySet()){try{Calendar cal=Calendar.getInstance();cal.setTime(new SimpleDateFormat("yyyy-MM-dd",Locale.US).parse(e.getKey()));String w=wk.format(cal.getTime());Long a=wsum.get(w);wsum.put(w,(a==null?0:a)+e.getValue());String m=e.getKey().substring(0,7);Long b=msum.get(m);msum.put(m,(b==null?0:b)+e.getValue());}catch(Exception ignored){}}
+        for(Map.Entry<String,Long> e:totals.entrySet()){try{Calendar cal=Calendar.getInstance();cal.setTime(DaySteps.parseDay(e.getKey()));String w=wk.format(cal.getTime());Long a=wsum.get(w);wsum.put(w,(a==null?0:a)+e.getValue());String m=e.getKey().substring(0,7);Long b=msum.get(m);msum.put(m,(b==null?0:b)+e.getValue());}catch(Exception ignored){}}
         for(long v:wsum.values())bestWeek=Math.max(bestWeek,v);for(long v:msum.values())bestMonth=Math.max(bestMonth,v);
         int W=R.drawable.ic_walk,F=R.drawable.ic_flag,B=R.drawable.ic_bolt,T=R.drawable.ic_trophy,P=R.drawable.ic_place,C=R.drawable.ic_chart,K=R.drawable.ic_calendar,M=R.drawable.ic_timer,H=R.drawable.ic_heart,X=R.drawable.ic_flame,U=R.drawable.ic_run;
         List<Badge> b=new ArrayList<>();
@@ -216,7 +217,7 @@ final class Progress {
         b.add(new Badge(EXTREME,"climb3000","High altitude","3,000 m of climbing in total",X,totalGain,3000,"m"));
         return b;
     }
-    private static String next(String day){try{Calendar c=Calendar.getInstance();c.setTime(new SimpleDateFormat("yyyy-MM-dd",Locale.US).parse(day));c.add(Calendar.DAY_OF_YEAR,1);return DaySteps.key(c.getTimeInMillis());}catch(Exception e){return "";}}
+    private static String next(String day){try{Calendar c=Calendar.getInstance();c.setTime(DaySteps.parseDay(day));c.add(Calendar.DAY_OF_YEAR,1);return DaySteps.key(c.getTimeInMillis());}catch(Exception e){return "";}}
     private static SharedPreferences seen(Context c){return c.getSharedPreferences("kadamm_badges",Context.MODE_PRIVATE);}
     /** Badges earned since the user last looked at Achievements. */
     static List<Badge> unseen(Context c,List<Badge> all){return unseen(c,all,true);}

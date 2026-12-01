@@ -129,6 +129,6 @@ final class ReportPdf {
         catch(Exception e){d.pdf.close();return null;}
     }
     private static String range(HealthReports.Point p){boolean lo=!Double.isNaN(p.lo),hi=!Double.isNaN(p.hi);return lo&&hi?HealthReports.fmt(p.lo)+"–"+HealthReports.fmt(p.hi):lo?"≥ "+HealthReports.fmt(p.lo):hi?"≤ "+HealthReports.fmt(p.hi):"—";}
-    private static String nice(String k){try{return new SimpleDateFormat("d MMM yyyy",Locale.getDefault()).format(new SimpleDateFormat("yyyy-MM-dd",Locale.US).parse(k));}catch(Exception e){return k;}}
-    private static String shortD(String k){try{return new SimpleDateFormat("d MMM ''yy",Locale.getDefault()).format(new SimpleDateFormat("yyyy-MM-dd",Locale.US).parse(k));}catch(Exception e){return k;}}
+    private static String nice(String k){try{return new SimpleDateFormat("d MMM yyyy",Locale.getDefault()).format(DaySteps.parseDay(k));}catch(Exception e){return k;}}
+    private static String shortD(String k){try{return new SimpleDateFormat("d MMM ''yy",Locale.getDefault()).format(DaySteps.parseDay(k));}catch(Exception e){return k;}}
 }

@@ -136,11 +136,11 @@ final class VehicleSteps {
     /** Steps left out of a day (0 when the setting is off). */
     static long removed(Context c, String day) {
         if (!enabled(c)) return 0;
-        try { return new JSONObject(p(c).getString("vehRemoved", "{}")).optLong(day, 0); } catch (Exception e) { return 0; }
+        return DaySteps.json(c, DaySteps.PREFS, "vehRemoved").optLong(day, 0);
     }
     static long removedHour(Context c, String day, int hour) {
         if (!enabled(c)) return 0;
-        try { JSONArray h = new JSONObject(p(c).getString("vehRemovedHours", "{}")).optJSONArray(day); return h == null ? 0 : h.optLong(hour); } catch (Exception e) { return 0; }
+        JSONArray h = DaySteps.json(c, DaySteps.PREFS, "vehRemovedHours").optJSONArray(day); return h == null ? 0 : h.optLong(hour);
     }
     /** Trips that touch a day, newest first. */
     static java.util.List<Trip> tripsOn(Context c, String day) {

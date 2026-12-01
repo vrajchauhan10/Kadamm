@@ -64,7 +64,7 @@ final class Coach {
         long sum=0;int days=0;Calendar d=Calendar.getInstance();
         for(int i=1;i<=7;i++){d.add(Calendar.DAY_OF_YEAR,-1);Long v=totals.get(DaySteps.key(d.getTimeInMillis()));if(v!=null&&v>0){sum+=v;days++;}}
         long avg=days==0?0:sum/days;
-        JSONArray hist;try{hist=new JSONArray(c.getSharedPreferences("kadamm_history",Context.MODE_PRIVATE).getString("sessions","[]"));}catch(Exception e){hist=new JSONArray();}
+        JSONArray hist=DaySteps.sessions(c);   // parsed once and shared; read-only here
         int sessions=0,runs=0;double km=0;long ms=0;
         for(int i=0;i<hist.length();i++){JSONObject o=hist.optJSONObject(i);if(o==null||!day.equals(o.optString("day")))continue;sessions++;km+=o.optDouble("distanceKm",0);ms+=o.optLong("durationMs",0);if(o.optDouble("runDistanceKm",0)>.1)runs++;}
         SharedPreferences hp=c.getSharedPreferences("kadamm_health",Context.MODE_PRIVATE);
