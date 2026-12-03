@@ -63,7 +63,9 @@ public class WatchActivity extends Activity implements DataClient.OnDataChangedL
         super.onResume();Wearable.getDataClient(this).addListener(this);
         Wearable.getDataClient(this).getDataItems(Uri.parse("wear://*/kadamm/")).addOnSuccessListener(items->{for(DataItem it:items)read(it);items.release();render();});
         Wearable.getDataClient(this).getDataItems(Uri.parse("wear://*/kadamm/"),DataClient.FILTER_PREFIX).addOnSuccessListener(items->{for(DataItem it:items)read(it);items.release();render();});
-        message("/kadamm/sync","");handler.post(tick);HrJob.hello(this);HrJob.send(this);if(HrJob.allowed(this))HrJob.schedule(this);
+        message("/kadamm/sync","");handler.post(tick);HrJob.hello(this);HrJob.send(this);HrJob.schedule(this);
+        // The watch's own steps go to the phone (so a walk without the phone still counts): ask once for step access.
+        if(!WatchSteps.allowed(this))requestPermissions(new String[]{"android.permission.ACTIVITY_RECOGNITION"},3);else WatchSteps.sample(this,null);
         // While Kadamm is open on the watch, heart rate streams to the phone every 5 seconds.
         startHr();
     }
@@ -142,7 +144,7 @@ public class WatchActivity extends Activity implements DataClient.OnDataChangedL
         hrOn=sensors.registerListener(this,hrSensor,SensorManager.SENSOR_DELAY_NORMAL);
     }
     private void stopHr(){if(hrOn&&sensors!=null)sensors.unregisterListener(this);hrOn=false;bpm=0;}
-    @Override public void onRequestPermissionsResult(int q,String[] p,int[] r){super.onRequestPermissionsResult(q,p,r);if(HrJob.allowed(this)){HrJob.schedule(this);HrJob.now(this);}HrJob.hello(this);if(q==1)startHr();render();}
+    @Override public void onRequestPermissionsResult(int q,String[] p,int[] r){super.onRequestPermissionsResult(q,p,r);if(q==3&&WatchSteps.allowed(this)){HrJob.schedule(this);WatchSteps.sample(this,null);}if(HrJob.allowed(this)){HrJob.schedule(this);HrJob.now(this);}HrJob.hello(this);if(q==1)startHr();render();}
     /** All-day heart rate needs "all the time" body-sensor access on Wear OS 4+, asked for after the normal one. */
     private void allDay(){
         if(checkSelfPermission(Manifest.permission.BODY_SENSORS)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.BODY_SENSORS},1);return;}

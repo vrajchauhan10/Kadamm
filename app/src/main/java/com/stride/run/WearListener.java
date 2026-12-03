@@ -18,6 +18,7 @@ public class WearListener extends WearableListenerService {
             case "/kadamm/hr":try{WearBridge.addHeartRate(this,Integer.parseInt(data.trim()));}catch(Exception ignored){}break;
             case "/kadamm/sync":WearBridge.pushToday(this);WearBridge.pushLive(this);break;
             case "/kadamm/hello":WearBridge.saveDevice(this,data);break;
+            case "/kadamm/days":DaySteps.saveWatchDays(this,data);break;
             case "/kadamm/passive":
                 // A batch of all-day heart rate from the watch: {"hr":[[epoch ms, bpm], …]}.
                 try{org.json.JSONArray a=new org.json.JSONObject(data).optJSONArray("hr");if(a!=null){long[][] r=new long[a.length()][];long last=0;int bpm=0;

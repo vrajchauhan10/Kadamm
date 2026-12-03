@@ -45,7 +45,7 @@ import java.util.Map;
 
 public class MainActivity extends Activity {
     private static final int PERMISSIONS=100;
-    private static final String APP_VERSION="10.5.8";private int dailyGoal(){return getSharedPreferences("kadamm_settings",MODE_PRIVATE).getInt("stepGoal",10000);}
+    private static final String APP_VERSION="10.6.0";private int dailyGoal(){return getSharedPreferences("kadamm_settings",MODE_PRIVATE).getInt("stepGoal",10000);}
     private int bg,panel,raised,lime,violet,accentOn,ink,muted,line,focus,positive,warning,critical; private boolean darkTheme=true,previousMoving=false;
     private SharedPreferences prefs,historyPrefs; private FrameLayout root,drawerLayer; private LinearLayout shell,content,nav,drawer,navToday,navHistory,navProfile; private View drawerScrim; private ScrollView scroller; private TextView timer,distance,pace,steps,status,start,todayCount,todayDistance,dailyStepValue,dailyGoalMessage,accuracyLabel,activityModeLabel,todayActiveTime,todayWalkDistance,todayRunDistance,todayCaloriesValue;private ProgressBar dailyGoalProgress,dailyDistanceProgress; private TextView dailyDistanceValue;private View dailyGoalCard; private RouteView route; private Handler handler=new Handler(Looper.getMainLooper()); private String page="Today",activityType="Walk",activityRange="7D"; private Calendar shownMonth=Calendar.getInstance(),selectedDate=Calendar.getInstance(); private JSONObject lastSession; private float gestureDownX,gestureDownY;private long gestureDownAt;
     private static final int STEP_PERMISSION=101;private ProgressRingView ring;private TextView heroPercent,heroRemaining,heroDistance,heroSource,heroStart,heroNote;private View trackCard;private LinearLayout trackStats,trackEnd;private TextView heroSessions;private TextView liveSpeed,liveElev,liveKcal;private Map<String,Long> dayTotals;private double idleLat,idleLon;private float idleAcc;private boolean hasIdle,stepListening,stepSetupShown,resumed,syncing;private long lastHealthRefresh;
@@ -177,7 +177,15 @@ public class MainActivity extends Activity {
     private String lastNavTap="";private long lastNavAt;
     /** Tapping the tab you are on (or double-tapping any tab) scrolls back to the top. */
     private LinearLayout navItem(String title,String icon){LinearLayout item=col();item.setGravity(Gravity.CENTER);item.setFocusable(true);String shown="Today".equals(title)?"Home":title;item.setContentDescription(shown);item.setOnClickListener(v->{if(title.equals(page)&&scroller!=null){scroller.smoothScrollTo(0,0);return;}long now=android.os.SystemClock.uptimeMillis();boolean dbl=title.equals(lastNavTap)&&now-lastNavAt<400;lastNavTap=title;lastNavAt=now;navigate(title);if(dbl&&scroller!=null)scroller.post(()->scroller.smoothScrollTo(0,0));});android.widget.ImageView symbol=icon(iconRes(title),muted,2);item.addView(symbol,lp(-1,28));TextView label=tx(shown,11,muted,true);label.setGravity(Gravity.CENTER);item.addView(label,lp(-1,20));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);p.setMargins(dp(3),0,dp(3),0);nav.addView(item,p);return item;}
-    private void navigate(String destination){page=destination;closeDrawer();renderPage();}
+    /**
+     * Opens a page. The rebuild waits for the next frame, so it never happens inside the tap that asked for it:
+     * tearing down the view being tapped crashed on some phones (ColorOS) and drew half a page on others.
+     * Asking for the page you're on scrolls it to the top instead of rebuilding it.
+     */
+    private void navigate(String destination){
+        if(destination.equals(page)&&destination.equals(renderedPage)&&content!=null&&content.getChildCount()>0){closeDrawer();if(scroller!=null)scroller.smoothScrollTo(0,0);return;}
+        page=destination;closeDrawer();handler.post(()->{if(destination.equals(page))renderPage();});
+    }
     private void openDrawer(){long dt0=android.os.SystemClock.uptimeMillis();buildDrawerContents();android.util.Log.d("KadammPerf","drawer built in "+(android.os.SystemClock.uptimeMillis()-dt0)+" ms");drawer.setBackgroundColor(panel);drawerLayer.setVisibility(View.VISIBLE);drawerLayer.setAlpha(0f);drawerLayer.animate().alpha(1f).setDuration(reducedMotion()?0:160).start();drawer.setTranslationX(-drawer.getLayoutParams().width);drawer.animate().translationX(0).setInterpolator(new android.view.animation.DecelerateInterpolator()).setDuration(reducedMotion()?0:240).start();}
     private void closeDrawer(){if(drawerLayer==null||drawerLayer.getVisibility()!=View.VISIBLE)return;drawer.animate().translationX(-drawer.getLayoutParams().width).setDuration(reducedMotion()?0:160).start();drawerLayer.animate().alpha(0f).setDuration(reducedMotion()?0:120).withEndAction(()->drawerLayer.setVisibility(View.GONE)).start();}
     private boolean reducedMotion(){try{return android.provider.Settings.Global.getFloat(getContentResolver(),"animator_duration_scale",1f)<=0f;}catch(Exception e){return false;}}
@@ -281,11 +289,14 @@ public class MainActivity extends Activity {
         if(reducedMotion()){content.setTranslationX(0);content.setAlpha(1f);scroller.scrollTo(0,0);renderPageNow();return;}
         // Hardware layers make the fade and slide cheap however big the page is; the new page animates in only after
         // its first layout, so building it never eats into the animation's frames.
-        content.animate().translationX(-dir*w*.5f).alpha(0f).setDuration(110).withLayer().withEndAction(()->{scroller.scrollTo(0,0);renderPageNow();content.setTranslationX(dir*w*.35f);content.setAlpha(0f);content.post(()->content.animate().translationX(0).alpha(1f).setDuration(220).setInterpolator(EASE).withLayer().start());}).start();
+        content.animate().translationX(-dir*w*.5f).alpha(0f).setDuration(110).withEndAction(()->{scroller.scrollTo(0,0);renderPageNow();content.setTranslationX(dir*w*.35f);content.setAlpha(0f);content.post(()->content.animate().translationX(0).alpha(1f).setDuration(220).setInterpolator(EASE).withLayer().start());}).start();
     }
     private final java.util.HashMap<String,Integer> scrollMemory=new java.util.HashMap<>();private int restoreScroll=-1;
     private void rememberScroll(){if(renderedPage!=null&&scroller!=null)scrollMemory.put(renderedPage,scroller.getScrollY());}
-    private void renderPage(){rememberScroll();int from=tabIndex(renderedPage),to=tabIndex(page);if(from>=0&&to>=0&&from!=to&&content.getChildCount()>0){showTab(to>from?1:-1);return;}content.setTranslationX(0);float motion=1f;try{motion=android.provider.Settings.Global.getFloat(getContentResolver(),"animator_duration_scale",1f);}catch(Exception ignored){}if(content.getChildCount()==0||motion<=0f){renderPageNow();return;}content.animate().cancel();content.animate().alpha(0f).setDuration(75).withLayer().withEndAction(()->{renderPageNow();content.setAlpha(0f);content.setTranslationY(dp(10));content.post(()->content.animate().alpha(1f).translationY(0).setDuration(200).setInterpolator(EASE).withLayer().start());}).start();}
+    private void renderPage(){rememberScroll();int from=tabIndex(renderedPage),to=tabIndex(page);if(from>=0&&to>=0&&from!=to&&content.getChildCount()>0){showTab(to>from?1:-1);return;}content.setTranslationX(0);float motion=1f;try{motion=android.provider.Settings.Global.getFloat(getContentResolver(),"animator_duration_scale",1f);}catch(Exception ignored){}if(content.getChildCount()==0||motion<=0f){renderPageNow();return;}content.animate().cancel();scroller.animate().cancel();
+        // The screen-sized scroller fades, never the page inside it: a page can be many screens tall, and a graphics
+        // layer that size crashed some phones' drivers (seen on ColorOS when opening Body).
+        scroller.animate().alpha(0f).setDuration(75).withEndAction(()->{renderPageNow();scroller.setAlpha(0f);scroller.setTranslationY(dp(10));scroller.post(()->scroller.animate().alpha(1f).translationY(0).setDuration(200).setInterpolator(EASE).start());}).start();}
     private void renderPageNow(){long perfStart=android.os.SystemClock.uptimeMillis();if(scroller!=null)attach(page);renderPageInner();{int ti=tabIndex(page);if(ti>=0)tabPrint[ti]=tabState();}if(restoreScroll>=0){int y=restoreScroll;restoreScroll=-1;scroller.post(()->scroller.scrollTo(0,y));}if(pendingSection!=null&&"Today".equals(page)){View sv=sectionViews.get(pendingSection);pendingSection=null;if(sv!=null)scroller.postDelayed(()->scroller.smoothScrollTo(0,Math.max(0,sv.getTop()-dp(12))),250);}android.util.Log.d("KadammPerf",page+" built in "+(android.os.SystemClock.uptimeMillis()-perfStart)+" ms");}
     /**
      * Where Back goes: sub-pages remember the page they were opened from (Profile → Achievements → a session),
@@ -413,7 +424,10 @@ public class MainActivity extends Activity {
         SharedPreferences hs=getSharedPreferences("kadamm_health",MODE_PRIVATE);boolean connected=hs.getBoolean("healthConnected",false);
         long phone=DaySteps.phoneOn(this,today),hc=DaySteps.healthImportedToday(this),live=DaySteps.healthLiveToday(this),sess=DaySteps.sessionOn(this,today),total=DaySteps.todayTotal(this);
         // The winner is whichever count equals the total (Health Connect first when two agree).
-        String win=total<=0?"":hc>=0&&live==total?"health":present&&allowed&&phone==total?"phone":sess==total?"sessions":"";
+        String win=total<=0?"":"watch".equals(DaySteps.todaySource(this))?"watch":hc>=0&&live==total?"health":present&&allowed&&phone==total?"phone":sess==total?"sessions":"";
+        // Kadamm's watch app: first whenever it has reported in the last 3 hours.
+        long wt=DaySteps.watchOn(this,today);long wAt=hs.getLong("watchDaysAt",0);
+        if(wt>=0||wAt>0)breakdownRow(c,"Your watch",wt>=0?String.format(Locale.US,"%,d",wt):"No steps yet today","watch".equals(win),wAt<=0?null:(DaySteps.watchFresh(this)?"Used first while it reports · last ":"Not heard from for 3+ hours, so the phone is used · last ")+new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(wAt)));
         breakdownRow(c,"Phone sensor",!present?"Not on this phone":!allowed?"Not allowed":String.format(Locale.US,"%,d",phone),"phone".equals(win),null);
         String hcDetail=null;String per=hs.getString("healthSourceTotals","");
         if(hc>=0){hcDetail=(per.isEmpty()?"":"Best app: "+(hs.getString("healthOrigin","").isEmpty()?"none":HealthSync.label(hs.getString("healthOrigin","")))+" · "+per)+(live>hc?String.format(Locale.US,"%s+%,d counted by the phone since the last sync",per.isEmpty()?"":"\n",live-hc):"");}
@@ -421,7 +435,7 @@ public class MainActivity extends Activity {
         breakdownRow(c,"Kadamm sessions",String.format(Locale.US,"%,d",sess),"sessions".equals(win),sess>0&&!"sessions".equals(win)?"Only the steps while recording. They're already inside the bigger count, which also has your walking between sessions, so the numbers differ by design.":null);
         LinearLayout tr=row();tr.setGravity(Gravity.CENTER_VERTICAL);LinearLayout.LayoutParams trp=lp(-1,-2);trp.topMargin=dp(8);c.addView(tr,trp);
         tr.addView(tx("Today shows",13,ink,true),new LinearLayout.LayoutParams(0,-2,1));tr.addView(tx(DaySteps.hasTodayData(this)?String.format(Locale.US,"%,d steps",total):"No steps yet",15,lime,true));
-        c.addView(withTop(tx("The highest single count wins. Sources are never added together, so a step counted by both the phone and a watch counts once.",11,muted,false),4));
+        c.addView(withTop(tx("Your watch comes first while Kadamm's watch app reports; otherwise the highest single count wins. Sources are never added together, so a step counted by both counts once.",11,muted,false),4));
         // Steps the phone counted in a vehicle, left out of today, trip by trip.
         if(present&&allowed){java.util.List<VehicleSteps.Trip> trips=VehicleSteps.tripsOn(this,today);long gone=VehicleSteps.removed(this,today);
             if(!trips.isEmpty()){TextView vh=tx("IN A VEHICLE",10,muted,true);vh.setLetterSpacing(.08f);LinearLayout.LayoutParams vhp=lp(-1,-2);vhp.topMargin=dp(12);c.addView(vh,vhp);
@@ -1216,6 +1230,8 @@ public class MainActivity extends Activity {
     private Runnable liveStatus;
 
     /** Home and Health data: today's Recovery, Strain (or Movement load without a watch) and Sleep as rings, then your chosen measures. */
+    /** A Body tile: from Home it opens Body; on Body it goes to "What Kadamm captures", which says where each measure comes from. */
+    private void openBodyTile(){if("Body".equals(page)&&catalogCard!=null&&scroller!=null){View t=catalogCard;scroller.post(()->scroller.smoothScrollTo(0,Math.max(0,t.getTop()-dp(12))));}else navigate("Body");}
     private void renderBodyToday(JSONArray hist){
         boolean watch=watchData();LinearLayout c=card();
         LinearLayout hd=row();c.addView(hd,lp(-1,-2));TextView t=tx("YOUR BODY TODAY",10,muted,true);t.setLetterSpacing(.08f);hd.addView(t,new LinearLayout.LayoutParams(0,-2,1));
@@ -1229,7 +1245,7 @@ public class MainActivity extends Activity {
             cell.addView(new MetricViews.Ring(this,chartTheme(),Math.min(1,f),col,"-2".equals(m[3])&&!keys[i].matches("recovery|strain|load|sleep")?"—":m[0]+("%".equals(m[1])?"%":""),"%".equals(m[1])||keys[i].matches("recovery|strain|load|sleep")?"":m[1]),lp(84,84));
             TextView n=tx(bodyName(keys[i]),12,ink,true);n.setGravity(Gravity.CENTER);n.setPadding(0,dp(6),0,0);cell.addView(n);
             TextView s=tx(m[2],10,"-2".equals(m[3])?muted:toneColor(m[3]),false);s.setGravity(Gravity.CENTER);s.setMaxLines(2);cell.addView(s);
-            final String k=keys[i];cell.setOnClickListener(x->navigate("Body"));cell.setContentDescription(bodyName(k)+" "+m[0]+" "+m[1]);}
+            final String k=keys[i];cell.setOnClickListener(x->openBodyTile());cell.setContentDescription(bodyName(k)+" "+m[0]+" "+m[1]);}
         // Chosen measures
         // The rings already show Recovery, Strain or Movement load, and Sleep; tiles never repeat them.
         java.util.List<String> pins=pinned();pins.removeAll(java.util.Arrays.asList(keys));pins.removeIf(this::unsupported);LinearLayout grid=null;
@@ -1238,12 +1254,12 @@ public class MainActivity extends Activity {
             String k=pins.get(i);String[] m=bodyMetric(k,hist);boolean none="-2".equals(m[3]);LinearLayout cell=col();cell.setGravity(Gravity.CENTER_HORIZONTAL);grid.addView(cell,new LinearLayout.LayoutParams(0,-2,1));
             MetricViews.Ring ring=new MetricViews.Ring(this,chartTheme(),none?0:ringFill(k,m[0]),none?muted:toneColor(m[3])==ink?lime:toneColor(m[3]),none?"—":m[0],none?"":m[1]);cell.addView(ring,lp(74,74));
             TextView n=tx(bodyName(k),11,ink,true);n.setGravity(Gravity.CENTER);n.setPadding(0,dp(4),0,0);n.setMaxLines(2);cell.addView(n);
-            cell.setOnClickListener(x->navigate("Body"));cell.setContentDescription(bodyName(k)+" "+m[0]+" "+m[1]);}
+            cell.setOnClickListener(x->openBodyTile());cell.setContentDescription(bodyName(k)+" "+m[0]+" "+m[1]);}
         if(circles&&grid!=null)for(int i=pins.size()%3;i>0&&i<3;i++)grid.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
         if(!circles)for(int i=0;i<pins.size();i++){if(i%2==0){grid=row();LinearLayout.LayoutParams gp=lp(-1,-2);gp.topMargin=dp(10);c.addView(grid,gp);}
             String[] m=bodyMetric(pins.get(i),hist);LinearLayout tile=col();tile.setPadding(dp(12),dp(10),dp(12),dp(10));tile.setBackground(shape(raised,14));LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,-2,1);if(i%2==1)tp.leftMargin=dp(10);grid.addView(tile,tp);
             tile.addView(tx(bodyName(pins.get(i)),11,muted,true));TextView val=valueUnit(m[0],m[1],20,"-2".equals(m[3])?muted:ink);tile.addView(val);TextView note=tx(m[2],10,"-2".equals(m[3])?muted:toneColor(m[3]),false);note.setMaxLines(2);tile.addView(note);
-            if("live".equals(pins.get(i)))liveValue=val;tile.setOnClickListener(x->navigate("Body"));}
+            if("live".equals(pins.get(i)))liveValue=val;tile.setOnClickListener(x->openBodyTile());}
         if(!circles&&pins.size()%2==1&&grid!=null)grid.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
         LinearLayout foot=row();foot.setGravity(Gravity.CENTER_VERTICAL);LinearLayout.LayoutParams ftp=lp(-1,-2);ftp.topMargin=dp(12);c.addView(foot,ftp);
         TextView choose=tx("Choose what shows here  ›",12,lime,true);foot.addView(choose,new LinearLayout.LayoutParams(0,-2,1));
@@ -2151,7 +2167,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
     private void renderHeader(){
         LinearLayout top=row();content.addView(top,lp(-1,48));LinearLayout.LayoutParams bbp=lp(-2,48);bbp.leftMargin=-dp(8);top.addView(brandButton(),bbp);
         top.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
-        String source=DaySteps.todaySource(this);boolean live="phone".equals(source)||"health".equals(source);
+        String source=DaySteps.todaySource(this);boolean live="phone".equals(source)||"health".equals(source)||"watch".equals(source);
         // Narrow phones (under 400 dp, e.g. 360 dp at a large display size) get a dot instead of the words, so the
         // profile picture always fits at the right.
         boolean narrow=getResources().getConfiguration().screenWidthDp<400;
@@ -2218,7 +2234,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         int closed=(day.done[0]>=1?1:0)+(day.done[1]>=1?1:0)+(day.done[2]>=1?1:0);int total=day.total();
         heroPercent.setText(data?String.format(Locale.US,pct>=100||pct==Math.floor(pct)?"%.0f%%":"%.1f%%",pct):"—");heroPercent.setTextColor(data?(pct>=100?positive:ink):muted);
         heroRemaining.setText(!data?"Steps not counted yet":n>=goal?(n>goal?String.format(Locale.US,"+%,d beyond goal",n-goal):"Goal reached"):String.format(Locale.US,"%,d steps to go",goal-n));
-        String source=DaySteps.todaySource(this);heroSource.setText("phone".equals(source)?"PHONE SENSOR":"health".equals(source)?"HEALTH CONNECT":"sessions".equals(source)?"SESSIONS ONLY":"");
+        String source=DaySteps.todaySource(this);heroSource.setText("watch".equals(source)?"YOUR WATCH":"phone".equals(source)?"PHONE SENSOR":"health".equals(source)?"HEALTH CONNECT":"sessions".equals(source)?"SESSIONS ONLY":"");
         heroStart.setText(active?"View live session":"▶  Start activity");if(heroSessions!=null){heroSessions.setText(closed==3?"All three goals met: a perfect day ✦":total+"% = "+Math.round(day.share[0])+"% steps + "+Math.round(day.share[1])+"% brisk + "+Math.round(day.share[2])+"% distance · "+closed+" of 3 goals met");heroSessions.setTextColor(closed==3?positive:muted);}
         if(heroNote!=null)heroNote.setText(!data?"Let's get your steps counting.":pct>=100?"Goal done. Anything from here is a bonus.":pct>=80?"Nearly there. One short walk finishes it.":pct>=50?"Over halfway. Keep the rhythm going.":pct>=10?"Good start. Keep the momentum.":"Every step counts. Let's get moving.");
         if(n>=goal&&data){

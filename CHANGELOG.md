@@ -1,5 +1,21 @@
 # Changelog
 
+## 10.6.0 (versionCode 74)
+
+- Session notification:
+  - Finish works and the session doesn't come straight back. After you finish (from the notification or the app), auto-tracking waits 20 minutes, or until you've walked 500 more steps, before starting another session. After a session finishes by itself, it waits 10 minutes or 300 steps. Before, a single "walking" signal from Android restarted it at once, so the notification kept coming back.
+  - It no longer freezes with the screen off. With the screen off, Android held step-counter readings back for minutes, so the session looked still: the notification stopped moving and the walk was auto-finished, then the next walk began again at 1 step. While recording, Kadamm now keeps the processor awake (a partial wake lock, released when the session ends or pauses) and asks the sensor for held-back steps every 10 seconds. Before auto-finishing it asks once more and waits 3 seconds.
+  - Steps taken while Android had stopped the recording still count when it resumes: the session remembers the step counter's value at its start.
+- Your watch first:
+  - Kadamm's watch app now also sends the watch's own step count, every 15 minutes, along with heart rate. While the watch reports, it is Today's source ("YOUR WATCH"), even when the phone stays behind.
+  - The phone is used when the watch hasn't reported for 3 hours, or when the phone counted over 1.5x more (the watch was put on late).
+  - Past days the watch counted follow the same rule.
+  - Step sources lists "Your watch" with when it last reported, and marks which source is shown.
+- Sleep: one night, one source, the same way every time. A night with real stages (deep, light, REM) beats one without, a watch's own app beats Google Fit's copy, then the longer night wins.
+- Body: tapping a tile on the Body page goes to "What Kadamm captures", which says where each measure comes from, instead of reopening the page you're on. That reopen rebuilt the page mid-tap and crashed on some phones (ColorOS).
+  - Opening any page now always waits for the next frame.
+  - Page fades animate only the visible screen, never a whole page many screens tall (a graphics layer that size could fail on some phones).
+
 ## 10.5.8 (versionCode 73)
 
 - Faster everywhere, measured on a 120-session history:

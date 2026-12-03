@@ -51,7 +51,9 @@ public class HrJob extends JobService implements SensorEventListener {
     static void now(Context c){JobScheduler js=c.getSystemService(JobScheduler.class);if(js!=null)js.schedule(new JobInfo.Builder(NOW,new ComponentName(c,HrJob.class)).setOverrideDeadline(0).build());}
 
     @Override public boolean onStartJob(JobParameters p){
-        if(!allowed(this))return false;sm=getSystemService(SensorManager.class);Sensor s=sm==null?null:sm.getDefaultSensor(Sensor.TYPE_HEART_RATE);if(s==null)return false;
+        // Steps go every time; heart rate only with body-sensor access and a sensor.
+        if(!allowed(this)){WatchSteps.sample(this,()->jobFinished(p,false));return true;}
+        sm=getSystemService(SensorManager.class);Sensor s=sm==null?null:sm.getDefaultSensor(Sensor.TYPE_HEART_RATE);if(s==null){WatchSteps.sample(this,()->jobFinished(p,false));return true;}
         params=p;got.clear();sm.registerListener(this,s,SensorManager.SENSOR_DELAY_NORMAL);h.postDelayed(this::finish,40000);return true;
     }
     @Override public boolean onStopJob(JobParameters p){stopSensor();return false;}
@@ -63,7 +65,7 @@ public class HrJob extends JobService implements SensorEventListener {
     private void finish(){
         stopSensor();if(params==null)return;JobParameters p=params;params=null;
         if(!got.isEmpty()){List<Integer> s=new ArrayList<>(got);Collections.sort(s);queue(this,System.currentTimeMillis(),s.get(s.size()/2));}
-        send(this);jobFinished(p,false);
+        send(this);WatchSteps.sample(this,()->jobFinished(p,false));
     }
     private static SharedPreferences prefs(Context c){return c.getSharedPreferences("kadamm_watch",MODE_PRIVATE);}
     static void queue(Context c,long at,int bpm){

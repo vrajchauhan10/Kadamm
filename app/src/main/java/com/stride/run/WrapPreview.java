@@ -32,6 +32,7 @@ public class WrapPreview extends BroadcastReceiver {
     }
     @Override public void onReceive(Context c, Intent i) {
         if (i.getBooleanExtra("perf", false)) { perf(c); return; }
+        if (i.getStringExtra("watchDays") != null) { DaySteps.saveWatchDays(c, i.getStringExtra("watchDays")); return; }
         String period = i.getStringExtra("period"); if (period == null) return;
         PendingResult r = goAsync();
         new Thread(() -> {

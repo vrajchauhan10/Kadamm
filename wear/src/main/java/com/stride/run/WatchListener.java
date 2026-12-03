@@ -7,6 +7,6 @@ import com.google.android.gms.wearable.WearableListenerService;
 public class WatchListener extends WearableListenerService {
     @Override public void onMessageReceived(MessageEvent e){
         if(!"/kadamm/ping".equals(e.getPath()))return;
-        HrJob.hello(this);HrJob.send(this);if(HrJob.allowed(this)){HrJob.schedule(this);HrJob.now(this);}
+        HrJob.hello(this);HrJob.send(this);HrJob.schedule(this);WatchSteps.sample(this,null);if(HrJob.allowed(this))HrJob.now(this);
     }
 }

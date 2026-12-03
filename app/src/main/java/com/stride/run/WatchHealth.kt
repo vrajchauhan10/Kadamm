@@ -98,10 +98,15 @@ object WatchHealth {
                 val key = day(r.endTime.plus(Duration.ofHours(6))); val prev = detail.optJSONObject(key)
                 // The same night often arrives twice: from the watch's own app and copied by Google Fit. Keep the
                 // watch app's (Fit only when it's clearly longer), else the longer one.
+                // One night, one source, the same way every time: a record with real stages (deep, light, REM) beats one
+                // without; then a watch's own app beats Google Fit's copy; then the longer one (by 30+ minutes) wins.
                 if (prev != null) {
-                    val fit = "com.google.android.apps.fitness"; val prevFit = prev.optString("src") == fit; val thisFit = r.metadata.dataOrigin.packageName == fit
-                    if (prevFit != thisFit) { if (thisFit && total < prev.optLong("inBed") + 30) continue; if (!thisFit && total + 30 < prev.optLong("inBed")) continue }
-                    else if (prev.optLong("inBed") >= total) continue
+                    val fit = "com.google.android.apps.fitness"
+                    val thisStaged = r.stages.any { it.stage == SleepSessionRecord.STAGE_TYPE_DEEP || it.stage == SleepSessionRecord.STAGE_TYPE_LIGHT || it.stage == SleepSessionRecord.STAGE_TYPE_REM }
+                    val thisScore = (if (thisStaged) 2 else 0) + (if (r.metadata.dataOrigin.packageName != fit) 1 else 0)
+                    val prevScore = (if (prev.optBoolean("staged")) 2 else 0) + (if (prev.optString("src") != fit) 1 else 0)
+                    if (thisScore < prevScore) continue
+                    if (thisScore == prevScore && total < prev.optLong("inBed") + 30) continue
                 }
                 var light = 0L; var deep = 0L; var rem = 0L; var awake = 0L; var asleepUnknown = 0L; val st = JSONArray()
                 for (s in r.stages) {

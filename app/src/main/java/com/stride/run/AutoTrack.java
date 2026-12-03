@@ -118,7 +118,10 @@ final class AutoTrack {
                 // A recording was just dropped for having no steps: ignore new starts for 10 minutes unless you've
                 // really walked since (30+ steps), so a phone that keeps "seeing" walking doesn't keep the GPS on.
                 long dropped=st.getLong("autoDroppedAt",0);
-                if(System.currentTimeMillis()-dropped<10*60000L&&DaySteps.todayTotal(c)-st.getLong("autoDroppedSteps",0)<30)return;
+                if(System.currentTimeMillis()-dropped<10*60000L&&DaySteps.todayTotal(c)-st.getLong("autoDroppedSteps",0)<300)return;
+                // Right after a session ends (you tapped Finish, or it finished itself), don't start another straight away:
+                // that was the notification coming back again and again. A real new walk (enough steps since) still starts one.
+                if(System.currentTimeMillis()<st.getLong("autoQuietUntil",0)&&DaySteps.todayTotal(c)-st.getLong("autoQuietSteps",0)<st.getInt("autoQuietNeed",500))return;
                 String type=e.getActivityType()==DetectedActivity.RUNNING?"Run":"Walk";
                 // Start straight away, so the notification shows from the first step; a recording under 100 steps
                 // is never saved, and its notification says so while it counts.

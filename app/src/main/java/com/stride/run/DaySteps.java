@@ -372,9 +372,27 @@ final class DaySteps {
         long atSync=c.getSharedPreferences("kadamm_health",Context.MODE_PRIVATE).getLong("healthPhoneAtSync",-1);
         return hc+(atSync<0?0:Math.max(0,phoneOn(c,todayKey())-atSync));
     }
+    // ---- Watch first ----
+    // Kadamm's watch app sends the watch's own day totals. When the watch is in use, it is the day's source: it is on
+    // your wrist all day, also when the phone stays behind, and it isn't shaken by a car. The phone is used when the
+    // watch hasn't reported for 3 hours (off the wrist, charging, out of range), or when it clearly missed part of the
+    // day (the phone counted over 1.5x more, e.g. the watch was put on late).
+    static final long WATCH_FRESH_MS=3*3600000L;
+    static void saveWatchDays(Context c,String json){
+        try{JSONObject o=new JSONObject(json);JSONObject d=o.optJSONObject("days");if(d==null)return;SharedPreferences h=c.getSharedPreferences("kadamm_health",Context.MODE_PRIVATE);
+            JSONObject all=new JSONObject(h.getString("watchDays","{}"));for(Iterator<String> it=d.keys();it.hasNext();){String k=it.next();all.put(k,Math.max(all.optLong(k),d.optLong(k)));}
+            h.edit().putString("watchDays",all.toString()).putLong("watchDaysAt",Math.max(o.optLong("at"),System.currentTimeMillis()-60000)).putLong("watchSince",o.optLong("since")).apply();
+            StepsWidget.refresh(c);}catch(Exception ignored){}
+    }
+    /** The watch's steps for a day, or -1 when it has none. */
+    static long watchOn(Context c,String day){JSONObject w=json(c,"kadamm_health","watchDays");return w.has(day)?w.optLong(day):-1;}
+    static boolean watchFresh(Context c){return System.currentTimeMillis()-c.getSharedPreferences("kadamm_health",Context.MODE_PRIVATE).getLong("watchDaysAt",0)<WATCH_FRESH_MS;}
+    /** Watch first for a day: the watch's count unless the phone's is over 1.5x it. */
+    private static long watchFirst(long watch,long other){return other>watch*1.5?other:watch;}
     /** Today's steps: the most complete whole-day count. Session steps are part of it, never added on top. */
     static long todayTotal(Context c){
         String today=todayKey();
+        long w=watchOn(c,today);if(w>=0&&watchFresh(c)){long other=Math.max(phoneOn(c,today),Math.max(healthLiveToday(c),sessionOn(c,today)));return watchFirst(w,other);}
         return Math.max(phoneOn(c,today),Math.max(healthLiveToday(c),sessionOn(c,today)));
     }
     /** Estimated calories from today's Kadamm sessions, including the one in progress. */
@@ -425,7 +443,8 @@ final class DaySteps {
     }
     /** "phone", "health", "sessions" or "none": where today's figure comes from. */
     static String todaySource(Context c){
-        String today=todayKey();long live=healthLiveToday(c),phone=phoneOn(c,today);
+        String today=todayKey();
+        long w=watchOn(c,today);if(w>=0&&watchFresh(c)){long other=Math.max(phoneOn(c,today),Math.max(healthLiveToday(c),sessionOn(c,today)));if(watchFirst(w,other)==w)return "watch";}long live=healthLiveToday(c),phone=phoneOn(c,today);
         if(live>=0&&live>=phone)return "health";
         if(ready(c)&&startedAt(c)>0)return "phone";
         if(live>=0)return "health";
@@ -449,6 +468,8 @@ final class DaySteps {
             Long old=bySession.get(day);bySession.put(day,(old==null?0:old)+s.optLong("steps",0));
         }
         for(Map.Entry<String,Long> e:bySession.entrySet()){Long old=out.get(e.getKey());if(old==null||e.getValue()>old)out.put(e.getKey(),e.getValue());}
+        // Days the watch counted: watch first (see watchFirst).
+        JSONObject wd=json(c,"kadamm_health","watchDays");for(Iterator<String> it=wd.keys();it.hasNext();){String k=it.next();long v=wd.optLong(k);if(v<=0)continue;Long o=out.get(k);out.put(k,o==null?v:watchFirst(v,o));}
         long today=todayTotal(c);
         if(today>0||hasTodayData(c))out.put(todayKey(),today);
         return out;
