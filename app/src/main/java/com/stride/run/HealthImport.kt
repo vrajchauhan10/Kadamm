@@ -46,8 +46,23 @@ object HealthImport {
     private val walkTypes = setOf(ExerciseSessionRecord.EXERCISE_TYPE_WALKING, ExerciseSessionRecord.EXERCISE_TYPE_HIKING)
     private val runTypes = setOf(ExerciseSessionRecord.EXERCISE_TYPE_RUNNING, ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL)
 
+    /**
+     * Brings in walks and runs a watch saved to Health Connect (with their route, steps and heart rate) without anyone
+     * tapping Import: the last 3 days, at most every 3 hours, never while a session is recording (both write the
+     * history). Workouts already imported, or overlapping a Kadamm session, are skipped as in a manual import.
+     */
+    @JvmStatic fun auto(context: Context) {
+        val app = context.applicationContext; val p = app.getSharedPreferences("kadamm_health", Context.MODE_PRIVATE)
+        if (System.currentTimeMillis() - p.getLong("autoImportAt", 0) < 3 * 3600000L) return
+        if (app.getSharedPreferences("stride_state", Context.MODE_PRIVATE).getBoolean("active", false)) return
+        p.edit().putLong("autoImportAt", System.currentTimeMillis()).apply()
+        run(app, 3, auto = true, listener = object : Listener {
+            override fun progress(message: String) {}
+            override fun done(sessions: Int, days: Int, note: String?) { if (sessions > 0) android.util.Log.i("KadammImport", "auto-imported $sessions workouts") }
+        })
+    }
     /** Imports the last {@code days} days; the listener is called on the main thread. */
-    @JvmStatic fun run(context: Context, days: Int, listener: Listener) {
+    @JvmStatic @JvmOverloads fun run(context: Context, days: Int, listener: Listener, auto: Boolean = false) {
         val app = context.applicationContext; val main = Handler(Looper.getMainLooper())
         fun say(m: String) = main.post { listener.progress(m) }
         scope.launch {
@@ -85,7 +100,12 @@ object HealthImport {
                 var token: String? = null; val found = ArrayList<ExerciseSessionRecord>()
                 do {
                     val page = hc.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, range, pageToken = token))
-                    for (r in page.records) if ((r.exerciseType in walkTypes || r.exerciseType in runTypes) && r.metadata.dataOrigin.packageName != app.packageName) found.add(r)
+                    for (r in page.records) if ((r.exerciseType in walkTypes || r.exerciseType in runTypes) && r.metadata.dataOrigin.packageName != app.packageName) {
+                        // Automatic imports take only workouts someone started (on a watch or in an app) or that carry a GPS
+                        // route; walks an app detected by itself (Google Fit does this all day) wait for a manual import.
+                        if (auto && r.metadata.recordingMethod != androidx.health.connect.client.records.metadata.Metadata.RECORDING_METHOD_ACTIVELY_RECORDED && r.exerciseRouteResult !is ExerciseRouteResult.Data) continue
+                        found.add(r)
+                    }
                     token = page.pageToken
                 } while (!token.isNullOrEmpty())
                 var n = 0

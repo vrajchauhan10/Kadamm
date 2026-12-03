@@ -14,6 +14,8 @@ public class WrapPreview extends BroadcastReceiver {
     private static void perf(Context c) {
         String[] names = {"sessions", "allDayTotals", "todayTotal", "phoneOn x20", "hoursOn x7", "badges", "records", "coverage", "vitals", "minuteDays", "wrapOf", "floors x7", "streaks", "forecast", "coachToday", "trainerBuild", "trainerCoachToday", "insightsCoach"};
         org.json.JSONArray h = DaySteps.sessions(c);
+        double[] dist = DaySteps.distanceToday(c); double[] fl = Pro.floors(c, h, DaySteps.todayKey());
+        android.util.Log.d("KadammPerf", "check distance " + dist[0] + " km estimated=" + dist[1] + " floors " + fl[0] + " source " + fl[1] + " kcal " + DaySteps.activeKcalToday(c));
         for (int round = 0; round < 2; round++) for (int k = 0; k < names.length; k++) {
             long t0 = System.nanoTime();
             try { switch (k) {

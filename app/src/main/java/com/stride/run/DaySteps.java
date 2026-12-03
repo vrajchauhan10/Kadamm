@@ -381,11 +381,16 @@ final class DaySteps {
     static void saveWatchDays(Context c,String json){
         try{JSONObject o=new JSONObject(json);JSONObject d=o.optJSONObject("days");if(d==null)return;SharedPreferences h=c.getSharedPreferences("kadamm_health",Context.MODE_PRIVATE);
             JSONObject all=new JSONObject(h.getString("watchDays","{}"));for(Iterator<String> it=d.keys();it.hasNext();){String k=it.next();all.put(k,Math.max(all.optLong(k),d.optLong(k)));}
-            h.edit().putString("watchDays",all.toString()).putLong("watchDaysAt",Math.max(o.optLong("at"),System.currentTimeMillis()-60000)).putLong("watchSince",o.optLong("since")).apply();
+            JSONObject wf=o.optJSONObject("floors"),allF=new JSONObject(h.getString("watchFloors","{}"));
+            if(wf!=null)for(Iterator<String> it=wf.keys();it.hasNext();){String k=it.next();allF.put(k,Math.max(allF.optInt(k),wf.optInt(k)));}
+            h.edit().putString("watchFloors",allF.toString()).putBoolean("watchBaro",o.optBoolean("baro"))
+                .putString("watchDays",all.toString()).putLong("watchDaysAt",Math.max(o.optLong("at"),System.currentTimeMillis()-60000)).putLong("watchSince",o.optLong("since")).apply();
             StepsWidget.refresh(c);}catch(Exception ignored){}
     }
     /** The watch's steps for a day, or -1 when it has none. */
     static long watchOn(Context c,String day){JSONObject w=json(c,"kadamm_health","watchDays");return w.has(day)?w.optLong(day):-1;}
+    /** Floors the watch's barometer counted on a day, or -1 when it has none. */
+    static int watchFloorsOn(Context c,String day){JSONObject f=json(c,"kadamm_health","watchFloors");return f.has(day)?f.optInt(day):-1;}
     static boolean watchFresh(Context c){return System.currentTimeMillis()-c.getSharedPreferences("kadamm_health",Context.MODE_PRIVATE).getLong("watchDaysAt",0)<WATCH_FRESH_MS;}
     /** Watch first for a day: the watch's count unless the phone's is over 1.5x it. */
     private static long watchFirst(long watch,long other){return other>watch*1.5?other:watch;}
@@ -423,9 +428,13 @@ final class DaySteps {
      * Today's whole-day distance as {km, estimated (1/0)}. Health Connect's measured distance when it has one,
      * never less than the sessions; otherwise sessions plus everyday steps at your stride length, marked estimated.
      */
+    /** Health Connect synced today (whatever the steps setting): its measured distance and calories can be used. */
+    static boolean healthSyncedToday(Context c){SharedPreferences h=c.getSharedPreferences("kadamm_health",Context.MODE_PRIVATE);return todayKey().equals(h.getString("healthDistDate",""));}
     static double[] distanceToday(Context c){
         double sessions=sessionKmToday(c);SharedPreferences h=c.getSharedPreferences("kadamm_health",Context.MODE_PRIVATE);
-        if(healthImportedToday(c)>=0&&h.contains("healthDistanceM")){double hc=h.getFloat("healthDistanceM",0)/1000d;if(hc>=sessions)return new double[]{hc,0};}
+        // A watch's or health app's measured distance (Health Connect), used whether or not its steps are: steps from a
+        // vehicle are a step-count problem, distance apps record from walking and running.
+        if(healthSyncedToday(c)&&h.contains("healthDistanceM")){double hc=h.getFloat("healthDistanceM",0)/1000d;if(hc>=sessions&&hc>0)return new double[]{hc,0};}
         long outside=stepsOutsideSessionsToday(c);
         return new double[]{sessions+stepKm(c,outside),outside>0?1:0};
     }
@@ -438,7 +447,7 @@ final class DaySteps {
     static long activeKcalToday(Context c){
         double est=sessionCaloriesToday(c)+stepKm(c,stepsOutsideSessionsToday(c))*Calories.weightKg(c)*.5;
         SharedPreferences h=c.getSharedPreferences("kadamm_health",Context.MODE_PRIVATE);
-        if(healthImportedToday(c)>=0&&h.contains("healthActiveKcal"))est=Math.max(est,h.getFloat("healthActiveKcal",0));
+        if(healthSyncedToday(c)&&h.contains("healthActiveKcal"))est=Math.max(est,h.getFloat("healthActiveKcal",0));
         return Math.round(est);
     }
     /** "phone", "health", "sessions" or "none": where today's figure comes from. */

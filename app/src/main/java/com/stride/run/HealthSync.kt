@@ -120,7 +120,7 @@ object HealthSync {
                 // Watch measurements are read whatever the step source: they don't depend on steps.
                 if (WatchHealth.readPermissions.any { granted.contains(it) }) try { WatchHealth.read(app, client, granted) } catch (_: Exception) { }
                 app.getSharedPreferences("kadamm_health", Context.MODE_PRIVATE).edit().putLong("vitalsCheckedAt", System.currentTimeMillis()).putBoolean("hcAvailable", true).apply()
-                if (!settings.getBoolean("hcSteps", true)) { if (settings.getBoolean("hcHeart", true)) heartOnly(app, client, granted) }
+                if (!settings.getBoolean("hcSteps", true)) { if (settings.getBoolean("hcHeart", true)) heartOnly(app, client, granted); try { distanceOnly(app, client, granted) } catch (_: Exception) { } }
                 else if (granted.containsAll(readSteps)) { sync(app, client); DaySteps.rebalance(app) }
                 else app.getSharedPreferences("kadamm_health", Context.MODE_PRIVATE).edit()
                     .putBoolean("healthConnected", false).apply()
@@ -302,7 +302,7 @@ object HealthSync {
 
         val verified = outside + sessionSteps
         prefs.edit()
-            .putString("healthDate", today.toString())
+            .putString("healthDate", today.toString()).putString("healthDistDate", today.toString())
             .putLong("healthSteps", verified)
             .putLong("healthImportedSteps", outside)
             .putLong("healthSessionSteps", sessionSteps)
@@ -380,6 +380,19 @@ object HealthSync {
     suspend fun importHeartRate(hc: HealthConnectClient, s: JSONObject, range: TimeRangeFilter, from: Long) = heartRate(hc, s, range, from)
 
     /** Heart rate for recent sessions only, when step sharing is off but heart rate is on. */
+    /**
+     * Steps switched off: today's measured distance and active calories are still read (Health Connect's own total,
+     * which picks one app where several overlap), so a watch's distance reaches Kadamm whatever the step setting.
+     */
+    private suspend fun distanceOnly(context: Context, hc: HealthConnectClient, granted: Set<String>) {
+        val zone = ZoneId.systemDefault(); val today = LocalDate.now(zone); val range = TimeRangeFilter.between(today.atStartOfDay(zone).toInstant(), Instant.now())
+        val edit = context.getSharedPreferences("kadamm_health", Context.MODE_PRIVATE).edit().remove("healthDistanceM").remove("healthActiveKcal")
+        if (granted.contains(HealthPermission.getReadPermission(DistanceRecord::class)))
+            hc.aggregate(AggregateRequest(setOf(DistanceRecord.DISTANCE_TOTAL), range))[DistanceRecord.DISTANCE_TOTAL]?.let { if (it.inMeters > 0) edit.putFloat("healthDistanceM", it.inMeters.toFloat()) }
+        if (granted.contains(HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class)))
+            hc.aggregate(AggregateRequest(setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL), range))[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.let { if (it.inKilocalories > 0) edit.putFloat("healthActiveKcal", it.inKilocalories.toFloat()) }
+        edit.putString("healthDistDate", today.toString()).apply()
+    }
     private suspend fun heartOnly(context: Context, hc: HealthConnectClient, granted: Set<String>) {
         if (!granted.contains(HealthPermission.getReadPermission(HeartRateRecord::class))) return
         val history = context.getSharedPreferences("kadamm_history", Context.MODE_PRIVATE)

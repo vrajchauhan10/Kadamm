@@ -325,11 +325,14 @@ final class Pro {
         double gain=0;boolean any=false;
         for(int i=0;i<hist.length();i++){JSONObject o=hist.optJSONObject(i);if(o==null||!day.equals(o.optString("day",""))||Insights.vehicle(o))continue;SessionMetrics m=SessionMetrics.of(c,o);if(m.barometer&&m.climbM>=0){gain+=m.climbM;any=true;}}
         double ses=any?Math.floor(gain/3.0):-1;
-        if(hc<0&&ses<0)return new double[]{-1,0};return hc>=ses?new double[]{hc,1}:new double[]{ses,2};
+        // Floors your watch's barometer counted (Kadamm's watch app): source 3. The highest of the three, never a sum.
+        double w=DaySteps.watchFloorsOn(c,day);
+        if(hc<0&&ses<0&&w<0)return new double[]{-1,0};
+        if(w>hc&&w>ses)return new double[]{w,3};return hc>=ses?new double[]{hc,1}:new double[]{ses,2};
     }
 
     /** Whether any app has shared floors with Health Connect in the last 30 days. */
-    static boolean floorsShared(Context c){return !Vitals.series(Vitals.all(c),"floors").isEmpty();}
+    static boolean floorsShared(Context c){return !Vitals.series(Vitals.all(c),"floors").isEmpty()||c.getSharedPreferences("kadamm_health",Context.MODE_PRIVATE).getBoolean("watchBaro",false);}
     /** Why there's no floor count, in a few words for a tile. */
     static String floorsMissing(Context c){return floorsShared(c)?"none counted yet today":"no app shares floors · sessions count them";}
 

@@ -11,6 +11,9 @@
   - The phone is used when the watch hasn't reported for 3 hours, or when the phone counted over 1.5x more (the watch was put on late).
   - Past days the watch counted follow the same rule.
   - Step sources lists "Your watch" with when it last reported, and marks which source is shown.
+- Workouts recorded on a watch come in by themselves. Every 3 hours, the last 3 days of walks and runs in Health Connect are imported with their GPS route, steps, distance and heart rate, never while you're recording. Only workouts someone started (on a watch or in an app) or that carry a route are taken automatically. Walks an app detects by itself (Google Fit does this all day) still need Import history. Workouts already imported, or overlapping a Kadamm session, are skipped.
+- Distance and calories from your watch: Health Connect's measured distance and active calories for today are used whether or not "Use Health Connect steps" is on. They're also read when steps are off, which they weren't before, so distance didn't update.
+- Floors from the watch's barometer: Kadamm's watch app compares air pressure between its 15-minute readings. A rise counts as floors only when it's at least 3 m, you walked at least 16 steps per 3 m, and it's no more than 15 m (a bigger jump in 15 minutes is most likely a lift). Floors shows the highest of Health Connect, sessions and the watch, never their sum, and says "Your watch's barometer" when it's the source.
 - Sleep: one night, one source, the same way every time. A night with real stages (deep, light, REM) beats one without, a watch's own app beats Google Fit's copy, then the longer night wins.
 - Body: tapping a tile on the Body page goes to "What Kadamm captures", which says where each measure comes from, instead of reopening the page you're on. That reopen rebuilt the page mid-tap and crashed on some phones (ColorOS).
   - Opening any page now always waits for the next frame.

@@ -1124,7 +1124,7 @@ public class MainActivity extends Activity {
             case "btemp":{Pro.Reading r=Pro.latest(v,"btemp",7);return r.ok()?new String[]{String.format(Locale.US,"%.1f",r.value),"°C",r.source,r.value<37.5?"0":"-1"}:new String[]{"—","","Not shared","-2"};}
             case "bp":{double[] b=bloodPressure();if(b==null)return new String[]{"—","","Not recorded · add a reading","-2"};return new String[]{Math.round(b[0])+"/"+Math.round(b[1]),"mmHg",bpCategory(b[0],b[1]),b[0]<130&&b[1]<80?"1":b[0]<140&&b[1]<90?"0":"-1"};}
             case "floors":{double[] f=Pro.floors(this,hist,today);if(f[0]<0)return new String[]{"—","",Pro.floorsShared(this)?"None counted today yet":"No app shares floors with Health Connect. Kadamm sessions count them with the phone's barometer.","-2"};
-                return new String[]{String.valueOf(Math.round(f[0])),f[0]==1?"floor":"floors",f[1]==1?"Health Connect · "+appsFor("floors"):"Kadamm sessions (barometer)",f[0]>=10?"1":"0"};}
+                return new String[]{String.valueOf(Math.round(f[0])),f[0]==1?"floor":"floors",f[1]==1?"Health Connect · "+appsFor("floors"):f[1]==3?"Your watch's barometer":"Kadamm sessions (barometer)",f[0]>=10?"1":"0"};}
             case "vo2":{Pro.Vo2 o=Pro.vo2(this,hist);if(o.value<=0)return new String[]{"—","","Needs a watch, Cooper test or age","-2"};return new String[]{String.format(Locale.US,"%.1f",o.value),"ml/kg/min",o.method,"0"};}
             case "weight":{java.util.TreeMap<String,Double> w=new java.util.TreeMap<>(Vitals.series(v,"weight"));w.putAll(Trends.manualWeights(this));if(w.isEmpty()){int kg=getSharedPreferences("kadamm_settings",MODE_PRIVATE).getInt("weightKg",0);return kg>0&&getSharedPreferences("kadamm_settings",MODE_PRIVATE).contains("weightKg")?new String[]{String.valueOf(kg),"kg","From your profile","0"}:new String[]{"—","","Not recorded","-2"};}return new String[]{String.format(Locale.US,"%.1f",w.lastEntry().getValue()),"kg",prettyDay(w.lastKey()),"0"};}
         }
@@ -2337,7 +2337,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         double[] fl=Pro.floors(this,hist,today);long[] fw=new long[7];long fsum=0;int fdays=0;
         for(int i=0;i<7;i++){Calendar d=Calendar.getInstance();d.add(Calendar.DAY_OF_YEAR,i-6);double[] x=Pro.floors(this,hist,dateKey(d));fw[i]=x[0]<0?0:Math.round(x[0]);if(x[0]>=0&&i<6){fsum+=fw[i];fdays++;}}
         LinearLayout r5=glanceRow();
-        glance(r5,"FLOORS",fl[0]<0?"—":String.valueOf(Math.round(fl[0])),fl[0]<0?"":"today",teal(),"⌃",new MiniChartView(this,th,MiniChartView.PROGRESS,teal(),0).progress(fl[0]<0?0:(float)(fl[0]/10)),fl[0]<0?Pro.floorsMissing(this):fl[1]==1?"from Health Connect · 10 is a good day":"from your sessions · 10 is a good day");
+        glance(r5,"FLOORS",fl[0]<0?"—":String.valueOf(Math.round(fl[0])),fl[0]<0?"":"today",teal(),"⌃",new MiniChartView(this,th,MiniChartView.PROGRESS,teal(),0).progress(fl[0]<0?0:(float)(fl[0]/10)),fl[0]<0?Pro.floorsMissing(this):fl[1]==1?"from Health Connect · 10 is a good day":fl[1]==3?"from your watch · 10 is a good day":"from your sessions · 10 is a good day");
         glance(r5,"FLOORS · 7 DAYS",fdays==0?"—":String.format(Locale.US,"%.1f",fsum/(double)fdays),fdays==0?"":"a day",teal(),"▦",new MiniChartView(this,th,MiniChartView.BARS,teal(),0).bars(fw,10),fdays==0?"no floors counted yet":"average of the past 6 days");
     }
     private void renderDistanceGoal(JSONArray hist){}
@@ -2389,6 +2389,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         b.append(h.getLong("healthDayTotal",-1)).append('|').append(h.getBoolean("healthConnected",false)).append('|').append(withSteps?DaySteps.todayTotal(this):0).append('|').append(history().length());return b.toString();}
     private void refreshHealth(boolean force){
         long now=android.os.SystemClock.elapsedRealtime();if(!force&&now-lastHealthRefresh<120000)return;lastHealthRefresh=now;
+        try{HealthImport.auto(this);}catch(Throwable ignored){}
         String before=healthPrint();
         try{HealthSync.refresh(this,()->{StepsWidget.refresh(this);String after=healthPrint();boolean changed=!before.equals(after);if(!changed&&!"WatchSetup".equals(page)){syncing=false;return;}if(resumed&&!dragging&&("Health".equals(page)||"Today".equals(page)||"Body".equals(page)||"Profile".equals(page)||"Trainer".equals(page)||"WatchSetup".equals(page))){int y=scroller.getScrollY();renderPageNow();scroller.post(()->scroller.scrollTo(0,y));}syncing=false;});}catch(Throwable ignored){}
     }
