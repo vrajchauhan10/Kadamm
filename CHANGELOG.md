@@ -1,5 +1,17 @@
 # Changelog
 
+## 10.6.1 (versionCode 75)
+
+- Walks without your phone:
+  - When you leave the phone behind and your watch records a walk on its own (Galaxy Watch, Fitbit, Garmin and others detect walks), the walk becomes a Kadamm session when it reaches Health Connect, with its map when the watch recorded GPS. It's labelled "Walk without the phone".
+  - It counts as "without the phone" when this phone's step counter took under a quarter of the walk's steps during it. Walks detected while the phone was with you (Google Fit does this all day) still need Import history, so nothing is counted twice.
+  - Workouts you start on the watch come in as before.
+  - Each one sends a notification with its steps, distance, time and whether it has a map, with View and Share.
+- Weather on every session: the temperature, feels-like, sky, humidity and wind at the session's time and place, from Open-Meteo (free, no account). It is asked with the location rounded to about 1 km and the date, nothing else. It shows on the session page, with a note when heat, cold, wind or rain likely made the session harder. It's filled in the background after each session, and for sessions from the last year, a few at a time. Sessions with no location (indoor, no GPS) use the phone's last known one.
+- Health alerts:
+  - New: temperature (37.8 °C or more, a fever from 38.5 °C), skin temperature 1 °C or more above your normal, daytime blood oxygen below 92 %, and low blood pressure (below 90/60), alongside high blood pressure, overnight blood oxygen, recovery, resting heart rate, HRV, breathing rate, short sleep, sleep consistency, stress, load and the wind-down reminder.
+  - Each check runs on its own, so a problem reading one measure no longer stops every alert.
+
 ## 10.6.0 (versionCode 74)
 
 - Session notification:

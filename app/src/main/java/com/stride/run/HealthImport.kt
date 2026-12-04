@@ -103,12 +103,12 @@ object HealthImport {
                     for (r in page.records) if ((r.exerciseType in walkTypes || r.exerciseType in runTypes) && r.metadata.dataOrigin.packageName != app.packageName) {
                         // Automatic imports take only workouts someone started (on a watch or in an app) or that carry a GPS
                         // route; walks an app detected by itself (Google Fit does this all day) wait for a manual import.
-                        if (auto && r.metadata.recordingMethod != androidx.health.connect.client.records.metadata.Metadata.RECORDING_METHOD_ACTIVELY_RECORDED && r.exerciseRouteResult !is ExerciseRouteResult.Data) continue
+                        // A walk the watch recorded by itself is taken only if the phone was left behind (checked below).
                         found.add(r)
                     }
                     token = page.pageToken
                 } while (!token.isNullOrEmpty())
-                var n = 0
+                var n = 0; val created = ArrayList<JSONObject>()
                 for (r in found.sortedBy { it.startTime }) {
                     n++; if (n % 5 == 0) say("Importing workout $n of ${found.size}…")
                     val id = r.metadata.id; if (known.contains(id)) continue
@@ -117,6 +117,18 @@ object HealthImport {
                     if (windows.any { w -> val ov = minOf(e0, w[1]) - maxOf(s0, w[0]); ov > 0 && ov >= (e0 - s0) / 2 }) continue
                     val o = DataOrigin(r.metadata.dataOrigin.packageName); val win = TimeRangeFilter.between(r.startTime, r.endTime)
                     val steps = try { hc.aggregate(AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), win, setOf(o)))[StepsRecord.COUNT_TOTAL] ?: 0L } catch (_: Exception) { 0L }
+                    // Automatic imports take a workout someone started, or one with a GPS route; a walk an app detected by
+                    // itself only when this phone was left behind for it (it counted under a quarter of the steps), which is
+                    // the walk that would otherwise be missing. Google Fit's detected walks, taken with the phone, stay out.
+                    var noPhone = false
+                    if (auto) {
+                        val started = r.metadata.recordingMethod == androidx.health.connect.client.records.metadata.Metadata.RECORDING_METHOD_ACTIVELY_RECORDED || r.exerciseRouteResult is ExerciseRouteResult.Data
+                        if (!started) {
+                            val phone = VehicleSteps.phoneStepsBetween(app, s0, e0)
+                            noPhone = steps >= 300 && phone >= 0 && phone < steps / 4
+                            if (!noPhone) continue
+                        }
+                    }
                     val metres = try { hc.aggregate(AggregateRequest(setOf(DistanceRecord.DISTANCE_TOTAL), win, setOf(o)))[DistanceRecord.DISTANCE_TOTAL]?.inMeters ?: 0.0 } catch (_: Exception) { 0.0 }
                     val kcal = try { hc.aggregate(AggregateRequest(setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL), win, setOf(o)))[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories ?: -1.0 } catch (_: Exception) { -1.0 }
                     val run = r.exerciseType in runTypes; val indoor = r.exerciseType == ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL
@@ -128,6 +140,8 @@ object HealthImport {
                     s.put("type", if (run) "Run" else "Walk"); s.put("activityMode", if (indoor) "indoor" else "outdoor")
                     s.put("activityLabel", (if (indoor) "Indoor " else "Outdoor ") + (if (run) "run" else "walk") + " · imported from " + source)
                     s.put("imported", true); s.put("importId", id); s.put("source", source)
+                    if (noPhone) { s.put("noPhone", true); s.put("activityLabel", (if (run) "Run" else "Walk") + " without the phone · from " + source) }
+                    if (auto) created.add(s)
                     s.put("durationMs", ms); s.put("movingMs", ms); s.put("distanceKm", km); s.put("distanceEstimated", false)
                     s.put("steps", steps); s.put("stepsAvailable", steps > 0)
                     s.put("walkDistanceKm", if (run) 0.0 else km); s.put("runDistanceKm", if (run) km else 0.0); s.put("walkDurationMs", if (run) 0L else ms); s.put("runDurationMs", if (run) ms else 0L)
@@ -149,6 +163,9 @@ object HealthImport {
                     list.sortBy { it.optLong("startTimeMs", it.optLong("id")) }
                     val sorted = JSONArray(); for (o in list) sorted.put(o)
                     hist.edit().putString("sessions", sorted.toString()).apply()
+                    // Each walk that came in by itself gets a notification (up to 3 at once), with View and Share.
+                    created.takeLast(3).forEachIndexed { i, x -> try { Reminders.postSynced(app, x, i) } catch (_: Exception) {} }
+                    try { Weather.fill(app) } catch (_: Throwable) {}
                 }
                 app.getSharedPreferences("kadamm_settings", Context.MODE_PRIVATE).edit().putLong("importedAt", System.currentTimeMillis()).putInt("importedDays", back).apply()
             } catch (e: Exception) {

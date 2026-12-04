@@ -45,7 +45,7 @@ import java.util.Map;
 
 public class MainActivity extends Activity {
     private static final int PERMISSIONS=100;
-    private static final String APP_VERSION="10.6.0";private int dailyGoal(){return getSharedPreferences("kadamm_settings",MODE_PRIVATE).getInt("stepGoal",10000);}
+    private static final String APP_VERSION="10.6.1";private int dailyGoal(){return getSharedPreferences("kadamm_settings",MODE_PRIVATE).getInt("stepGoal",10000);}
     private int bg,panel,raised,lime,violet,accentOn,ink,muted,line,focus,positive,warning,critical; private boolean darkTheme=true,previousMoving=false;
     private SharedPreferences prefs,historyPrefs; private FrameLayout root,drawerLayer; private LinearLayout shell,content,nav,drawer,navToday,navHistory,navProfile; private View drawerScrim; private ScrollView scroller; private TextView timer,distance,pace,steps,status,start,todayCount,todayDistance,dailyStepValue,dailyGoalMessage,accuracyLabel,activityModeLabel,todayActiveTime,todayWalkDistance,todayRunDistance,todayCaloriesValue;private ProgressBar dailyGoalProgress,dailyDistanceProgress; private TextView dailyDistanceValue;private View dailyGoalCard; private RouteView route; private Handler handler=new Handler(Looper.getMainLooper()); private String page="Today",activityType="Walk",activityRange="7D"; private Calendar shownMonth=Calendar.getInstance(),selectedDate=Calendar.getInstance(); private JSONObject lastSession; private float gestureDownX,gestureDownY;private long gestureDownAt;
     private static final int STEP_PERMISSION=101;private ProgressRingView ring;private TextView heroPercent,heroRemaining,heroDistance,heroSource,heroStart,heroNote;private View trackCard;private LinearLayout trackStats,trackEnd;private TextView heroSessions;private TextView liveSpeed,liveElev,liveKcal;private Map<String,Long> dayTotals;private double idleLat,idleLon;private float idleAcc;private boolean hasIdle,stepListening,stepSetupShown,resumed,syncing;private long lastHealthRefresh;
@@ -2389,7 +2389,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         b.append(h.getLong("healthDayTotal",-1)).append('|').append(h.getBoolean("healthConnected",false)).append('|').append(withSteps?DaySteps.todayTotal(this):0).append('|').append(history().length());return b.toString();}
     private void refreshHealth(boolean force){
         long now=android.os.SystemClock.elapsedRealtime();if(!force&&now-lastHealthRefresh<120000)return;lastHealthRefresh=now;
-        try{HealthImport.auto(this);}catch(Throwable ignored){}
+        try{HealthImport.auto(this);}catch(Throwable ignored){}Weather.fill(this);
         String before=healthPrint();
         try{HealthSync.refresh(this,()->{StepsWidget.refresh(this);String after=healthPrint();boolean changed=!before.equals(after);if(!changed&&!"WatchSetup".equals(page)){syncing=false;return;}if(resumed&&!dragging&&("Health".equals(page)||"Today".equals(page)||"Body".equals(page)||"Profile".equals(page)||"Trainer".equals(page)||"WatchSetup".equals(page))){int y=scroller.getScrollY();renderPageNow();scroller.post(()->scroller.scrollTo(0,y));}syncing=false;});}catch(Throwable ignored){}
     }
@@ -3033,6 +3033,8 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
     private void renderSessionOverview(JSONObject o){
         SessionMetrics m=SessionMetrics.of(this,o);long ms=o.optLong("durationMs",0);double km=o.optDouble("distanceKm",0);
         LinearLayout c=card();
+        // The weather at the session's time and place (Weather), and a note when it likely made the session harder.
+        {String wl=Weather.line(o);if(wl!=null){c.post(()->{TextView wt=tx(wl,12,ink,true);wt.setPadding(0,dp(10),0,0);c.addView(wt);String wn=Weather.note(o);if(wn!=null){TextView nt=tx(wn,11,muted,false);c.addView(nt);}});}}
         GradientDrawable hg=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{blend(panel,lime,darkTheme?.16f:.08f),panel});hg.setCornerRadius(dp(16));hg.setStroke(dp(1),blend(line,lime,.25f));c.setBackground(hg);
         LinearLayout top=row();top.setGravity(Gravity.BOTTOM);c.addView(top,lp(-1,-2));
         top.addView(valueUnit(String.format(Locale.US,"%.2f",km),"km",42,ink));top.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));

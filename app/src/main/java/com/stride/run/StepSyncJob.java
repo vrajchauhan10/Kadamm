@@ -23,7 +23,7 @@ public class StepSyncJob extends JobService {
     @Override public boolean onStartJob(JobParameters params){
         if(!DaySteps.ready(this)&&!HealthSync.backgroundGranted(this))return false;
         DaySteps.sample(this,()->{
-            Runnable after=()->{VehicleSteps.importLedger(this);VehicleSteps.recompute(this);try{HealthImport.auto(this);}catch(Throwable ignored){}Reminders.check(this);AppUpdate.remindIfDue(this);TrainerCoach.notifyIfDue(this);HealthAlerts.notifyIfDue(this);Wrap.notifyIfDue(this);WearBridge.pushToday(this);StepsWidget.refresh(this);jobFinished(params,false);};
+            Runnable after=()->{VehicleSteps.importLedger(this);VehicleSteps.recompute(this);try{HealthImport.auto(this);}catch(Throwable ignored){}Weather.fill(this);Reminders.check(this);AppUpdate.remindIfDue(this);TrainerCoach.notifyIfDue(this);HealthAlerts.notifyIfDue(this);Wrap.notifyIfDue(this);WearBridge.pushToday(this);StepsWidget.refresh(this);jobFinished(params,false);};
             // With background access, Health Connect's count (Samsung Health etc.) stays current while Kadamm is closed.
             if(HealthSync.backgroundGranted(this))HealthSync.refresh(this,after);else after.run();
         });

@@ -37,23 +37,46 @@ final class HealthAlerts {
             double[] bp=bloodPressureToday(c,v,today);
             if(bp!=null&&(bp[0]>=180||bp[1]>=120))out.add(new Alert("bp","Blood pressure "+Math.round(bp[0])+"/"+Math.round(bp[1])+" is very high","Sit quietly for 5 minutes and measure again. If it stays this high, or you have chest pain, shortness of breath or a headache, get medical help now."));
             else if(bp!=null&&(bp[0]>=140||bp[1]>=90))out.add(new Alert("bp","Blood pressure "+Math.round(bp[0])+"/"+Math.round(bp[1])+" is high","One reading isn't a diagnosis: measure again at rest tomorrow morning. If it stays at 140/90 or above, talk to a doctor. Less salt, regular walking and good sleep all help."));
+            else if(bp!=null&&bp[0]>0&&(bp[0]<90||bp[1]<60))out.add(new Alert("bp","Blood pressure "+Math.round(bp[0])+"/"+Math.round(bp[1])+" is low","Below 90/60 can cause dizziness when you stand up. Drink water, stand up slowly, and measure again at rest. If you feel faint or it keeps happening, talk to a doctor."));
+        }catch(Exception ignored){}
+        try{
             // Blood oxygen overnight.
             Pro.Reading lo=latestOf(v,"spo2Low",today);
             if(lo.ok()&&lo.value<90)out.add(new Alert("spo2",String.format(Locale.US,"Blood oxygen dipped to %.0f %% last night",lo.value),"A loose strap can cause this, so wear the watch snugly tonight. If it happens often, especially with snoring or daytime tiredness, talk to a doctor."));
+            // Blood oxygen in the day (a spot check), when the night didn't already raise it.
+            Pro.Reading sp=latestOf(v,"spo2",today);
+            if(sp.ok()&&sp.value<92&&!(lo.ok()&&lo.value<90))out.add(new Alert("spo2",String.format(Locale.US,"Blood oxygen is %.0f %%",sp.value),"Usually it's 95 % or more. Sit still, warm your hands and measure again with the watch snug above the wrist bone. If it stays below 92 %, or you're short of breath, get medical advice."));
+        }catch(Exception ignored){}
+        try{
+            // Temperature: a fever reading, or skin temperature well above your own normal overnight.
+            Pro.Reading bt=latestOf(v,"btemp",today);
+            if(bt.ok()&&bt.value>=37.8)out.add(new Alert("temp",String.format(Locale.US,"Temperature %.1f °C: %s",bt.value,bt.value>=38.5?"a fever":"slightly raised"),bt.value>=38.5?"Rest, drink plenty of water and skip exercise today. If it goes above 39.5 °C, lasts more than 3 days, or comes with a stiff neck or trouble breathing, see a doctor.":"Rest and drink water, and measure again in a few hours. Skip hard exercise until it's back to normal."));
+            else{Pro.Reading sk=latestOf(v,"skin",today);
+                if(sk.ok()&&sk.value>=1.0)out.add(new Alert("temp",String.format(Locale.US,"Skin temperature is up %.1f °C from your normal",sk.value),"A rise like this overnight can come before a cold, or with alcohol or a warm room. Keep today easy, drink water, and see how you feel tomorrow."));}
+        }catch(Exception ignored){}
+        try{
             // Recovery (tonight's bedtime from your sleep need and usual wake time).
             SleepTracker.Consistency cs0=SleepTracker.consistency(c);Pro.SleepNeed tn0=Pro.sleepNeed(c,DaySteps.sessions(c),DaySteps.key(System.currentTimeMillis()+86400000L));
             String bed0=SleepTracker.clock((((cs0.score>=0?cs0.avgWake:7*60)-tn0.total-15)%1440+1440)%1440);
             Pro.Recovery rec=Pro.recovery(c);
             if(rec.score>=0&&rec.score<34&&h>=7)out.add(new Alert("recovery","Recovery "+rec.score+" % (red): take it easy today","Your body hasn't bounced back yet. Keep walks gentle, drink water, skip hard efforts, and be in bed by "+bed0+" for the "+Pro.hm(tn0.total)+" of sleep you need. I've eased today's challenges."));
+        }catch(Exception ignored){}
+        try{
             // Resting heart rate up against your normal.
             Pro.Reading rh=Pro.restingHr(c);double[] rb=rh.ok()&&rh.day.equals(today)?Pro.baseline(Pro.restSeries(c,v),today,7,false):null;
             if(rb!=null&&rh.value>=rb[0]+7)out.add(new Alert("rhr",String.format(Locale.US,"Resting heart rate is up %.0f bpm",rh.value-rb[0]),String.format(Locale.US,"It's %.0f bpm against your usual %.0f. That often comes with illness, stress, alcohol or short sleep. Rest today and drink water; if it stays up for 3 days or you feel unwell, check with a doctor.",rh.value,rb[0])));
+        }catch(Exception ignored){}
+        try{
             // HRV well below your normal.
             Pro.Reading hv=Pro.hrv(c);double[] hb=hv.ok()&&hv.day.equals(today)?Pro.baseline(Pro.hrvSeries(c,v),today,7,true):null;
             if(hb!=null&&Math.log(hv.value)<=hb[0]-1.5*Math.max(.05,hb[1])&&hv.value<=.8*Math.exp(hb[0]))out.add(new Alert("hrv",String.format(Locale.US,"HRV is low today: %.0f ms",hv.value),String.format(Locale.US,"Your usual is %.0f ms. Low HRV means your body is under strain. Try 5 minutes of slow breathing (in for 4 seconds, out for 6), keep today light, and sleep early.",Math.exp(hb[0]))));
+        }catch(Exception ignored){}
+        try{
             // Breathing rate up.
             Pro.Reading rs=latestOf(v,"resp",today);double[] rsb=rs.ok()?Pro.baseline(Vitals.series(v,"resp"),today,7,false):null;
             if(rsb!=null&&rs.value>=rsb[0]+2)out.add(new Alert("resp",String.format(Locale.US,"Breathing rate is up: %.1f a minute",rs.value),String.format(Locale.US,"Your usual is %.1f. A rise like this can come before a cold. Rest, drink water and keep today easy.",rsb[0])));
+        }catch(Exception ignored){}
+        try{
             // Short sleep.
             // Sleep: a short night against your own need, and bedtimes that drift.
             SleepTracker.Night n=SleepTracker.night(c,today);SleepTracker.Consistency cs=SleepTracker.consistency(c);
@@ -62,20 +85,24 @@ final class HealthAlerts {
             if(n!=null&&n.asleep>=180&&h>=7){int need=Pro.sleepNeed(c,DaySteps.sessions(c),today).total;
                 if(n.asleep<need-60)out.add(new Alert("sleep","Short sleep: "+Pro.hm(n.asleep)+" of "+Pro.hm(need),"Tonight you need "+Pro.hm(tonight.total)+": be in bed by "+bed+", keep the last hour screen-light, and skip caffeine after 2 pm. A 20-minute nap before 3 pm also helps."));}
             if(cs.score>=0&&cs.score<50&&h>=9)out.add(new Alert("consistency_"+DaySteps.key(monday()),"Your sleep times vary a lot ("+cs.score+" % consistency)",String.format(Locale.US,"Bedtime moves by about %.0f minutes and wake time by %.0f. A steady schedule is one of the best things for recovery: aim for bed by %s and the same wake time every day, weekends too.",cs.sdBed,cs.sdWake,bed)));
-            // Stress through the day.
-            JSONObject st=Pro.stress(c,today);
-            if(st!=null&&st.optInt("score")>=60&&h>=12)out.add(new Alert("stress","Stress has been high today ("+st.optInt("score")+")","Take a break: 5 minutes of slow breathing (in for 4 seconds, out for 6), or a 10-minute easy walk outside. Both bring heart rate and stress down."));
-            // Load past what today's recovery suits.
-            TrainerCoach.Day d=TrainerCoach.today(c,DaySteps.sessions(c));
-            if(d.restNow&&d.recScore>=0)out.add(new Alert("load",String.format(Locale.US,"You've reached today's load (%s %.1f)",d.strainName.toLowerCase(Locale.US),d.strainNow),String.format(Locale.US,"With Recovery at %d %%, %.0f–%.0f suits today. More now adds fatigue more than fitness: rest, stretch, and sleep early.",d.recScore,d.strainLo,d.strainHi)));
             // Wind-down reminder, 45 minutes before tonight's bedtime (only when your usual times are known).
             int now=Calendar.getInstance().get(Calendar.HOUR_OF_DAY)*60+Calendar.getInstance().get(Calendar.MINUTE);int lead=((bedMin-now)%1440+1440)%1440;
             if(cs.score>=0&&lead<=45&&now>=19*60)out.add(new Alert("bedtime","Time to wind down","To get the "+Pro.hm(tonight.total)+" your body needs tonight, be in bed by "+bed+". Dim the lights and put the phone away."));
         }catch(Exception ignored){}
+        try{
+            // Stress through the day.
+            JSONObject st=Pro.stress(c,today);
+            if(st!=null&&st.optInt("score")>=60&&h>=12)out.add(new Alert("stress","Stress has been high today ("+st.optInt("score")+")","Take a break: 5 minutes of slow breathing (in for 4 seconds, out for 6), or a 10-minute easy walk outside. Both bring heart rate and stress down."));
+        }catch(Exception ignored){}
+        try{
+            // Load past what today's recovery suits.
+            TrainerCoach.Day d=TrainerCoach.today(c,DaySteps.sessions(c));
+            if(d.restNow&&d.recScore>=0)out.add(new Alert("load",String.format(Locale.US,"You've reached today's load (%s %.1f)",d.strainName.toLowerCase(Locale.US),d.strainNow),String.format(Locale.US,"With Recovery at %d %%, %.0f–%.0f suits today. More now adds fatigue more than fitness: rest, stretch, and sleep early.",d.recScore,d.strainLo,d.strainHi)));
+        }catch(Exception ignored){}
         return out;
     }
     /** Each kind of alert has its own notification, so one never replaces another. */
-    static int id(String key){String[] k={"bp","spo2","recovery","rhr","hrv","resp","sleep","consistency","stress","load","bedtime"};for(int i=0;i<k.length;i++)if(key.startsWith(k[i]))return BASE_ID+i;return BASE_ID+19;}
+    static int id(String key){String[] k={"bp","spo2","recovery","rhr","hrv","resp","sleep","consistency","stress","load","bedtime","temp"};for(int i=0;i<k.length;i++)if(key.startsWith(k[i]))return BASE_ID+i;return BASE_ID+19;}
     static long monday(){Calendar d=Calendar.getInstance();d.add(Calendar.DAY_OF_YEAR,-((d.get(Calendar.DAY_OF_WEEK)+5)%7));return d.getTimeInMillis();}
 
     /** From the background sync: posts new alerts, within the limits. */

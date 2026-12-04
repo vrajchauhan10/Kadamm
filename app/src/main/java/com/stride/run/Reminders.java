@@ -85,6 +85,21 @@ final class Reminders {
             .addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(c,R.drawable.ic_share),"Share",share).build());
         NotificationManager nm=c.getSystemService(NotificationManager.class);if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(new NotificationChannel(CHANNEL,"Reminders",NotificationManager.IMPORTANCE_DEFAULT));nm.notify(35,b.build());
     }
+    private static int routePoints(org.json.JSONObject s){try{return new org.json.JSONArray(s.optString("route","[]")).length();}catch(Exception e){return 0;}}
+    /** A walk that came in from a watch (through Health Connect): steps, distance and time, with View and Share. */
+    static void postSynced(Context c,org.json.JSONObject s,int n){
+        String day=s.optString("day");long steps=s.optLong("steps");double km=s.optDouble("distanceKm",0);long min=s.optLong("durationMs")/60000;boolean noPhone=s.optBoolean("noPhone");
+        String title=(noPhone?"Your walk without the phone is in":"Walk synced from "+s.optString("source","your watch"));
+        String text=String.format(Locale.US,"%,d steps · %.2f km · %d min · %s",steps,km,min,s.optString("time"))+(routePoints(s)>=2?" · with its map":"");
+        PendingIntent view=PendingIntent.getActivity(c,7800+n,Reminders.launch(c).putExtra("page","DaySummary").putExtra("openDay",day),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent share=PendingIntent.getActivity(c,7850+n,Reminders.launch(c).putExtra("page","DaySummary").putExtra("openDay",day).putExtra("shareDay",day),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(c,CHANNEL):new Notification.Builder(c);
+        b.setSmallIcon(R.drawable.ic_stat_kadamm).setColor(Color.rgb(26,115,232)).setContentTitle(title).setContentText(text)
+            .setStyle(new Notification.BigTextStyle().bigText(text+(noPhone?"\nYour phone stayed behind, so your watch's record was saved as a session.":""))).setContentIntent(view).setAutoCancel(true)
+            .addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(c,R.drawable.ic_layers),"View",view).build())
+            .addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(c,R.drawable.ic_share),"Share",share).build());
+        NotificationManager nm=c.getSystemService(NotificationManager.class);if(nm==null)return;if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(new NotificationChannel(CHANNEL,"Reminders",NotificationManager.IMPORTANCE_DEFAULT));nm.notify(7800+n,b.build());
+    }
     /** Posts one sample of every Kadamm notification, labelled as a preview, so the user can see them in advance. */
     static void preview(Context c){
         post(c,41,"Preview · Daily goal achieved!","Great work! You've reached your daily activity goal today.");

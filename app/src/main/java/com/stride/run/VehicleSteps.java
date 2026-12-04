@@ -133,6 +133,15 @@ final class VehicleSteps {
         return d >= 30 && d / Math.max(min, 0.5) >= WALK_RATE;
     }
 
+    /**
+     * Steps this phone's own step counter took between two times (last 3 days only), sharing each reading's steps by
+     * how much of it falls inside; -1 when the readings don't reach back that far, so nothing can be said.
+     */
+    static long phoneStepsBetween(Context c, long from, long to) {
+        try { JSONArray r = new JSONArray(p(c).getString("vehReadings", "[]")); if (r.length() == 0 || r.optJSONArray(0).optLong(0) > from) return -1;
+            double n = 0; for (int i = 0; i < r.length(); i++) { JSONArray q = r.optJSONArray(i); if (q == null) continue; long f = q.optLong(0), t = q.optLong(1); long lo = Math.max(f, from), hi = Math.min(t, to); if (hi > lo && t > f) n += q.optLong(2) * (hi - lo) / (double) (t - f); }
+            return Math.round(n); } catch (Exception e) { return -1; }
+    }
     /** Steps left out of a day (0 when the setting is off). */
     static long removed(Context c, String day) {
         if (!enabled(c)) return 0;
