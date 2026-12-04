@@ -37,6 +37,7 @@ public class WrapPreview extends BroadcastReceiver {
         if (i.getBooleanExtra("alerts", false)) { for (HealthAlerts.Alert a : HealthAlerts.current(c)) android.util.Log.d("KadammPerf", "alert " + a.key + ": " + a.title); android.util.Log.d("KadammPerf", "alerts checked"); return; }
         if (i.getBooleanExtra("weather", false)) { Weather.fill(c); return; }
         if (i.getBooleanExtra("cancelTest", false)) { android.app.NotificationManager nm = c.getSystemService(android.app.NotificationManager.class); if (nm != null) nm.cancel(7800); return; }
+        if (i.getBooleanExtra("crashTest", false)) { new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> { throw new IllegalStateException("Kadamm crash test (adb)"); }); return; }
         if (i.getBooleanExtra("syncedTest", false)) { try { org.json.JSONArray a = DaySteps.sessions(c); org.json.JSONObject s = new org.json.JSONObject(a.optJSONObject(a.length() - 1).toString()); s.put("noPhone", true); s.put("source", "Samsung Health"); Reminders.postSynced(c, s, 0); } catch (Exception ignored) {} return; }
         if (i.getStringExtra("watchDays") != null) { DaySteps.saveWatchDays(c, i.getStringExtra("watchDays")); return; }
         String period = i.getStringExtra("period"); if (period == null) return;

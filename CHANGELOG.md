@@ -1,5 +1,13 @@
 # Changelog
 
+## 10.6.2 (versionCode 76)
+
+- The same safety net on every phone, whatever its maker (Samsung, OPPO/ColorOS, Xiaomi, vivo and others) or Android version:
+  - An error while tapping or drawing a screen no longer closes Kadamm. It goes back to Home and says so.
+  - A page that can't be drawn shows "This page couldn't load", with Go to Home, instead of closing the app.
+  - Every problem is saved as a report with the phone's make, model and Android version (nothing personal). Home offers it once to share, so a problem on one maker's phones can be found and fixed.
+- Tested on an OPPO phone (ColorOS 16, Android 16): fresh install, sign-up, Home, History, Profile, Body, Wraps and Achievements in light and dark, with 12,000 random taps and swipes and no crash.
+
 ## 10.6.1 (versionCode 75)
 
 - Walks without your phone:

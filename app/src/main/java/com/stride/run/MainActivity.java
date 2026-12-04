@@ -45,7 +45,7 @@ import java.util.Map;
 
 public class MainActivity extends Activity {
     private static final int PERMISSIONS=100;
-    private static final String APP_VERSION="10.6.1";private int dailyGoal(){return getSharedPreferences("kadamm_settings",MODE_PRIVATE).getInt("stepGoal",10000);}
+    private static final String APP_VERSION="10.6.2";private int dailyGoal(){return getSharedPreferences("kadamm_settings",MODE_PRIVATE).getInt("stepGoal",10000);}
     private int bg,panel,raised,lime,violet,accentOn,ink,muted,line,focus,positive,warning,critical; private boolean darkTheme=true,previousMoving=false;
     private SharedPreferences prefs,historyPrefs; private FrameLayout root,drawerLayer; private LinearLayout shell,content,nav,drawer,navToday,navHistory,navProfile; private View drawerScrim; private ScrollView scroller; private TextView timer,distance,pace,steps,status,start,todayCount,todayDistance,dailyStepValue,dailyGoalMessage,accuracyLabel,activityModeLabel,todayActiveTime,todayWalkDistance,todayRunDistance,todayCaloriesValue;private ProgressBar dailyGoalProgress,dailyDistanceProgress; private TextView dailyDistanceValue;private View dailyGoalCard; private RouteView route; private Handler handler=new Handler(Looper.getMainLooper()); private String page="Today",activityType="Walk",activityRange="7D"; private Calendar shownMonth=Calendar.getInstance(),selectedDate=Calendar.getInstance(); private JSONObject lastSession; private float gestureDownX,gestureDownY;private long gestureDownAt;
     private static final int STEP_PERMISSION=101;private ProgressRingView ring;private TextView heroPercent,heroRemaining,heroDistance,heroSource,heroStart,heroNote;private View trackCard;private LinearLayout trackStats,trackEnd;private TextView heroSessions;private TextView liveSpeed,liveElev,liveKcal;private Map<String,Long> dayTotals;private double idleLat,idleLon;private float idleAcc;private boolean hasIdle,stepListening,stepSetupShown,resumed,syncing;private long lastHealthRefresh;
@@ -297,7 +297,7 @@ public class MainActivity extends Activity {
         // The screen-sized scroller fades, never the page inside it: a page can be many screens tall, and a graphics
         // layer that size crashed some phones' drivers (seen on ColorOS when opening Body).
         scroller.animate().alpha(0f).setDuration(75).withEndAction(()->{renderPageNow();scroller.setAlpha(0f);scroller.setTranslationY(dp(10));scroller.post(()->scroller.animate().alpha(1f).translationY(0).setDuration(200).setInterpolator(EASE).start());}).start();}
-    private void renderPageNow(){long perfStart=android.os.SystemClock.uptimeMillis();if(scroller!=null)attach(page);renderPageInner();{int ti=tabIndex(page);if(ti>=0)tabPrint[ti]=tabState();}if(restoreScroll>=0){int y=restoreScroll;restoreScroll=-1;scroller.post(()->scroller.scrollTo(0,y));}if(pendingSection!=null&&"Today".equals(page)){View sv=sectionViews.get(pendingSection);pendingSection=null;if(sv!=null)scroller.postDelayed(()->scroller.smoothScrollTo(0,Math.max(0,sv.getTop()-dp(12))),250);}android.util.Log.d("KadammPerf",page+" built in "+(android.os.SystemClock.uptimeMillis()-perfStart)+" ms");}
+    private void renderPageNow(){long perfStart=android.os.SystemClock.uptimeMillis();if(scroller!=null)attach(page);try{renderPageInner();}catch(RuntimeException e){CrashGuard.record(e,"page "+page+" failed to draw");renderPageFailed();}{int ti=tabIndex(page);if(ti>=0)tabPrint[ti]=tabState();}if(restoreScroll>=0){int y=restoreScroll;restoreScroll=-1;scroller.post(()->scroller.scrollTo(0,y));}if(pendingSection!=null&&"Today".equals(page)){View sv=sectionViews.get(pendingSection);pendingSection=null;if(sv!=null)scroller.postDelayed(()->scroller.smoothScrollTo(0,Math.max(0,sv.getTop()-dp(12))),250);}android.util.Log.d("KadammPerf",page+" built in "+(android.os.SystemClock.uptimeMillis()-perfStart)+" ms");}
     /**
      * Where Back goes: sub-pages remember the page they were opened from (Profile → Achievements → a session),
      * so Back and swipe-down return there instead of jumping to Today. Switching tabs starts a fresh trail.
@@ -316,7 +316,7 @@ public class MainActivity extends Activity {
     private void brand(String eyebrow,String headline,String sub){LinearLayout brand=row();content.addView(brand,lp(-1,48));LinearLayout.LayoutParams bbp=lp(-2,48);bbp.leftMargin=-dp(8);brand.addView(brandButton(),bbp);if(tabIndex(page)<0){brand.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));boolean narrowBack=getResources().getConfiguration().screenWidthDp<400;TextView bk=tx(narrowBack?"‹":"‹  "+backLabel(),narrowBack?20:13,ink,true);bk.setGravity(Gravity.CENTER);bk.setPadding(narrowBack?0:dp(14),0,narrowBack?0:dp(16),narrowBack?dp(2):0);bk.setBackground(rippleOn(raised,18));bk.setContentDescription("Back to "+backLabel());bk.setOnClickListener(v->goBack());brand.addView(bk,narrowBack?lp(40,40):lp(-2,36));}TextView e=tx(eyebrow.toUpperCase(Locale.US),10,muted,true);LinearLayout.LayoutParams ep=lp(-1,25);ep.topMargin=dp(8);content.addView(e,ep);TextView h=tx(headline,29,ink,true);content.addView(h);if(sub!=null){TextView s=tx(sub,13,muted,false);LinearLayout.LayoutParams sp=lp(-1,-2);sp.topMargin=dp(5);sp.bottomMargin=dp(16);content.addView(s,sp);}else content.addView(new View(this),lp(-1,8));}
     private LinearLayout card(){LinearLayout c=col();c.setPadding(dp(16),dp(16),dp(16),dp(16));c.setBackground(panelShape(16));LinearLayout.LayoutParams p=lp(-1,-2);p.topMargin=dp(12);content.addView(c,p);return c;}
     private GradientDrawable panelShape(int radius){GradientDrawable d=shape(panel,radius);d.setStroke(dp(1),line);return d;}
-    private void renderToday(){JSONArray hist=history();dayTotals=DaySteps.allDayTotals(this);loadIdleLocation();renderHeader();renderStepSetup();renderAccessCard(true);homeSection("badges",()->renderBadgeBanner(hist));renderHero(hist);homeSection("body",()->deferBodyToday(hist));homeSection("labs",this::renderHealthReportHome);homeSection("coach",this::renderCoach);homeSection("hourly",this::renderStepsByHour);homeSection("spread",this::renderSpread);homeSection("trainer",()->renderTrainerCard(hist));homeSection("plan",()->renderPlan(hist));homeSection("quality",this::renderMovementQuality);homeSection("sitting",this::renderSittingBreaks);homeSection("tiles",()->renderBento(hist));renderDistanceGoal(hist);
+    private void renderToday(){JSONArray hist=history();dayTotals=DaySteps.allDayTotals(this);loadIdleLocation();renderHeader();renderProblemCard();renderStepSetup();renderAccessCard(true);homeSection("badges",()->renderBadgeBanner(hist));renderHero(hist);homeSection("body",()->deferBodyToday(hist));homeSection("labs",this::renderHealthReportHome);homeSection("coach",this::renderCoach);homeSection("hourly",this::renderStepsByHour);homeSection("spread",this::renderSpread);homeSection("trainer",()->renderTrainerCard(hist));homeSection("plan",()->renderPlan(hist));homeSection("quality",this::renderMovementQuality);homeSection("sitting",this::renderSittingBreaks);homeSection("tiles",()->renderBento(hist));renderDistanceGoal(hist);
         LinearLayout mapCard=card();if(!homeShows("route"))mapCard.setVisibility(View.GONE);trackCard=mapCard;LinearLayout head=row();TextView title=tx("Live route",16,ink,true);head.addView(title,new LinearLayout.LayoutParams(0,dp(26),1));status=tx("● READY",10,lime,true);head.addView(status);mapCard.addView(head);FrameLayout mapFrame=new FrameLayout(this);LinearLayout.LayoutParams mfp=lp(-1,190);mfp.topMargin=dp(8);mapCard.addView(mapFrame,mfp);route=new RouteView(this);route.setTheme(bg,raised,lime,darkTheme);route.setContentDescription("Map. Tap to open full screen");route.setOnClickListener(v->openMapView());mapFrame.addView(route,new FrameLayout.LayoutParams(-1,-1));android.widget.ImageView follow=icon(R.drawable.ic_my_location,ink,10);follow.setBackground(rippleOn(raised,12));FrameLayout.LayoutParams flp=new FrameLayout.LayoutParams(dp(42),dp(42),Gravity.RIGHT|Gravity.TOP);flp.setMargins(0,dp(10),dp(10),0);mapFrame.addView(follow,flp);follow.setContentDescription("Follow my location");follow.setOnClickListener(v->{route.setFollowLocation(true);if(prefs.getBoolean("gpsFix",false))route.setCurrentLocation(prefs.getFloat("latitude",0),prefs.getFloat("longitude",0),prefs.getFloat("accuracy",0));else toast("Waiting for a reliable GPS fix");});LinearLayout mapMeta=row();mapCard.addView(mapMeta,lp(-1,26));accuracyLabel=tx("GPS accuracy · waiting for signal",10,muted,false);mapMeta.addView(accuracyLabel,new LinearLayout.LayoutParams(0,dp(26),1));TextView standard=tx("Tap map to explore",10,lime,true);mapMeta.addView(standard);TextView mapHint=tx("© OpenStreetMap contributors · satellite tiles are not available from this map source",9,muted,false);mapCard.addView(mapHint);
         // Track an activity: four clear choices, one Start button; live numbers only while a session runs.
         boolean running=prefs.getBoolean("active",false);LinearLayout box=card();
@@ -2394,14 +2394,47 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         try{HealthSync.refresh(this,()->{StepsWidget.refresh(this);String after=healthPrint();boolean changed=!before.equals(after);if(!changed&&!"WatchSetup".equals(page)){syncing=false;return;}if(resumed&&!dragging&&("Health".equals(page)||"Today".equals(page)||"Body".equals(page)||"Profile".equals(page)||"Trainer".equals(page)||"WatchSetup".equals(page))){int y=scroller.getScrollY();renderPageNow();scroller.post(()->scroller.scrollTo(0,y));}syncing=false;});}catch(Throwable ignored){}
     }
     @Override protected void onResume(){
-        super.onResume();Pro.forgetApps();resumed=true;checkForUpdateOnce();WidgetTick.schedule(this);handler.removeCallbacks(refresh);handler.post(refresh);startStepCounting();refreshHealth(true);handler.postDelayed(()->{SessionMetrics.warm(this,history());if(!SessionMetrics.ready())SessionMetrics.whenReady(()->{if(resumed&&!dragging&&tabIndex(page)>=0){int y=scroller.getScrollY();renderPageNow();scroller.post(()->scroller.scrollTo(0,y));}});},300);handler.postDelayed(()->{WearBridge.pushToday(this);WearBridge.pushLive(this);WearBridge.ping(this);},4000);SleepTracker.register(this);handler.removeCallbacks(bodyTick);handler.postDelayed(bodyTick,2000);
+        super.onResume();CrashGuard.recover=this::recoverFromError;Pro.forgetApps();resumed=true;checkForUpdateOnce();WidgetTick.schedule(this);handler.removeCallbacks(refresh);handler.post(refresh);startStepCounting();refreshHealth(true);handler.postDelayed(()->{SessionMetrics.warm(this,history());if(!SessionMetrics.ready())SessionMetrics.whenReady(()->{if(resumed&&!dragging&&tabIndex(page)>=0){int y=scroller.getScrollY();renderPageNow();scroller.post(()->scroller.scrollTo(0,y));}});},300);handler.postDelayed(()->{WearBridge.pushToday(this);WearBridge.pushLive(this);WearBridge.ping(this);},4000);SleepTracker.register(this);handler.removeCallbacks(bodyTick);handler.postDelayed(bodyTick,2000);
         // Back from another app: rebuild only when something you may have changed there (a permission, battery, Health
         // Connect access) actually changed; otherwise the page is shown as it was, with no wait.
         String perms=permissionPrint();boolean permsChanged=lastPerms!=null&&!perms.equals(lastPerms);lastPerms=perms;
         if(content!=null&&permsChanged&&(accessShown||stepSetupShown||"Health".equals(page)||"Notifications".equals(page)||"Permissions".equals(page)||"Auto".equals(page)||"Storage".equals(page)||"WatchSetup".equals(page)))renderPageNow();
     }
+    /** After an error in a tap or a redraw (any phone): back to a freshly built Home, with the report kept. */
+    private void recoverFromError(){
+        if(isFinishing()||isDestroyed()||content==null)return;
+        if(content!=null){content.animate().cancel();content.setAlpha(1f);content.setTranslationX(0);}
+        if(scroller!=null){scroller.animate().cancel();scroller.setAlpha(1f);scroller.setTranslationX(0);}
+        backStack.clear();forgetTabs();page="Today";renderedPage=null;renderPageNow();
+        toast("Something went wrong, so Kadamm went back to Home");
+    }
+    /** Shown in place of a page that failed to draw, instead of closing the app. */
+    private void renderPageFailed(){
+        content.removeAllViews();LinearLayout c=card();
+        c.addView(tx("This page couldn't load",18,ink,true));
+        TextView t=tx("Something on this phone stopped it from drawing. Kadamm saved a problem report (with the phone's make, model and Android version, nothing personal). The rest of the app works as usual.",13,muted,false);LinearLayout.LayoutParams tp=lp(-1,-2);tp.topMargin=dp(6);c.addView(t,tp);
+        Button share=button("Share problem report",lime,accentOn);LinearLayout.LayoutParams sp=lp(-1,50);sp.topMargin=dp(14);c.addView(share,sp);share.setOnClickListener(x->shareProblemReport());
+        if(!"Today".equals(page)){Button home=button("Go to Home",raised,ink);LinearLayout.LayoutParams hp=lp(-1,50);hp.topMargin=dp(8);c.addView(home,hp);home.setOnClickListener(x->{backStack.clear();navigate("Today");});}
+    }
+    /** On Home, once after Kadamm hit a problem: offers the report to share. */
+    private void renderProblemCard(){
+        SharedPreferences s=getSharedPreferences("kadamm_settings",MODE_PRIVATE);long at=s.getLong("problemAt",0);
+        if(at==0||at<=s.getLong("problemSeen",0)||System.currentTimeMillis()-at>7L*86400000L||CrashGuard.report(this)==null)return;
+        LinearLayout c=card();c.addView(tx("Kadamm hit a problem",16,ink,true));
+        TextView t=tx("A problem report was saved on this phone. Sharing it (make, model, Android version and where it happened, nothing personal) helps fix it for phones like yours.",13,muted,false);LinearLayout.LayoutParams tp=lp(-1,-2);tp.topMargin=dp(6);c.addView(t,tp);
+        LinearLayout r=row();LinearLayout.LayoutParams rp=lp(-1,48);rp.topMargin=dp(12);c.addView(r,rp);
+        Button share=button("Share report",lime,accentOn),later=button("Dismiss",raised,ink);
+        r.addView(share,new LinearLayout.LayoutParams(0,-1,1));LinearLayout.LayoutParams lpp=new LinearLayout.LayoutParams(0,-1,1);lpp.leftMargin=dp(8);r.addView(later,lpp);
+        Runnable seen=()->s.edit().putLong("problemSeen",at).apply();
+        share.setOnClickListener(x->{seen.run();shareProblemReport();});later.setOnClickListener(x->{seen.run();c.setVisibility(View.GONE);});
+    }
+    private void shareProblemReport(){
+        String r=CrashGuard.report(this);if(r==null){toast("No problem report saved");return;}
+        Intent i=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT,"Kadamm problem report").putExtra(Intent.EXTRA_TEXT,r);
+        try{startActivity(Intent.createChooser(i,"Share problem report"));}catch(Exception e){toast("No app to share with");}
+    }
     @Override protected void onPause(){
-        resumed=false;handler.removeCallbacks(refresh);if(stepListening){((SensorManager)getSystemService(SENSOR_SERVICE)).unregisterListener(stepListener);stepListening=false;}
+        CrashGuard.recover=null;resumed=false;handler.removeCallbacks(refresh);if(stepListening){((SensorManager)getSystemService(SENSOR_SERVICE)).unregisterListener(stepListener);stepListening=false;}
         super.onPause();
     }
 

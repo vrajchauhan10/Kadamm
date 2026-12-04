@@ -72,7 +72,7 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" xmlns:tools="http://schemas.android.com/tools" tools:ignore="ProtectedPermissions" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
-    <application android:theme="@style/Kadamm" android:label="Kadamm" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:usesCleartextTraffic="false" android:allowBackup="true">
+    <application android:name=".CrashGuard" android:theme="@style/Kadamm" android:label="Kadamm" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:usesCleartextTraffic="false" android:allowBackup="true">
         <service android:name=".RecorderService" android:exported="false" android:foregroundServiceType="location|health" />
         <service android:name=".WearListener" android:exported="true">
             <intent-filter>
