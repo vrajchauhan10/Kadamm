@@ -33,6 +33,7 @@ public class StepsWidget extends AppWidgetProvider {
         if(ids!=null&&ids.length>0)render(c.getApplicationContext(),manager,ids);
         WeekWidget.refresh(c.getApplicationContext());
         GoalsWidget.refresh(c.getApplicationContext());
+        LockWidget.refresh(c.getApplicationContext());
     }
 
     private static void render(Context c,AppWidgetManager manager,int[] ids){

@@ -17,7 +17,7 @@ import android.os.SystemClock;
 public class WidgetTick extends BroadcastReceiver {
     static final long EVERY_MS=5*60000L;
     static boolean anyPlaced(Context c){AppWidgetManager m=AppWidgetManager.getInstance(c);
-        for(Class<?> k:new Class<?>[]{StepsWidget.class,WeekWidget.class,GoalsWidget.class}){int[] ids=m.getAppWidgetIds(new ComponentName(c,k));if(ids!=null&&ids.length>0)return true;}return false;}
+        for(Class<?> k:new Class<?>[]{StepsWidget.class,WeekWidget.class,GoalsWidget.class,LockWidget.class,LockWidget.Wide.class}){int[] ids=m.getAppWidgetIds(new ComponentName(c,k));if(ids!=null&&ids.length>0)return true;}return false;}
     private static PendingIntent intent(Context c){return PendingIntent.getBroadcast(c,14,new Intent(c,WidgetTick.class),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
     static void schedule(Context c){
         Context app=c.getApplicationContext();AlarmManager am=app.getSystemService(AlarmManager.class);if(am==null)return;

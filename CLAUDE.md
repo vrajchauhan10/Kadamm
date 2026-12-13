@@ -22,6 +22,8 @@ Every round of changes gets a new version: bump `version.properties`, set `APP_V
 - `DriveSync.java` — backup to the user's Google Drive app folder (scope `drive.appdata`; OAuth client "Kadamm Android" in Google Cloud project `kadamm`, published "In production" since 13 Dec 2026, tied to the package and debug signing key). `Snapshot.java` — what a backup holds and how two are merged. New SharedPreferences data must be added there, and deletions go through `Snapshot.deleted`/`deleteSessions`.
 - `PRIVACY.md` (public, linked from Google's sign-in) and `MainActivity.PRIVACY` hold the same text: change both when data handling changes.
 - `HealthSync.kt` / `HealthConnectActivity.kt` — Health Connect step import and consent.
+- `Gait.java` — walk/run and moving/stopped decisions from step readings; plain Java, so recorded timelines can be replayed through it.
+- `LockWidget.java` — lock-screen widgets (keyguard category). vivo's editor only lists apps signed with vivo's key (`StaticCheckSignUtils` in SystemUIPlugin), so there `StepWatch`'s lock-screen card (setting `lockSteps`) is used instead.
 - `SessionMetrics.java` — per-session analysis (zones, effort, splits, cadence, stride, elevation, best efforts, heart rate) and cross-session fitness; `MetricViews.java` draws its charts and badge medals.
 - `RouteView`, `ProgressRingView`, `WeeklyActivityView`, `ActivityChartView` — custom drawn views.
 

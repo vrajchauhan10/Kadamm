@@ -1,5 +1,17 @@
 # Changelog
 
+## 11.2.0 (versionCode 82)
+
+- Today's steps on the lock screen: a silent card with your count, goal and a progress bar, updated as you walk. Switch it on in Auto-tracking settings. It steps aside while a session's own card is showing.
+- Lock-screen widgets (a small ring, and a wide one with the goal) for phones that let any app add them. vivo doesn't: its row under the clock only accepts vivo's own apps.
+- A walk no longer starts out as "Run". Phones hand over the first steps of a walk in a late bundle, which looked like running. Sessions now begin as a walk and become a run, back to the start, after 20 seconds of real running cadence.
+- A run chosen once (a run plan, the Cooper test, or on the watch) no longer makes later sessions start as a run.
+- GPS drift with the phone lying still no longer adds distance to a session without steps.
+- Walking and running are told apart from steadier readings: cadence over 20 seconds between step reports, checked against GPS speed.
+- No more "You're moving" / "You're not moving" switching back and forth. Some phones report steps only every 10-15 seconds; "stopped" now needs 25 seconds without a step. The pop-ups are gone; the live card shows it.
+- Moving time includes the walking between those late reports.
+- "GPS signal weak" appears only after 20 seconds without a good fix.
+
 ## 11.1.0 (versionCode 81)
 
 - New welcome page: Continue with Google first, then email or guest. Accounts already on the phone are one tap away, and email log-in has its own page with labelled fields.

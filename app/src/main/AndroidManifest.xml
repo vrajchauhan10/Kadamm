@@ -105,6 +105,15 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/goals_widget_info" />
         </receiver>
+        <!-- Lock screen, for phones that let any app in. vivo only takes apps signed by vivo: StepWatch's card covers those. -->
+        <receiver android:name=".LockWidget" android:exported="true" android:label="Kadamm steps">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/lock_widget_info" />
+        </receiver>
+        <receiver android:name=".LockWidget$Wide" android:exported="true" android:label="Kadamm steps and goal">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/lock_wide_widget_info" />
+        </receiver>
         <receiver android:name=".WeekWidget" android:exported="true" android:label="Kadamm week">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/week_widget_info" />

@@ -34,13 +34,15 @@ import java.util.Locale;
  * session is back-dated to the first of them, so none are lost. Android's "walking" events alone never start one.
  */
 public class StepWatch extends Service implements SensorEventListener {
-    private static final String CHANNEL="kadamm_watch";
+    private static final String CHANNEL="kadamm_watch",LOCK_CHANNEL="kadamm_lock_steps";
     private static final int NOTIFICATION=8;
     /** 30 steps in 30 seconds (60 a minute) is walking; a car's vibration ticks slower than that. */
     static final int WALK_STEPS=30;
     static final long WINDOW_MS=30000L;
     private static final long SAVE_EVERY_MS=5000L,NOTIFY_EVERY_MS=30000L;
-    static volatile boolean running=false;
+    static volatile boolean running=false;private static volatile StepWatch live;
+    /** Shows the day's steps as a card on the lock screen: vivo's row under the clock only takes apps signed by vivo. */
+    static boolean lockCard(Context c){return AutoTrack.s(c).getBoolean("lockSteps",false);}
 
     private SensorManager sensors;private Handler handler;private PowerManager.WakeLock wake;
     private Sensor counter,motion;private long savedAt,notifiedAt,wokeAt,shownSteps=-1;private float raw=-1;private boolean savePending;
@@ -52,7 +54,7 @@ public class StepWatch extends Service implements SensorEventListener {
     static void sync(Context context){
         Context c=context.getApplicationContext();Intent i=new Intent(c,StepWatch.class);
         if(!wanted(c)){if(running)c.stopService(i);return;}
-        if(running)return;
+        if(running){StepWatch w=live;if(w!=null)w.note(0);return;}
         // Android may refuse a start from the background; the next app open, walking event or 15-minute job tries again.
         try{if(Build.VERSION.SDK_INT>=26)c.startForegroundService(i);else c.startService(i);}catch(Exception e){android.util.Log.w("KadammWatch","start refused: "+e.getMessage());}
     }
@@ -74,11 +76,11 @@ public class StepWatch extends Service implements SensorEventListener {
         try{if(Build.VERSION.SDK_INT>=34)startForeground(NOTIFICATION,notification(),android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH);else startForeground(NOTIFICATION,notification());}
         catch(Exception e){android.util.Log.w("KadammWatch","foreground refused: "+e.getMessage());stopSelf();return START_NOT_STICKY;}
         if(!wanted(this)||counter==null){stopSelf();return START_NOT_STICKY;}
-        if(!running){running=sensors.registerListener(this,counter,SensorManager.SENSOR_DELAY_NORMAL);arm();android.util.Log.i("KadammWatch","listening "+running);}
+        if(!running){running=sensors.registerListener(this,counter,SensorManager.SENSOR_DELAY_NORMAL);live=this;arm();android.util.Log.i("KadammWatch","listening "+running);}
         return START_STICKY;
     }
     @Override public void onDestroy(){
-        running=false;handler.removeCallbacksAndMessages(null);sensors.unregisterListener(this);
+        running=false;live=null;handler.removeCallbacksAndMessages(null);sensors.unregisterListener(this);
         try{if(motion!=null)sensors.cancelTriggerSensor(moved,motion);}catch(Exception ignored){}
         if(wake.isHeld())wake.release();saveNow();super.onDestroy();
     }
@@ -88,7 +90,7 @@ public class StepWatch extends Service implements SensorEventListener {
     @Override public void onSensorChanged(SensorEvent e){
         float before=raw;raw=e.values[0];
         // While a session records, the recorder saves the same counter itself.
-        if(getSharedPreferences("stride_state",MODE_PRIVATE).getBoolean("active",false)&&RecorderService.running){events.clear();return;}
+        if(getSharedPreferences("stride_state",MODE_PRIVATE).getBoolean("active",false)&&RecorderService.running){events.clear();note(lockCard(this)?10000L:NOTIFY_EVERY_MS);return;}
         long now=SystemClock.elapsedRealtime();
         if(now-savedAt>=SAVE_EVERY_MS)saveNow();else if(!savePending){savePending=true;handler.postDelayed(this::saveNow,SAVE_EVERY_MS);}
         // The first event after listening starts holds everything since boot, and a lower value means a restart: neither is a step.
@@ -97,8 +99,16 @@ public class StepWatch extends Service implements SensorEventListener {
     }
     private void saveNow(){
         savePending=false;if(raw<0)return;savedAt=SystemClock.elapsedRealtime();DaySteps.ingest(this,raw);
-        if(running&&savedAt-notifiedAt>=NOTIFY_EVERY_MS&&DaySteps.todayTotal(this)!=shownSteps){notifiedAt=savedAt;try{getSystemService(NotificationManager.class).notify(NOTIFICATION,notification());}catch(Exception ignored){}}
+        note(lockCard(this)?5000L:NOTIFY_EVERY_MS);
     }
+    /** Redraws the notification when its steps or its place changed, at most this often. */
+    private void note(long every){
+        long now=SystemClock.elapsedRealtime();if(!running||now-notifiedAt<every||DaySteps.todayTotal(this)==shownSteps&&showCard()==shownCard)return;
+        notifiedAt=now;try{getSystemService(NotificationManager.class).notify(NOTIFICATION,notification());}catch(Exception ignored){}
+    }
+    private boolean shownCard;
+    /** Not during a session: its own card is on the lock screen then. */
+    private boolean showCard(){return lockCard(this)&&!getSharedPreferences("stride_state",MODE_PRIVATE).getBoolean("active",false);}
     /** Starts a session once the last 30 seconds hold 30 steps. Sensor times are used, as events can arrive late in a batch. */
     private void look(long at,long before,long after,long now){
         if(at>now||now-at>3600000L)at=now;
@@ -107,15 +117,26 @@ public class StepWatch extends Service implements SensorEventListener {
         long[] first=events.peekFirst();long steps=after-first[2];
         if(steps<WALK_STEPS||at-first[0]<8000L||now-at>15000L||!AutoTrack.mayStart(this))return;
         // Counters hold back the first steps of a walk and report them together; half a second each is when they were taken.
-        long began=first[0]-Math.min(10000L,(first[1]-first[2])*500L);boolean run=steps*60000d/Math.max(1,at-began)>=150;
+        long began=first[0]-Math.min(10000L,(first[1]-first[2])*500L);
         events.clear();saveNow();
-        AutoTrack.start(this,run?"Run":"Walk",first[2],now-began);
+        // Always a walk at first: the times of those first steps aren't known, and judging by them called every walk a run.
+        // The recorder switches to a run, from the start, once 20 seconds of real cadence show one.
+        AutoTrack.start(this,"Walk",first[2],now-began);
     }
 
     private Notification notification(){
         NotificationManager nm=getSystemService(NotificationManager.class);
         if(Build.VERSION.SDK_INT>=26){NotificationChannel ch=new NotificationChannel(CHANNEL,"Counting steps in the background",NotificationManager.IMPORTANCE_MIN);ch.setShowBadge(false);ch.setSound(null,null);ch.setDescription("Keeps the day's count moving and starts automatic sessions while Kadamm is closed");nm.createNotificationChannel(ch);}
-        shownSteps=DaySteps.todayTotal(this);
+        shownSteps=DaySteps.todayTotal(this);shownCard=showCard();
+        if(shownCard){
+            // Default importance is what gets a card onto the lock screen; it makes no sound and alerts once at most.
+            if(Build.VERSION.SDK_INT>=26){NotificationChannel ch=new NotificationChannel(LOCK_CHANNEL,"Steps on the lock screen",NotificationManager.IMPORTANCE_DEFAULT);ch.setShowBadge(false);ch.setSound(null,null);ch.enableVibration(false);ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);ch.setDescription("Today's steps and goal, updated as you walk");nm.createNotificationChannel(ch);}
+            int goal=Math.max(1,AutoTrack.s(this).getInt("stepGoal",10000));long left=goal-shownSteps;
+            Notification.Builder k=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,LOCK_CHANNEL):new Notification.Builder(this);
+            return k.setSmallIcon(R.drawable.ic_stat_kadamm).setContentTitle(String.format(Locale.US,"%,d steps today",shownSteps)).setContentText(left>0?String.format(Locale.US,"%,d to go of %,d",left,goal):String.format(Locale.US,"Goal of %,d reached ✓",goal))
+                .setProgress(goal,(int)Math.min(goal,shownSteps),false).setVisibility(Notification.VISIBILITY_PUBLIC).setCategory(Notification.CATEGORY_STATUS)
+                .setContentIntent(PendingIntent.getActivity(this,11,Reminders.launch(this),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE)).setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false).build();
+        }
         Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,CHANNEL):new Notification.Builder(this);
         return b.setSmallIcon(R.drawable.ic_stat_kadamm).setContentTitle(String.format(Locale.US,"%,d steps today",shownSteps)).setContentText(AutoTrack.enabled(this)?"Auto-tracking is on":"Counting in the background")
             .setContentIntent(PendingIntent.getActivity(this,11,Reminders.launch(this),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE)).setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false).build();
