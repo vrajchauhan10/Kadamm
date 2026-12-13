@@ -89,6 +89,8 @@ final class DaySteps {
             long now=System.currentTimeMillis(),elapsed=SystemClock.elapsedRealtime(),counter=(long)raw;
             long last=p.getLong("lastCounter",-1),lastAt=p.getLong("lastAt",0),lastElapsed=p.getLong("lastElapsed",0);
             SharedPreferences.Editor e=p.edit();
+            // First reading ever, phone started today: everything the counter holds was walked today, so it counts.
+            if(last<0&&key(now-elapsed).equals(key(now))){last=0;lastAt=now-elapsed;lastElapsed=0;e.putLong("startedAt",lastAt);}
             if(last<0){
                 e.putLong("startedAt",now);
             }else{
@@ -434,7 +436,8 @@ final class DaySteps {
         double sessions=sessionKmToday(c);SharedPreferences h=c.getSharedPreferences("kadamm_health",Context.MODE_PRIVATE);
         // A watch's or health app's measured distance (Health Connect), used whether or not its steps are: steps from a
         // vehicle are a step-count problem, distance apps record from walking and running.
-        if(healthSyncedToday(c)&&h.contains("healthDistanceM")){double hc=h.getFloat("healthDistanceM",0)/1000d;if(hc>=sessions&&hc>0)return new double[]{hc,0};}
+        if(healthSyncedToday(c)&&h.contains("healthDistanceM")){double hc=h.getFloat("healthDistanceM",0)/1000d;if(hc>=sessions&&hc>0&&hc>=(sessions+stepKm(c,stepsOutsideSessionsToday(c)))*.5)return new double[]{hc,0};}
+        // A measured distance under half of what the steps cover belongs to a source that saw only part of the day.
         long outside=stepsOutsideSessionsToday(c);
         return new double[]{sessions+stepKm(c,outside),outside>0?1:0};
     }

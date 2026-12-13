@@ -84,6 +84,7 @@ object HealthSync {
         pkg == "com.garmin.android.apps.connectmobile" -> "Garmin Connect"
         pkg == "com.strava" -> "Strava"
         pkg == "com.stride.run" -> "You (Kadamm)"
+        pkg == "com.vivo.exhealth" || pkg == "com.vivo.health" -> "Vivo Health"
         pkg == "com.noisefit" -> "NoiseFit"
         pkg == "com.realme.link" -> "realme Link"
         pkg == "com.huawei.health" -> "Huawei Health"

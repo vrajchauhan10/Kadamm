@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.6.3 (versionCode 77)
+
+- Steps the phone had already counted since it started today are now included on the first reading after install.
+- Vivo Health is named in step sources.
+- A measured distance that covers only a small part of the day's steps is no longer shown as the day's distance; the marked estimate is used instead.
+
 ## 10.6.2 (versionCode 76)
 
 - The same safety net on every phone, whatever its maker (Samsung, OPPO/ColorOS, Xiaomi, vivo and others) or Android version:
