@@ -13,10 +13,12 @@ final class Calories {
 
     static double weightKg(Context c){return c.getSharedPreferences("kadamm_settings",Context.MODE_PRIVATE).getInt("weightKg",70);}
 
-    /** MET for a speed in km/h. Walking rises in steps with pace; running is roughly one MET per km/h. */
+    /** MET for a speed in km/h: walking between the Compendium's values for each pace (no jumps at their edges); running is roughly one MET per km/h. */
+    private static final double[][] WALK={{0,2.0},{3.2,2.8},{4.0,3.0},{4.8,3.5},{5.6,4.3},{6.4,5.0},{7.2,7.0}};
     static double met(double kmh,boolean run){
         if(run)return Math.max(6.0,Math.min(16.0,1.02*kmh));
-        if(kmh<=0)return 2.0;if(kmh<3.2)return 2.8;if(kmh<4.8)return 3.5;if(kmh<5.6)return 4.3;if(kmh<6.4)return 5.0;return 7.0;
+        if(kmh<=0)return 2.0;for(int i=1;i<WALK.length;i++)if(kmh<=WALK[i][0]){double[] a=WALK[i-1],b=WALK[i];return a[1]+(b[1]-a[1])*(kmh-a[0])/(b[0]-a[0]);}
+        return 7.0;
     }
     private static double part(double kg,double km,long ms,boolean run){
         if(ms<=0)return 0;double h=ms/3600000d;return Math.max(0,met(km/h,run)-1)*kg*h;

@@ -94,7 +94,7 @@ final class HealthReports {
         for(JSONObject o:list){if(o.optLong("id")==report.optLong("id")){a.put(report);replaced=true;}else a.put(o);}
         if(!replaced)a.put(report);prefs(c).edit().putString("reports",a.toString()).apply();
     }
-    static void delete(Context c,long id){JSONArray a=new JSONArray();for(JSONObject o:all(c))if(o.optLong("id")!=id)a.put(o);prefs(c).edit().putString("reports",a.toString()).apply();}
+    static void delete(Context c,long id){Snapshot.deleted(c,"reports",id);JSONArray a=new JSONArray();for(JSONObject o:all(c))if(o.optLong("id")!=id)a.put(o);prefs(c).edit().putString("reports",a.toString()).apply();}
 
     // ---- Tests over time ----
     static final class Point { String date;double v,lo=Double.NaN,hi=Double.NaN,tlo=Double.NaN,thi=Double.NaN;String unit;boolean labRange; }

@@ -45,7 +45,7 @@ import java.util.Map;
 
 public class MainActivity extends Activity {
     private static final int PERMISSIONS=100;
-    private static final String APP_VERSION="10.6.3";private int dailyGoal(){return getSharedPreferences("kadamm_settings",MODE_PRIVATE).getInt("stepGoal",10000);}
+    private static final String APP_VERSION="11.1.0";private int dailyGoal(){return getSharedPreferences("kadamm_settings",MODE_PRIVATE).getInt("stepGoal",10000);}
     private int bg,panel,raised,lime,violet,accentOn,ink,muted,line,focus,positive,warning,critical; private boolean darkTheme=true,previousMoving=false;
     private SharedPreferences prefs,historyPrefs; private FrameLayout root,drawerLayer; private LinearLayout shell,content,nav,drawer,navToday,navHistory,navProfile; private View drawerScrim; private ScrollView scroller; private TextView timer,distance,pace,steps,status,start,todayCount,todayDistance,dailyStepValue,dailyGoalMessage,accuracyLabel,activityModeLabel,todayActiveTime,todayWalkDistance,todayRunDistance,todayCaloriesValue;private ProgressBar dailyGoalProgress,dailyDistanceProgress; private TextView dailyDistanceValue;private View dailyGoalCard; private RouteView route; private Handler handler=new Handler(Looper.getMainLooper()); private String page="Today",activityType="Walk",activityRange="7D"; private Calendar shownMonth=Calendar.getInstance(),selectedDate=Calendar.getInstance(); private JSONObject lastSession; private float gestureDownX,gestureDownY;private long gestureDownAt;
     private static final int STEP_PERMISSION=101;private ProgressRingView ring;private TextView heroPercent,heroRemaining,heroDistance,heroSource,heroStart,heroNote;private View trackCard;private LinearLayout trackStats,trackEnd;private TextView heroSessions;private TextView liveSpeed,liveElev,liveKcal;private Map<String,Long> dayTotals;private double idleLat,idleLon;private float idleAcc;private boolean hasIdle,stepListening,stepSetupShown,resumed,syncing;private long lastHealthRefresh;
@@ -553,7 +553,7 @@ public class MainActivity extends Activity {
         c.addView(tx("These were saved before Kadamm's smarter rules: each has under "+SessionRules.MIN_STEPS+" steps or was a ride. Their steps still count toward their days either way.",12,muted,false));
         Button b=button("Review and remove",raised,ink);LinearLayout.LayoutParams bp=lp(-1,44);bp.topMargin=dp(10);c.addView(b,bp);
         b.setOnClickListener(v->dialog().setTitle("Remove "+drop.size()+(drop.size()==1?" session?":" sessions?")).setMessage("They'll be deleted from History and can't be brought back. Daily step totals don't change.").setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w)->{
-            try{JSONArray kept=new JSONArray();for(int i=0;i<h.length();i++){JSONObject o=h.optJSONObject(i);if(o!=null&&!drop.contains(o.optLong("id")))kept.put(o);}historyPrefs.edit().putString("sessions",kept.toString()).apply();toast(drop.size()+" removed");renderPageNow();}catch(Exception ignored){}
+            Snapshot.deleteSessions(this,new java.util.HashSet<>(drop));toast(drop.size()+" removed");renderPageNow();
         }).show());
     }
     private boolean scrollToSessions;
@@ -611,7 +611,7 @@ public class MainActivity extends Activity {
         SharedPreferences st=getSharedPreferences("kadamm_settings",MODE_PRIVATE);JSONArray h=history();
         LinearLayout sum=card();sum.addView(tx("TODAY AGAINST YOUR GOALS",10,muted,true));
         goalProgress(sum,"Steps",DaySteps.todayTotal(this),st.getInt("stepGoal",10000),lime,String.format(Locale.US,"%,d / %,d",DaySteps.todayTotal(this),st.getInt("stepGoal",10000)));
-        goalProgress(sum,"Distance",Math.round(DaySteps.distanceToday(this)[0]*1000),st.getInt("distanceGoalM",5000),orange(),String.format(Locale.US,"%.2f / %.1f km",totalDistanceOn(h,todayKey()),st.getInt("distanceGoalM",5000)/1000f));
+        goalProgress(sum,"Distance",Math.round(DaySteps.distanceToday(this)[0]*1000),st.getInt("distanceGoalM",5000),orange(),String.format(Locale.US,"%.2f / %.1f km",DaySteps.distanceToday(this)[0],st.getInt("distanceGoalM",5000)/1000f));
         goalProgress(sum,"Move minutes",todayDuration(h)/60000,st.getInt("activeGoalMin",30),violet,String.format(Locale.US,"%d / %d min",todayDuration(h)/60000,st.getInt("activeGoalMin",30)));
         goalCard("Daily steps","Your main goal. The outer ring fills toward it.","▶",lime,"stepGoal",10000,1000,50000,500,new int[]{6000,8000,10000,12000,15000},v->String.format(Locale.US,"%,d steps",v),v->(v/1000)+"k");
         goalCard("Daily distance","From GPS sessions and indoor estimates.","↗",orange(),"distanceGoalM",5000,500,30000,500,new int[]{3000,5000,8000,10000},v->String.format(Locale.US,"%.1f km",v/1000f),v->(v/1000)+" km");
@@ -678,13 +678,14 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams hp=lp(-1,-2);hp.topMargin=dp(10);content.addView(hero,hp);
         FrameLayout ph=new FrameLayout(this);hero.addView(ph,lp(104,104));
         View av=avatarView(me,96);FrameLayout.LayoutParams avp=new FrameLayout.LayoutParams(dp(96),dp(96),Gravity.CENTER);ph.addView(av,avp);
-        GradientDrawable ring=new GradientDrawable();ring.setShape(GradientDrawable.OVAL);ring.setStroke(dp(3),lime);View rv=new View(this);rv.setBackground(ring);ph.addView(rv,new FrameLayout.LayoutParams(dp(104),dp(104),Gravity.CENTER));
+        ph.addView(new SyncMark(this,0),new FrameLayout.LayoutParams(-1,-1));
         if(me!=null){android.widget.ImageView cam=icon(R.drawable.ic_my_location,accentOn,7);GradientDrawable cb=new GradientDrawable();cb.setShape(GradientDrawable.OVAL);cb.setColor(lime);cb.setStroke(dp(3),panel);cam.setBackground(cb);cam.setImageResource(android.R.drawable.ic_menu_camera);cam.setContentDescription("Change profile photo");ph.addView(cam,new FrameLayout.LayoutParams(dp(34),dp(34),Gravity.BOTTOM|Gravity.END));
             View.OnClickListener pick=v->choosePhoto();cam.setOnClickListener(pick);av.setOnClickListener(pick);}
         LinearLayout nr=row();nr.setGravity(Gravity.CENTER);LinearLayout.LayoutParams nrp=lp(-2,-2);nrp.topMargin=dp(14);hero.addView(nr,nrp);
         nr.addView(tx(displayName(),24,ink,true));
         if(me!=null){android.widget.ImageView pen=icon(R.drawable.ic_edit,muted,9);pen.setContentDescription("Edit name");pen.setBackground(rippleOn(Color.TRANSPARENT,18));pen.setOnClickListener(v->editName());nr.addView(pen,lp(36,36));}
         TextView em=tx(me!=null?me.email:"Guest · sign in to put your name on your activity",12,muted,false);em.setGravity(Gravity.CENTER);hero.addView(em);
+        {LinearLayout sy=row();sy.setGravity(Gravity.CENTER);sy.setPadding(dp(12),0,dp(14),0);boolean ok=DriveSync.upToDate(this);int col=ok?green():critical;sy.setBackground(rippleOn(blend(panel,col,.16f),16));sy.addView(new SyncMark(this,18),lp(22,22));TextView syt=tx(syncText(),12,col,true);LinearLayout.LayoutParams stp=lp(-2,-2);stp.leftMargin=dp(6);sy.addView(syt,stp);sy.setFocusable(true);sy.setOnClickListener(v->navigate("Storage"));LinearLayout.LayoutParams syp=lp(-2,34);syp.topMargin=dp(10);hero.addView(sy,syp);}
         if(me!=null){TextView since=tx("Member since "+new SimpleDateFormat("MMMM yyyy",Locale.getDefault()).format(new Date(me.created)),11,muted,false);since.setGravity(Gravity.CENTER);LinearLayout.LayoutParams sp=lp(-2,-2);sp.topMargin=dp(2);hero.addView(since,sp);}
         LinearLayout chips=row();chips.setGravity(Gravity.CENTER);LinearLayout.LayoutParams cp=lp(-2,-2);cp.topMargin=dp(14);hero.addView(chips,cp);
         Insights.Coverage cv=Insights.coverage(h);int earned=0;for(Progress.Badge bd:Progress.badges(this,h,totals,dailyGoal()))if(bd.earned())earned++;
@@ -709,6 +710,7 @@ public class MainActivity extends Activity {
         profileLink(g2,"Activity calendar","Your days and sessions",R.drawable.ic_calendar,purple(),()->navigate("History"));
         profileLink(g2,"Places you walk","Your street map",R.drawable.ic_my_location,teal(),()->navigate("Places"));
         profileLink(g2,"Import history","From Samsung Health, Zepp, Google Fit",R.drawable.ic_download,indigo(),()->navigate("Import"));
+        profileLink(g2,"Google backup",!DriveSync.linked(this)?"Off · your data is only on this phone":!DriveSync.lastError(this).isEmpty()?"Needs attention":"On · "+backupAge(),R.drawable.ic_storage,DriveSync.linked(this)?green():flame(),()->navigate("Storage"));
         profileLink(g2,"Storage & backup","Save or restore a copy",R.drawable.ic_storage,indigo(),()->navigate("Storage"));
         LinearLayout g3=linkGroup("DATA & DEVICES");
         profileLink(g3,"Step sources & health",!DaySteps.hcSteps(this)?"Phone sensor only":hcOn?"Health Connect connected":"Health Connect not set up",R.drawable.ic_heart,green(),()->navigate("Health"));
@@ -718,6 +720,7 @@ public class MainActivity extends Activity {
         profileLink(g4,"Notifications",notificationsAllowed()?"On":"Off",R.drawable.ic_bell,flame(),()->navigate("Notifications"));
         profileLink(g4,"Auto-tracking",AutoTrack.enabled(this)?"On":"Off",R.drawable.ic_run,green(),()->navigate("Auto"));
         profileLink(g4,"Share Kadamm","Send the app to a friend",R.drawable.ic_share,lime,this::shareApp);
+        profileLink(g4,"Privacy policy","What stays on your phone, and what doesn't",R.drawable.ic_layers,indigo(),this::showPrivacy);
         renderAccount();
         renderAppVersion();
         LinearLayout appearance=card();appearance.addView(tx("Appearance",16,ink,true));String selected=getSharedPreferences("kadamm_settings",MODE_PRIVATE).getString("themeMode","system");LinearLayout choices=row();LinearLayout.LayoutParams chp=lp(-1,42);chp.topMargin=dp(12);appearance.addView(choices,chp);for(String mode:new String[]{"Light","Dark","System"}){boolean active=mode.equalsIgnoreCase(selected);Button b=button(mode,active?lime:raised,active?accentOn:ink);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-1,1);if(choices.getChildCount()>0)bp.leftMargin=dp(7);choices.addView(b,bp);b.setOnClickListener(v->{if(mode.toLowerCase(Locale.US).equals(selected))return;confirmChange("Switch to "+mode.toLowerCase(Locale.US)+" theme?","Kadamm will redraw in the "+mode.toLowerCase(Locale.US)+" theme.",()->{getSharedPreferences("kadamm_settings",MODE_PRIVATE).edit().putString("themeMode",mode.toLowerCase(Locale.US)).apply();applyTheme();renderPage();},null);});}
@@ -1832,7 +1835,7 @@ public class MainActivity extends Activity {
         if(at>0){TextView last=tx("Last import: "+new SimpleDateFormat("d MMM, h:mm a",Locale.getDefault()).format(new Date(at)),11,muted,false);LinearLayout.LayoutParams lp2=lp(-1,-2);lp2.topMargin=dp(8);rc.addView(last,lp2);}
         int imported=0;JSONArray h=history();for(int i=0;i<h.length();i++){JSONObject o=h.optJSONObject(i);if(o!=null&&o.optBoolean("imported",false))imported++;}
         if(imported>0){LinearLayout ic=card();ic.addView(tx(imported+" imported sessions in History",14,ink,true));Button rm=button("Remove imported sessions",raised,critical);LinearLayout.LayoutParams rp=lp(-1,44);rp.topMargin=dp(10);ic.addView(rm,rp);final int cnt=imported;
-            rm.setOnClickListener(v->dialog().setTitle("Remove "+cnt+" imported sessions?").setMessage("They'll be deleted from Kadamm (not from the other apps). Your own sessions stay.").setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,x)->{JSONArray all=history(),kept=new JSONArray();for(int i=0;i<all.length();i++){JSONObject o=all.optJSONObject(i);if(o!=null&&!o.optBoolean("imported",false))kept.put(o);}historyPrefs.edit().putString("sessions",kept.toString()).apply();toast(cnt+" removed");renderPageNow();}).show());}
+            rm.setOnClickListener(v->dialog().setTitle("Remove "+cnt+" imported sessions?").setMessage("They'll be deleted from Kadamm (not from the other apps). Your own sessions stay.").setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,x)->{JSONArray all=history();java.util.Set<Long> ids=new java.util.HashSet<>();for(int i=0;i<all.length();i++){JSONObject o=all.optJSONObject(i);if(o!=null&&o.optBoolean("imported",false))ids.add(o.optLong("id"));}Snapshot.deleteSessions(this,ids);toast(cnt+" removed");renderPageNow();}).show());}
         Button perms=button("Health Connect permissions",raised,ink);LinearLayout.LayoutParams pp=lp(-1,46);pp.topMargin=dp(12);content.addView(perms,pp);perms.setOnClickListener(v->startActivity(new Intent(this,HealthConnectActivity.class)));
     }
     private void sourceRow(LinearLayout parent,String name,String state,boolean ok,String how){
@@ -2156,7 +2159,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
     private static final String ACTION_START=RecorderService.ACTION_START;
     private void updateLive(){if(prefs==null)return;StepsWidget.refresh(this);if(resumed)refreshHealth(false);maybeCelebrate();updateMiniBar();updateLiveOverlay();boolean active=prefs.getBoolean("active",false),paused=prefs.getBoolean("paused",false);JSONArray all=history();if(timer!=null){long ms=prefs.getLong("elapsed",0);timer.setText(formatDuration(ms));double km=prefs.getFloat("distance",0);distance.setText(String.format(Locale.US,"%.2f km",km));long ps=km>0?Math.round(ms/1000d/km):0;pace.setText(km>0?String.format(Locale.US,"%d:%02d /km",ps/60,ps%60):"— /km");steps.setText(String.format(Locale.US,"%,d",prefs.getInt("steps",0)));if(liveSpeed!=null){float kmh=active&&!paused?prefs.getFloat("speedKmh",0):0;liveSpeed.setText(kmh>0?String.format(Locale.US,"%.1f km/h",kmh):"— km/h");liveElev.setText(active&&prefs.getBoolean("hasElevation",false)?String.format(Locale.US,"%.0f m",prefs.getFloat("elevGainM",0)):"— m");liveKcal.setText(String.format(Locale.US,"~%d kcal",Calories.live(this)));}boolean moving=prefs.getBoolean("moving",false);long fixAge=android.os.SystemClock.elapsedRealtime()-prefs.getLong("lastFixElapsed",0);boolean indoor="indoor".equals(prefs.getString("activityMode","outdoor"));boolean gps=indoor||(prefs.getBoolean("gpsFix",false)&&fixAge<12000);boolean indoorSel="indoor".equals(prefs.getString("activityMode","outdoor"));start.setText(active?(paused?"▶  Resume":"Ⅱ  Pause"):"▶  Start activity");if(trackStats!=null){trackStats.setVisibility(active?View.VISIBLE:View.GONE);trackEnd.setVisibility(active?View.VISIBLE:View.GONE);}String type=prefs.getString("currentType",activityType);status.setText(active?(paused?"● PAUSED":!indoor&&!gps?"● GPS SIGNAL WEAK":!moving?(indoor?"● WAITING FOR STEPS":"● YOU’RE NOT WALKING"):"● YOU’RE "+(type.equals("Run")?"RUNNING":"WALKING")):"● READY");status.setTextColor(active&&paused?muted:active&&!gps&&!indoor?warning:active&&!moving?warning:active?positive:lime);if(active&&!paused&&moving!=previousMoving){toast(moving?"You're moving · Kadamm is recording your activity":"You're not moving · pause or start moving to continue");}previousMoving=moving;route.setRoute(prefs.getString("route","[]"));route.setEmptyMessage(indoor?"Indoor session · distance comes from your steps":"Your route draws here once GPS locks on");if(gps&&!indoor)route.setCurrentLocation(prefs.getFloat("latitude",0),prefs.getFloat("longitude",0),prefs.getFloat("accuracy",0));else if(!active&&!indoor&&hasIdle)route.setCurrentLocation(idleLat,idleLon,idleAcc);else route.clearCurrentLocation();if(accuracyLabel!=null)accuracyLabel.setText(indoor?"Indoor mode · distance estimated from phone steps":gps?String.format(Locale.US,"GPS accuracy · ±%.0f m",prefs.getFloat("accuracy",0)):!active?(hasIdle?"Last known location · GPS locks on when you start":"Location appears here when you start"):"GPS signal weak or unavailable · last route point kept");if(activityModeLabel!=null)activityModeLabel.setText(!active?"Outdoor or indoor · walk or run detected":prefs.getBoolean("manualType",false)?(indoor?"Indoor · ":"Outdoor · ")+type+" (set by you)":(indoor?"Indoor · detected ":"Outdoor · detected ")+type.toLowerCase(Locale.US)+(" · tap to correct"));}updateHero(all);if(dailyDistanceProgress!=null){int target=getSharedPreferences("kadamm_settings",MODE_PRIVATE).getInt("distanceGoalM",5000);double meters=totalDistanceOn(all,todayKey())*1000;dailyDistanceProgress.setMax(target);dailyDistanceProgress.setProgress((int)Math.min(target,meters));dailyDistanceProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(meters>=target?positive:violet));dailyDistanceValue.setText(String.format(Locale.US,"%.2f / %.1f km",meters/1000f,target/1000f));}if(todayCount!=null){todayCount.setText(String.valueOf(countOn(all,todayKey(),"Walk")+(active&&"Walk".equals(prefs.getString("currentType","Walk"))?1:0)));todayDistance.setText(String.format(Locale.US,"%.2f",totalDistanceOn(all,todayKey())));}}
     private JSONArray history(){return DaySteps.sessions(this);}
-    static void saveSession(SharedPreferences hp,JSONObject s){try{JSONArray old=new JSONArray(hp.getString("sessions","[]"));JSONArray a=new JSONArray();boolean replaced=false;for(int i=0;i<old.length();i++){JSONObject row=old.optJSONObject(i);if(row!=null&&row.optLong("id",-1)==s.optLong("id",-2)){a.put(s);replaced=true;}else a.put(row);}if(!replaced)a.put(s);hp.edit().putString("sessions",a.toString()).apply();}catch(Exception ignored){}}
+    static void saveSession(SharedPreferences hp,JSONObject s){synchronized(Snapshot.HISTORY){try{JSONArray old=new JSONArray(hp.getString("sessions","[]"));JSONArray a=new JSONArray();boolean replaced=false;for(int i=0;i<old.length();i++){JSONObject row=old.optJSONObject(i);if(row!=null&&row.optLong("id",-1)==s.optLong("id",-2)){a.put(s);replaced=true;}else a.put(row);}if(!replaced)a.put(s);hp.edit().putString("sessions",a.toString()).apply();}catch(Exception ignored){}}}
     private String todayKey(){return DaySteps.todayKey();}private String dateKey(Calendar c){return DaySteps.key(c.getTimeInMillis());}private String dateKey(JSONObject o){return o.optString("day",o.optString("date",""));}
     private int countOn(JSONArray a,String d,String type){int n=0;for(int i=0;i<a.length();i++){JSONObject o=a.optJSONObject(i);if(o!=null&&dateKey(o).equals(d)&&(type==null||type.equals(o.optString("type","Walk"))))n++;}return n;}
     private double totalDistanceOn(JSONArray a,String d){double n=0;for(int i=0;i<a.length();i++){JSONObject o=a.optJSONObject(i);if(o!=null&&dateKey(o).equals(d))n+=o.optDouble("distanceKm");}if(d.equals(todayKey())&&prefs.getBoolean("active",false))n+=prefs.getFloat("distance",0);return n;}
@@ -2172,7 +2175,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         // profile picture always fits at the right.
         boolean narrow=getResources().getConfiguration().screenWidthDp<400;
         TextView chip=tx(narrow?(live?"●":"○"):live?"●  Steps live":"○  Set up steps",narrow?12:10,live?positive:warning,true);chip.setPadding(dp(narrow?9:11),0,dp(narrow?9:11),0);chip.setGravity(Gravity.CENTER);chip.setBackground(rippleOn(raised,14));chip.setFocusable(true);chip.setContentDescription("Step sources");chip.setOnClickListener(v->navigate("Health"));top.addView(chip,lp(-2,28));
-        android.widget.ImageView gear=icon(R.drawable.ic_settings,muted,12);gear.setContentDescription("Goals and targets");gear.setFocusable(true);gear.setBackground(rippleOn(Color.TRANSPARENT,24));gear.setOnClickListener(v->navigate("Goals"));LinearLayout.LayoutParams gp=lp(narrow?42:48,48);gp.leftMargin=dp(narrow?0:4);top.addView(gear,gp);View me=avatarView(LocalAccount.current(this),34);me.setFocusable(true);me.setContentDescription("Your profile");me.setOnClickListener(v->navigate("Profile"));LinearLayout.LayoutParams mep=lp(34,34);mep.leftMargin=dp(2);top.addView(me,mep);
+        android.widget.ImageView gear=icon(R.drawable.ic_settings,muted,12);gear.setContentDescription("Goals and targets");gear.setFocusable(true);gear.setBackground(rippleOn(Color.TRANSPARENT,24));gear.setOnClickListener(v->navigate("Goals"));LinearLayout.LayoutParams gp=lp(narrow?42:48,48);gp.leftMargin=dp(narrow?0:4);top.addView(gear,gp);FrameLayout me=new FrameLayout(this);me.addView(avatarView(LocalAccount.current(this),32),new FrameLayout.LayoutParams(dp(32),dp(32),Gravity.CENTER));me.addView(new SyncMark(this,17),new FrameLayout.LayoutParams(-1,-1));me.setFocusable(true);me.setContentDescription("Your profile. "+syncText());me.setOnClickListener(v->navigate("Profile"));LinearLayout.LayoutParams mep=lp(44,44);mep.leftMargin=dp(2);top.addView(me,mep);
         int hour=Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
         TextView e=tx(("Today's insights  ·  "+new SimpleDateFormat("EEEE, d MMMM",Locale.getDefault()).format(new Date())).toUpperCase(Locale.getDefault()),10,muted,true);e.setLetterSpacing(.08f);LinearLayout.LayoutParams ep=lp(-1,-2);ep.topMargin=dp(6);content.addView(e,ep);
         content.addView(tx(hour<12?"Good morning":hour<17?"Good afternoon":"Good evening",28,ink,true));
@@ -2370,7 +2373,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         requestPermissions(new String[]{Manifest.permission.ACTIVITY_RECOGNITION},STEP_PERMISSION);
     }
     private void startStepCounting(){
-        if(!DaySteps.ready(this))return;StepSyncJob.schedule(this);if(stepListening)return;
+        if(!DaySteps.ready(this))return;StepSyncJob.schedule(this);StepWatch.sync(this);if(stepListening)return;
         SensorManager sm=(SensorManager)getSystemService(SENSOR_SERVICE);Sensor counter=sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
         if(counter!=null)stepListening=sm.registerListener(stepListener,counter,SensorManager.SENSOR_DELAY_UI);
     }
@@ -2434,7 +2437,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         try{startActivity(Intent.createChooser(i,"Share problem report"));}catch(Exception e){toast("No app to share with");}
     }
     @Override protected void onPause(){
-        CrashGuard.recover=null;resumed=false;handler.removeCallbacks(refresh);if(stepListening){((SensorManager)getSystemService(SENSOR_SERVICE)).unregisterListener(stepListener);stepListening=false;}
+        CrashGuard.recover=null;resumed=false;DriveSync.soonSpaced(this,10);handler.removeCallbacks(refresh);if(stepListening){((SensorManager)getSystemService(SENSOR_SERVICE)).unregisterListener(stepListener);stepListening=false;}
         super.onPause();
     }
 
@@ -2503,7 +2506,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
             dialog().setTitle("Name this activity").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{try{String name=input.getText().toString().trim();if(name.length()>40)name=name.substring(0,40);o.put("name",name);saveSession(historyPrefs,o);lastSession=o;renderPage();}catch(Exception ignored){}}).show();
         });
         delete.setOnClickListener(v->dialog().setTitle("Delete this activity?").setMessage("Its route and statistics will be removed from this phone. This cannot be undone.").setNegativeButton("Keep",null).setPositiveButton("Delete",(d,w)->{
-            try{JSONArray old=history(),kept=new JSONArray();for(int i=0;i<old.length();i++){JSONObject s=old.optJSONObject(i);if(s!=null&&s.optLong("id",-1)!=o.optLong("id",-2))kept.put(s);}historyPrefs.edit().putString("sessions",kept.toString()).apply();}catch(Exception ignored){}
+            Snapshot.deleteSessions(this,java.util.Collections.singleton(o.optLong("id")));
             lastSession=null;page="History";toast("Activity deleted");renderPage();}).show());
     }
     private String shareText(JSONObject o){
@@ -2794,12 +2797,13 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
     private void renderAccount(){
         LinearLayout c=card();c.addView(tx("Account",16,ink,true));String email=LocalAccount.email(this);
         if(email!=null){
-            c.addView(tx("Signed in as "+email+" · stored in this phone's database",12,muted,false));
-            LinearLayout ar=row();LinearLayout.LayoutParams arp=lp(-1,46);arp.topMargin=dp(12);c.addView(ar,arp);
-            Button pwb=button("Change password",raised,ink),sw=button(LocalAccount.all(this).size()>1?"Switch account":"Add account",raised,ink);ar.addView(pwb,new LinearLayout.LayoutParams(0,-1,1));LinearLayout.LayoutParams swp=new LinearLayout.LayoutParams(0,-1,1);swp.leftMargin=dp(8);ar.addView(sw,swp);
-            pwb.setOnClickListener(v->changePassword());sw.setOnClickListener(v->{LocalAccount.logOut(this);closeDrawer();showAuth(true);});
-            Button out=button("Log out",raised,critical);LinearLayout.LayoutParams op=lp(-1,46);op.topMargin=dp(8);c.addView(out,op);
-            out.setOnClickListener(v->dialog().setTitle("Log out?").setMessage("Your activity stays on this phone. Log back in with your email and password.").setNegativeButton("Cancel",null).setPositiveButton("Log out",(d,w)->{LocalAccount.logOut(this);closeDrawer();showAuth(true);}).show());
+            c.addView(tx("Signed in as "+email,12,muted,false));
+            // Switch and Log out are always the same size, side by side; a password account gets its own row above.
+            if(LocalAccount.hasPassword(this)){Button pwb=button("Change password",raised,ink);LinearLayout.LayoutParams pp=lp(-1,48);pp.topMargin=dp(12);c.addView(pwb,pp);pwb.setOnClickListener(v->changePassword());}
+            LinearLayout ar=row();LinearLayout.LayoutParams arp=lp(-1,48);arp.topMargin=dp(LocalAccount.hasPassword(this)?8:12);c.addView(ar,arp);
+            Button sw=button(LocalAccount.all(this).size()>1?"Switch account":"Add account",raised,ink),out=button("Log out",raised,critical);ar.addView(sw,new LinearLayout.LayoutParams(0,-1,1));LinearLayout.LayoutParams op=new LinearLayout.LayoutParams(0,-1,1);op.leftMargin=dp(8);ar.addView(out,op);
+            sw.setOnClickListener(v->{LocalAccount.logOut(this);closeDrawer();showAuth(true);});
+            out.setOnClickListener(v->dialog().setTitle("Log out?").setMessage("Your activity stays on this phone. Log back in the same way.").setNegativeButton("Cancel",null).setPositiveButton("Log out",(d,w)->{LocalAccount.logOut(this);closeDrawer();showAuth(true);}).show());
         }else{
             c.addView(tx("Create a Kadamm account to put your name on your activity. Everything stays on this phone.",12,muted,false));
             Button in=button(LocalAccount.exists(this)?"Log in":"Sign up",lime,accentOn);in.setTextSize(15);LinearLayout.LayoutParams ip=lp(-1,50);ip.topMargin=dp(12);c.addView(in,ip);
@@ -2808,57 +2812,100 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
     }
 
     // ---- Sign up / log in (local account) ----
-    private FrameLayout authLayer;private Runnable authModeRun=()->{};
+    private FrameLayout authLayer;private boolean authForm;
+    /** The welcome page: Google first, then email or guest. loginFirst keeps the accounts already on this phone at the top. */
     private void showAuth(boolean loginFirst){
         if(authLayer!=null)root.removeView(authLayer);
-        authLayer=new FrameLayout(this);authLayer.setBackgroundColor(bg);authLayer.setClickable(true);root.addView(authLayer,new FrameLayout.LayoutParams(-1,-1));
-        android.widget.ScrollView sv=new android.widget.ScrollView(this);sv.setFillViewport(true);authLayer.addView(sv,new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout f=col();f.setGravity(Gravity.CENTER_HORIZONTAL);f.setPadding(dp(24),dp(40),dp(24),dp(28));sv.addView(f);
-        android.widget.ImageView logo=new android.widget.ImageView(this);logo.setImageResource(logoRes());f.addView(logo,lp(76,76));
-        TextView title=tx("Welcome to Kadamm",26,ink,true);title.setGravity(Gravity.CENTER);LinearLayout.LayoutParams tp=lp(-1,-2);tp.topMargin=dp(18);f.addView(title,tp);
-        TextView sub=tx("Every walk and run, on your phone.",14,muted,false);sub.setGravity(Gravity.CENTER);f.addView(sub,lp(-1,-2));
-        boolean[] login={LocalAccount.exists(this)};
-        LinearLayout seg=row();seg.setPadding(dp(4),dp(4),dp(4),dp(4));seg.setBackground(shape(raised,14));LinearLayout.LayoutParams sp=lp(-1,52);sp.topMargin=dp(28);f.addView(seg,sp);
-        TextView signTab=tx("Sign up",14,ink,true),logTab=tx("Log in",14,ink,true);
-        for(TextView t:new TextView[]{signTab,logTab}){t.setGravity(Gravity.CENTER);t.setFocusable(true);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);seg.addView(t,p);}
-        android.widget.EditText name=field("Your name",android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PERSON_NAME|android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-        android.widget.EditText email=field("Email",android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
-        android.widget.EditText pass=field("Password (8+ characters)",android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        android.widget.EditText confirm=field("Confirm password",android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        email.setText(LocalAccount.savedEmail(this));
-        // Accounts already on this phone: tap one to fill its email.
-        java.util.List<LocalAccount.Account> known=LocalAccount.all(this);LinearLayout knownBox=col();LinearLayout.LayoutParams kbp=lp(-1,-2);kbp.topMargin=dp(16);f.addView(knownBox,kbp);
-        if(!known.isEmpty()){TextView kh=tx("ON THIS PHONE",10,muted,true);kh.setLetterSpacing(.08f);knownBox.addView(kh);
-            for(LocalAccount.Account a:known){LinearLayout r=row();r.setPadding(dp(12),dp(10),dp(12),dp(10));GradientDrawable rg=shape(panel,16);rg.setStroke(dp(1),line);r.setBackground(ripple(rg));LinearLayout.LayoutParams rlp=lp(-1,-2);rlp.topMargin=dp(8);knownBox.addView(r,rlp);
-                r.addView(avatarView(a,40),lp(40,40));LinearLayout t=col();LinearLayout.LayoutParams tlp=new LinearLayout.LayoutParams(0,-2,1);tlp.leftMargin=dp(12);r.addView(t,tlp);t.addView(tx(a.name,15,ink,true));t.addView(tx(a.email,11,muted,false));r.addView(tx("›",22,muted,false));
-                r.setFocusable(true);r.setContentDescription("Log in as "+a.name);r.setOnClickListener(v->{login[0]=true;email.setText(a.email);pass.requestFocus();authModeRun.run();});}}
-        for(android.widget.EditText e:new android.widget.EditText[]{name,email}){LinearLayout.LayoutParams p=lp(-1,54);p.topMargin=dp(12);f.addView(e,p);}
-        // Password with a show/hide toggle, then a strength meter while signing up.
-        FrameLayout pw=new FrameLayout(this);LinearLayout.LayoutParams pwp=lp(-1,54);pwp.topMargin=dp(12);f.addView(pw,pwp);pw.addView(pass,new FrameLayout.LayoutParams(-1,-1));pass.setPadding(dp(16),0,dp(64),0);
-        TextView eye=tx("Show",13,lime,true);eye.setGravity(Gravity.CENTER);eye.setBackground(rippleOn(Color.TRANSPARENT,12));eye.setFocusable(true);eye.setContentDescription("Show password");pw.addView(eye,new FrameLayout.LayoutParams(dp(60),-1,Gravity.END|Gravity.CENTER_VERTICAL));
-        eye.setOnClickListener(v->{boolean shown=(pass.getInputType()&android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)!=0;int t=android.text.InputType.TYPE_CLASS_TEXT|(shown?android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD:android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);pass.setInputType(t);confirm.setInputType(t);pass.setSelection(pass.length());eye.setText(shown?"Show":"Hide");eye.setContentDescription(shown?"Show password":"Hide password");});
-        LinearLayout meter=row();LinearLayout.LayoutParams mlp=lp(-1,-2);mlp.topMargin=dp(8);f.addView(meter,mlp);View[] segs=new View[4];for(int i=0;i<4;i++){segs[i]=new View(this);segs[i].setBackground(shape(raised,3));LinearLayout.LayoutParams sgp=new LinearLayout.LayoutParams(0,dp(5),1);if(i>0)sgp.leftMargin=dp(5);meter.addView(segs[i],sgp);}
-        TextView meterText=tx("",11,muted,true);LinearLayout.LayoutParams mtp=lp(-2,-2);mtp.leftMargin=dp(10);meter.addView(meterText,mtp);
-        pass.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence a,int b,int c2,int d){}public void onTextChanged(CharSequence a,int b,int c2,int d){}public void afterTextChanged(android.text.Editable e){int st=LocalAccount.strength(e.toString());int col=st<=1?critical:st==2?warning:positive;for(int i=0;i<4;i++)segs[i].setBackground(shape(i<st?col:raised,3));meterText.setText(e.length()==0?"":new String[]{"","Too short","Okay","Good","Strong"}[st]);meterText.setTextColor(col);}});
-        {LinearLayout.LayoutParams p=lp(-1,54);p.topMargin=dp(12);f.addView(confirm,p);}
+        authLayer=new FrameLayout(this);authLayer.setClickable(true);root.addView(authLayer,new FrameLayout.LayoutParams(-1,-1));
+        authLayer.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{blend(bg,lime,darkTheme?.30f:.16f),bg,bg}));
+        authWelcome();authLayer.setAlpha(0f);authLayer.animate().alpha(1f).setDuration(reducedMotion()?0:200).start();
+    }
+    /** An empty, scrolling page inside the welcome layer. */
+    private LinearLayout authPage(){
+        authLayer.removeAllViews();android.widget.ScrollView sv=new android.widget.ScrollView(this);sv.setFillViewport(true);sv.setVerticalScrollBarEnabled(false);authLayer.addView(sv,new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout f=col();f.setPadding(dp(24),dp(24),dp(24),dp(20));sv.addView(f,new FrameLayout.LayoutParams(-1,-1));return f;
+    }
+    private void authWelcome(){
+        authForm=false;LinearLayout f=authPage();
+        LinearLayout mark=row();f.addView(mark,lp(-1,44));android.widget.ImageView logo=new android.widget.ImageView(this);logo.setImageResource(logoRes());mark.addView(logo,lp(40,40));
+        TextView word=tx("KADAMM",15,ink,true);word.setLetterSpacing(.12f);LinearLayout.LayoutParams wp=lp(-2,-2);wp.leftMargin=dp(12);mark.addView(word,wp);
+        f.addView(new View(this),new LinearLayout.LayoutParams(1,dp(28),1));
+        java.util.List<LocalAccount.Account> known=LocalAccount.all(this);
+        f.addView(tx(known.isEmpty()?"Every step counts.":"Welcome back.",34,ink,true));
+        TextView sub=tx(known.isEmpty()?"Your walks, runs and daily steps in one place, and safe if you ever change phones.":"Sign in to pick up where you left off.",15,muted,false);sub.setLineSpacing(0,1.15f);LinearLayout.LayoutParams sp=lp(-1,-2);sp.topMargin=dp(8);f.addView(sub,sp);
+        if(known.isEmpty()){
+            authPoint(f,R.drawable.ic_walk,green(),"Counts all day","Steps, walks and runs, with a map of every route");
+            authPoint(f,R.drawable.ic_storage,lime,"Backed up to your Google account","Sign in on a new phone and everything comes back");
+            authPoint(f,R.drawable.ic_person,purple(),"Only yours","No ads, no Kadamm server, nothing sold");
+        }else{
+            TextView kh=tx("ON THIS PHONE",10,muted,true);kh.setLetterSpacing(.08f);LinearLayout.LayoutParams kp=lp(-1,-2);kp.topMargin=dp(28);f.addView(kh,kp);
+            for(LocalAccount.Account a:known){
+                boolean google=LocalAccount.google(this,a.id);LinearLayout r=row();r.setPadding(dp(14),dp(12),dp(14),dp(12));r.setBackground(ripple(panelShape(16)));LinearLayout.LayoutParams rp=lp(-1,-2);rp.topMargin=dp(8);f.addView(r,rp);
+                r.addView(avatarView(a,42),lp(42,42));LinearLayout t=col();LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,-2,1);tp.leftMargin=dp(12);r.addView(t,tp);t.addView(tx(a.name,15,ink,true));TextView m=tx(a.email,12,muted,false);m.setSingleLine(true);m.setEllipsize(android.text.TextUtils.TruncateAt.END);t.addView(m);
+                if(google){android.widget.ImageView g=new android.widget.ImageView(this);g.setImageResource(R.drawable.ic_google);g.setContentDescription("Google account");r.addView(g,lp(18,18));}else r.addView(tx("›",22,muted,false));
+                r.setFocusable(true);r.setContentDescription("Log in as "+a.name+", "+a.email);r.setOnClickListener(v->{if(google)askGoogle(a.email);else authEmail(true,a.email);});
+            }
+        }
+        f.addView(new View(this),new LinearLayout.LayoutParams(1,dp(28),2));
+        LinearLayout goog=row();goog.setGravity(Gravity.CENTER);GradientDrawable gb=shape(Color.WHITE,14);gb.setStroke(dp(1),Color.rgb(116,119,117));goog.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.argb(40,0,0,0)),gb,null));
+        android.widget.ImageView gi=new android.widget.ImageView(this);gi.setImageResource(R.drawable.ic_google);goog.addView(gi,lp(20,20));TextView gt=tx("Continue with Google",16,Color.rgb(31,31,31),true);LinearLayout.LayoutParams gtp=lp(-2,-2);gtp.leftMargin=dp(12);goog.addView(gt,gtp);
+        goog.setFocusable(true);goog.setContentDescription("Continue with Google");goog.setOnClickListener(v->linkGoogle());f.addView(goog,lp(-1,54));
+        Button mail=button("Continue with email",raised,ink);mail.setTextSize(16);LinearLayout.LayoutParams mp=lp(-1,54);mp.topMargin=dp(10);f.addView(mail,mp);String saved="";for(LocalAccount.Account a:known)if(saved.isEmpty()&&!LocalAccount.google(this,a.id))saved=a.email;String mine=saved;mail.setOnClickListener(v->authEmail(!mine.isEmpty(),mine));
+        authLink(f,"Continue as guest",lime,()->{LocalAccount.continueAsGuest(this);finishAuth();});
+        TextView fine=tx("With email or as a guest, your data stays on this phone only.",11,muted,false);fine.setGravity(Gravity.CENTER);f.addView(fine,lp(-1,-2));
+        authLink(f,"Privacy policy",muted,this::showPrivacy);
+    }
+    private void authPoint(LinearLayout f,int res,int color,String title,String text){
+        LinearLayout r=row();LinearLayout.LayoutParams rp=lp(-1,-2);rp.topMargin=dp(20);f.addView(r,rp);android.widget.ImageView i=icon(res,color,9);i.setBackground(shape(blend(panel,color,.18f),12));r.addView(i,lp(40,40));
+        LinearLayout t=col();LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,-2,1);tp.leftMargin=dp(14);r.addView(t,tp);t.addView(tx(title,15,ink,true));t.addView(tx(text,12,muted,false));
+    }
+    private void authLink(LinearLayout f,String text,int color,Runnable go){TextView t=tx(text,14,color,true);t.setGravity(Gravity.CENTER);t.setFocusable(true);t.setBackground(rippleOn(Color.TRANSPARENT,12));t.setOnClickListener(v->go.run());LinearLayout.LayoutParams p=lp(-1,48);p.topMargin=dp(4);f.addView(t,p);}
+    private void authField(LinearLayout f,String label,View field){LinearLayout b=col();LinearLayout.LayoutParams p=lp(-1,-2);p.topMargin=dp(16);f.addView(b,p);b.addView(tx(label,12,muted,true));LinearLayout.LayoutParams fp=lp(-1,54);fp.topMargin=dp(6);b.addView(field,fp);}
+    /** Log in or create an account with an email and password, kept on this phone. */
+    private void authEmail(boolean login,String mail){
+        authForm=true;LinearLayout f=authPage();
+        android.widget.ImageView back=icon(R.drawable.ic_close,ink,12);back.setContentDescription("Back");back.setFocusable(true);back.setBackground(rippleOn(raised,24));back.setOnClickListener(v->authWelcome());f.addView(back,lp(46,46));
+        TextView title=tx(login?"Log in":"Create your account",30,ink,true);LinearLayout.LayoutParams tp=lp(-1,-2);tp.topMargin=dp(24);f.addView(title,tp);
+        TextView sub=tx(login?"Use the email and password you chose on this phone.":"This account stays on this phone. To get your data on a new phone, use Google instead.",14,muted,false);LinearLayout.LayoutParams sp=lp(-1,-2);sp.topMargin=dp(6);sp.bottomMargin=dp(8);f.addView(sub,sp);
+        int text=android.text.InputType.TYPE_CLASS_TEXT,secret=text|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD;
+        android.widget.EditText name=field("How should we call you?",text|android.text.InputType.TYPE_TEXT_VARIATION_PERSON_NAME|android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS),email=field("you@example.com",text|android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS),pass=field(login?"Your password":"At least 8 characters",secret),confirm=field("Type it again",secret);
+        email.setText(mail);if(!login)authField(f,"Name",name);authField(f,"Email",email);
+        FrameLayout pw=new FrameLayout(this);authField(f,"Password",pw);pw.addView(pass,new FrameLayout.LayoutParams(-1,-1));pass.setPadding(dp(16),0,dp(68),0);
+        TextView eye=tx("Show",13,lime,true);eye.setGravity(Gravity.CENTER);eye.setBackground(rippleOn(Color.TRANSPARENT,12));eye.setFocusable(true);eye.setContentDescription("Show password");pw.addView(eye,new FrameLayout.LayoutParams(dp(64),-1,Gravity.END|Gravity.CENTER_VERTICAL));
+        eye.setOnClickListener(v->{boolean shown=(pass.getInputType()&android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)==android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD;int t=shown?secret:text|android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD;pass.setInputType(t);confirm.setInputType(t);pass.setSelection(pass.length());eye.setText(shown?"Show":"Hide");eye.setContentDescription(shown?"Show password":"Hide password");});
+        if(!login){
+            LinearLayout meter=row();LinearLayout.LayoutParams mlp=lp(-1,-2);mlp.topMargin=dp(8);f.addView(meter,mlp);View[] segs=new View[4];for(int i=0;i<4;i++){segs[i]=new View(this);segs[i].setBackground(shape(raised,3));LinearLayout.LayoutParams sgp=new LinearLayout.LayoutParams(0,dp(5),1);if(i>0)sgp.leftMargin=dp(5);meter.addView(segs[i],sgp);}
+            TextView meterText=tx("",11,muted,true);LinearLayout.LayoutParams mtp=lp(-2,-2);mtp.leftMargin=dp(10);meter.addView(meterText,mtp);
+            pass.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence a,int b,int c2,int d){}public void onTextChanged(CharSequence a,int b,int c2,int d){}public void afterTextChanged(android.text.Editable e){int st=LocalAccount.strength(e.toString());int col=st<=1?critical:st==2?warning:positive;for(int i=0;i<4;i++)segs[i].setBackground(shape(i<st?col:raised,3));meterText.setText(e.length()==0?"":new String[]{"","Too short","Okay","Good","Strong"}[st]);meterText.setTextColor(col);}});
+            authField(f,"Confirm password",confirm);
+        }
         TextView error=tx("",13,critical,false);LinearLayout.LayoutParams ep=lp(-1,-2);ep.topMargin=dp(10);f.addView(error,ep);
-        Button go=button("Create account",lime,accentOn);go.setTextSize(16);LinearLayout.LayoutParams gp=lp(-1,54);gp.topMargin=dp(14);f.addView(go,gp);
-        TextView note=tx("Accounts live in a private database on this phone. Passwords are stored only as a salted hash.",11,muted,false);note.setGravity(Gravity.CENTER);LinearLayout.LayoutParams np=lp(-1,-2);np.topMargin=dp(14);f.addView(note,np);
-        TextView guest=tx("Continue as guest",14,lime,true);guest.setGravity(Gravity.CENTER);guest.setFocusable(true);guest.setBackground(rippleOn(Color.TRANSPARENT,12));LinearLayout.LayoutParams gup=lp(-1,48);gup.topMargin=dp(6);f.addView(guest,gup);
-        Runnable mode=()->{
-            boolean l=login[0];name.setVisibility(l?View.GONE:View.VISIBLE);confirm.setVisibility(l?View.GONE:View.VISIBLE);meter.setVisibility(l?View.GONE:View.VISIBLE);knownBox.setVisibility(l&&!known.isEmpty()?View.VISIBLE:View.GONE);go.setText(l?"Log in":"Create account");error.setText("");
-            signTab.setBackground(l?null:shape(panel,11));logTab.setBackground(l?shape(panel,11):null);signTab.setTextColor(l?muted:ink);logTab.setTextColor(l?ink:muted);
-        };
-        authModeRun=mode;signTab.setOnClickListener(v->{login[0]=false;mode.run();});logTab.setOnClickListener(v->{login[0]=true;mode.run();});mode.run();
         android.text.TextWatcher clear=new android.text.TextWatcher(){public void beforeTextChanged(CharSequence a,int b,int c2,int d){}public void onTextChanged(CharSequence a,int b,int c2,int d){error.setText("");}public void afterTextChanged(android.text.Editable e){}};
         for(android.widget.EditText e:new android.widget.EditText[]{name,email,pass,confirm})e.addTextChangedListener(clear);
+        Button go=button(login?"Log in":"Create account",lime,accentOn);go.setTextSize(16);LinearLayout.LayoutParams gp=lp(-1,54);gp.topMargin=dp(10);f.addView(go,gp);
         go.setOnClickListener(v->{
-            String err=login[0]?LocalAccount.logIn(this,email.getText().toString(),pass.getText().toString()):LocalAccount.signUp(this,name.getText().toString(),email.getText().toString(),pass.getText().toString(),confirm.getText().toString());
+            String err=login?LocalAccount.logIn(this,email.getText().toString(),pass.getText().toString()):LocalAccount.signUp(this,name.getText().toString(),email.getText().toString(),pass.getText().toString(),confirm.getText().toString());
             if(err!=null){error.setText(err);if(!reducedMotion())error.animate().translationX(dp(6)).setDuration(60).withEndAction(()->error.animate().translationX(0).setDuration(60).start()).start();return;}
             pass.setText("");confirm.setText("");finishAuth();
         });
-        guest.setOnClickListener(v->{LocalAccount.continueAsGuest(this);finishAuth();});
-        authLayer.setAlpha(0f);authLayer.animate().alpha(1f).setDuration(reducedMotion()?0:200).start();
+        authLink(f,login?"New here? Create an account":"Already have an account? Log in",lime,()->authEmail(!login,email.getText().toString()));
+        TextView note=tx("Your password is never stored, only a salted hash of it.",11,muted,false);note.setGravity(Gravity.CENTER);f.addView(note,lp(-1,-2));
+        if(login&&!mail.isEmpty())pass.requestFocus();
+    }
+    // ---- Privacy policy (the same text as PRIVACY.md) ----
+    private static final String[][] PRIVACY={
+        {"In short","Kadamm has no server, no ads and no tracking. What it records stays on your phone. If you connect Google, a copy goes to your own Google Drive, and nobody else, including the person who makes Kadamm, can see it."},
+        {"What Kadamm records","Steps from your phone's motion sensor. Your walks and runs: time, distance, pace, and the route from your phone's location while a session is recording. What you enter yourself, such as weight, goals, lab results and blood pressure. With your permission, steps, heart rate, sleep and other measurements from Health Connect or your watch."},
+        {"Where it is kept","In Kadamm's private storage on your phone. If you create an account with an email, it exists only on that phone, and only a salted hash of the password is kept."},
+        {"Google account and Drive","Connecting Google is optional. Kadamm asks for one permission: to read and write its own hidden app folder in your Google Drive. It saves your backup there and reads it back when you sign in on another phone. It can't see any of your other files. It also reads your account's name and email to show who is signed in. Google data is used only for this backup. It is never sold, shared, used for ads or read by people. Kadamm's use of information received from Google APIs follows the Google API Services User Data Policy, including the Limited Use requirements."},
+        {"What leaves your phone","Maps come from OpenStreetMap, which sees the area of the map you open. The weather for a session comes from Open-Meteo, which is sent the session's place and day. Street names come from your phone's own address lookup, usually Google's. Kadamm checks GitHub for new versions. None of these requests include your name, email, steps or health data. If your phone's own backup is switched on, Android may also include Kadamm's data in it. Anything you share or send, such as a picture of a walk, goes only where you choose."},
+        {"Deleting your data","Delete a session or a month in Kadamm. Delete the Google copy with Profile > Google backup > Disconnect > Delete copy, or from your Google Account's list of connected apps. Uninstalling Kadamm removes everything it kept on the phone."},
+        {"Not medical advice","Kadamm's health figures are for your own information and aren't a diagnosis."},
+        {"Questions","Open an issue at github.com/vrajchauhan10/Kadamm. If this policy changes, the new text appears here and on that page with its date."}};
+    private void showPrivacy(){
+        LinearLayout c=col();c.setPadding(dp(22),dp(4),dp(22),dp(8));c.addView(tx("Last updated 13 December 2026",11,muted,false));
+        for(String[] s:PRIVACY){TextView h=tx(s[0],15,ink,true);LinearLayout.LayoutParams hp=lp(-1,-2);hp.topMargin=dp(16);c.addView(h,hp);TextView t=tx(s[1],13,muted,false);t.setLineSpacing(0,1.2f);LinearLayout.LayoutParams p=lp(-1,-2);p.topMargin=dp(4);c.addView(t,p);}
+        android.widget.ScrollView sv=new android.widget.ScrollView(this);sv.addView(c);dialog().setTitle("Privacy policy").setView(sv).setPositiveButton("Close",null).show();
     }
     private android.widget.EditText field(String hint,int type){
         android.widget.EditText e=new android.widget.EditText(this);e.setHint(hint);e.setInputType(type);e.setSingleLine(true);e.setTextSize(15);e.setTextColor(ink);e.setHintTextColor(muted);
@@ -3653,13 +3700,17 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         brand("SETTINGS","Auto-tracking","Kadamm notices when you start walking or running and records it for you.");
         boolean on=AutoTrack.enabled(this),bgLoc=AutoTrack.backgroundLocation(this);
         LinearLayout c=card();LinearLayout r=row();c.addView(r);LinearLayout l=col();r.addView(l,new LinearLayout.LayoutParams(0,-2,1));
-        l.addView(tx("Auto-record walks and runs",16,ink,true));l.addView(tx("Starts a session with the map when activity recognition sees you walking or running, even with Kadamm closed.",11,muted,false));
+        l.addView(tx("Auto-record walks and runs",16,ink,true));l.addView(tx("Starts a session with the map after about "+StepWatch.WALK_STEPS+" steps in a row, even with Kadamm closed. Those first steps are included.",11,muted,false));
         android.widget.Switch sw=new android.widget.Switch(this);sw.setChecked(on);sw.setThumbTintList(switchTint());r.addView(sw);
-        sw.setOnCheckedChangeListener((b,v)->{AutoTrack.s(this).edit().putBoolean("autoTrack",v).apply();AutoTrack.sync(this);
+        sw.setOnCheckedChangeListener((b,v)->{AutoTrack.s(this).edit().putBoolean("autoTrack",v).apply();AutoTrack.sync(this);StepWatch.sync(this);
             if(v&&!AutoTrack.backgroundLocation(this))dialog().setTitle("Allow location all the time").setMessage("To draw the route of a walk Kadamm starts by itself, Android needs location set to \"Allow all the time\". On the next screen choose that option.").setNegativeButton("Not now",null).setPositiveButton("Continue",(d,w)->requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION},BG_LOCATION_PERMISSION)).show();
             renderPageNow();});
         if(on&&!bgLoc){TextView warn=tx("Location is not set to \"Allow all the time\", so automatic sessions count steps and time but may miss the route.",11,warning,false);LinearLayout.LayoutParams wp=lp(-1,-2);wp.topMargin=dp(8);c.addView(warn,wp);
             Button fix=button("Allow location all the time",lime,accentOn);LinearLayout.LayoutParams fp=lp(-1,44);fp.topMargin=dp(8);c.addView(fix,fp);fix.setOnClickListener(v->requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION},BG_LOCATION_PERMISSION));}
+        LinearLayout lc=card();LinearLayout lr=row();lc.addView(lr);LinearLayout ll=col();lr.addView(ll,new LinearLayout.LayoutParams(0,-2,1));
+        ll.addView(tx("Count steps with Kadamm closed",16,ink,true));ll.addView(tx(on?"Always on with auto-recording. Android shows a small silent notification for it.":"Keeps today's count and the widgets moving. Android shows a small silent notification for it.",11,muted,false));
+        android.widget.Switch ls=new android.widget.Switch(this);ls.setChecked(StepWatch.wanted(this));ls.setEnabled(!on&&DaySteps.ready(this));ls.setThumbTintList(switchTint());ls.setContentDescription("Count steps with Kadamm closed");lr.addView(ls);
+        ls.setOnCheckedChangeListener((b,v)->{AutoTrack.s(this).edit().putBoolean("liveCount",v).apply();StepWatch.sync(this);});
         LinearLayout f=card();f.addView(tx("Finish automatically",16,ink,true));
         f.addView(tx("Any session, automatic or started by you, closes by itself after this long without steps or movement, paused or not. You can also change it on the live screen.",11,muted,false));
         choiceChips(f,"After no movement for",new int[]{2,3,5,10,0},AutoTrack.stopAfterMin(this),"autoStopMin",v->v==0?"Off":v+" min");
@@ -3672,13 +3723,14 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
     private String size(long b){return b>=1048576?String.format(Locale.US,"%.1f MB",b/1048576d):String.format(Locale.US,"%.0f KB",Math.max(1,b/1024d));}
     private void renderStorage(){
         brand("SETTINGS","Storage & backup",null);
+        renderGoogleBackup();
         JSONArray h=history();long histBytes=historyPrefs.getString("sessions","[]").length(),mapBytes=bytesOf(new java.io.File(getCacheDir(),"osm-tile-cache")),shareBytes=bytesOf(new java.io.File(getCacheDir(),"share"));
         LinearLayout u=card();u.addView(tx("ON THIS PHONE",10,muted,true));
         detailRow(u,"SESSIONS",h.length()+" · "+size(histBytes),"SAVED ROUTES",String.valueOf(Insights.routes(this).length()));
         detailRow(u,"MAP CACHE",size(mapBytes),"SHARE IMAGES",size(shareBytes));
         Button clear=button("Clear map cache and share images",raised,ink);LinearLayout.LayoutParams cp=lp(-1,44);cp.topMargin=dp(8);u.addView(clear,cp);
         clear.setOnClickListener(v->{deleteTree(new java.io.File(getCacheDir(),"osm-tile-cache"));deleteTree(new java.io.File(getCacheDir(),"share"));toast("Cache cleared. Map tiles download again when needed.");renderPageNow();});
-        LinearLayout b=card();b.addView(tx("Backup",16,ink,true));b.addView(tx("Save all sessions, routes, daily steps, goals and settings to a file in a place you choose (Downloads, Google Drive, a USB drive…). Restore it here later, or on a new phone.",11,muted,false));
+        LinearLayout b=card();b.addView(tx("Backup file",16,ink,true));b.addView(tx("Save everything to a file in a place you choose (Downloads, a USB drive…). Restore it here later, or on a new phone.",11,muted,false));
         LinearLayout br=row();LinearLayout.LayoutParams bp=lp(-1,46);bp.topMargin=dp(10);b.addView(br,bp);
         Button exp=button("Save backup",lime,accentOn),imp=button("Restore",raised,ink);br.addView(exp,new LinearLayout.LayoutParams(0,-1,1));LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(0,-1,1);ip.leftMargin=dp(8);br.addView(imp,ip);
         exp.setOnClickListener(v->{try{startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE,"kadamm-backup-"+todayKey()+".json"),EXPORT_REQUEST);}catch(Exception e){toast("No file picker available");}});
@@ -3697,28 +3749,28 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
     }
     private void deleteTree(java.io.File f){if(f==null||!f.exists())return;java.io.File[] k=f.listFiles();if(k!=null)for(java.io.File x:k)deleteTree(x);f.delete();}
     private void deleteMonth(String month){
-        try{JSONArray h=history(),kept=new JSONArray();for(int i=0;i<h.length();i++){JSONObject o=h.optJSONObject(i);if(o!=null&&!o.optString("day","").startsWith(month))kept.put(o);}historyPrefs.edit().putString("sessions",kept.toString()).apply();}catch(Exception ignored){}
-        for(String[] pk:new String[][]{{DaySteps.PREFS,"days"},{"kadamm_health","healthDays"}}){
+        JSONArray h=history();java.util.Set<Long> ids=new java.util.HashSet<>();for(int i=0;i<h.length();i++){JSONObject o=h.optJSONObject(i);if(o!=null&&o.optString("day","").startsWith(month))ids.add(o.optLong("id"));}Snapshot.deleteSessions(this,ids);
+        java.util.List<String> gone=new java.util.ArrayList<>();for(String k:DaySteps.allDayTotals(this).keySet())if(k.startsWith(month)&&!k.equals(todayKey()))gone.add(k);Snapshot.deleted(this,"days",gone);
+        for(String[] pk:new String[][]{{DaySteps.PREFS,"days"},{"kadamm_health","healthDays"},{"kadamm_health","restoredDays"}}){
             SharedPreferences p=getSharedPreferences(pk[0],MODE_PRIVATE);
             try{JSONObject d=new JSONObject(p.getString(pk[1],"{}"));java.util.List<String> drop=new java.util.ArrayList<>();for(java.util.Iterator<String> it=d.keys();it.hasNext();){String k=it.next();if(k.startsWith(month)&&!k.equals(todayKey()))drop.add(k);}for(String k:drop)d.remove(k);p.edit().putString(pk[1],d.toString()).apply();}catch(Exception ignored){}
         }
     }
     private static final String[][] BACKUP={{"kadamm_history","sessions"},{"kadamm_routes","routes"},{DaySteps.PREFS,"days"},{"kadamm_health","healthDays"}};
     @Override protected void onActivityResult(int request,int result,Intent data){
-        super.onActivityResult(request,result,data);if(result!=RESULT_OK||data==null||data.getData()==null)return;Uri uri=data.getData();
+        super.onActivityResult(request,result,data);if(request==GOOGLE_ACCOUNT||request==GOOGLE_CONSENT){googleResult(request,result,data);return;}if(result!=RESULT_OK||data==null||data.getData()==null)return;Uri uri=data.getData();
         if(request==PHOTO_REQUEST){savePhoto(uri);return;}
         if(request==EXPORT_REQUEST){
             try{
-                JSONObject root=new JSONObject();root.put("app","Kadamm");root.put("version",APP_VERSION);root.put("savedAt",System.currentTimeMillis());
-                for(String[] b:BACKUP)root.put(b[0]+"."+b[1],getSharedPreferences(b[0],MODE_PRIVATE).getString(b[1],b[1].equals("sessions")||b[1].equals("routes")?"[]":"{}"));
-                JSONObject settings=new JSONObject();for(java.util.Map.Entry<String,?> e:getSharedPreferences("kadamm_settings",MODE_PRIVATE).getAll().entrySet())settings.put(e.getKey(),e.getValue());root.put("settings",settings);
-                try(java.io.OutputStream out=getContentResolver().openOutputStream(uri)){out.write(root.toString(2).getBytes("UTF-8"));}
+                JSONObject root=Snapshot.export(this);
+                try(java.io.OutputStream out=getContentResolver().openOutputStream(uri)){out.write(root.toString().getBytes("UTF-8"));}
                 toast("Backup saved");
             }catch(Exception e){toast("Couldn't save the backup");}
         }else if(request==IMPORT_REQUEST){
             try{
                 java.io.ByteArrayOutputStream buf=new java.io.ByteArrayOutputStream();try(java.io.InputStream in=getContentResolver().openInputStream(uri)){byte[] b=new byte[8192];int n;while((n=in.read(b))>0)buf.write(b,0,n);}
                 JSONObject root=new JSONObject(buf.toString("UTF-8"));if(!"Kadamm".equals(root.optString("app")))throw new IllegalArgumentException();
+                if(root.optInt("format")>=2){dialog().setTitle("Restore this backup?").setMessage("Everything in the file is added to what's on this phone. Nothing is deleted, and each day keeps its higher step count.").setNegativeButton("Cancel",null).setPositiveButton("Restore",(d,w)->restoreFile(root)).show();return;}
                 dialog().setTitle("Restore this backup?").setMessage("Sessions and routes from the file are added to what's on this phone (nothing is deleted). Daily steps keep the higher number for each day. Settings come from the file.").setNegativeButton("Cancel",null).setPositiveButton("Restore",(d,w)->{restore(root);toast("Backup restored");renderPageNow();}).show();
             }catch(Exception e){toast("That file isn't a Kadamm backup");}
         }
@@ -3738,6 +3790,123 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
             }
             JSONObject st=root.optJSONObject("settings");if(st!=null){SharedPreferences.Editor e=getSharedPreferences("kadamm_settings",MODE_PRIVATE).edit();for(java.util.Iterator<String> it=st.keys();it.hasNext();){String k=it.next();Object v=st.get(k);if(v instanceof Boolean)e.putBoolean(k,(Boolean)v);else if(v instanceof Integer)e.putInt(k,(Integer)v);else if(v instanceof String)e.putString(k,(String)v);}e.apply();}
         }catch(Exception ignored){}
+    }
+    private void restoreFile(JSONObject root){
+        BackupSheet sheet=new BackupSheet("Restoring your backup","Adding what's in the file to this phone…");
+        new Thread(()->{String err=null;Snapshot.Result r=null;try{r=Snapshot.merge(this,root);}catch(Exception e){err=DriveSync.explain(e);}String fe=err;Snapshot.Result fr=r;
+            runOnUiThread(()->{if(isDestroyed())return;if(fe!=null){sheet.failed("Couldn't restore the backup",fe,null,null);return;}afterRestore();sheet.done(fr.any()?"Your data is back":"Already up to date",fr.any()?"Added "+restored(fr)+". Nothing on this phone was replaced.":"This phone already had everything in the file.",backupRows(false));});}).start();
+    }
+    /** Restored settings change the theme, counting and auto-tracking too. */
+    private void afterRestore(){AutoTrack.sync(this);StepWatch.sync(this);StepsWidget.refresh(this);dayTotals=null;applyTheme();forgetTabs();renderPageNow();DriveSync.soon(this);}
+    private String restored(Snapshot.Result r){
+        if(r==null||!r.any())return "nothing new, this phone already had it all";
+        java.util.List<String> l=new ArrayList<>();if(r.sessions>0)l.add(r.sessions+(r.sessions==1?" session":" sessions"));if(r.days>0)l.add(r.days+(r.days==1?" day of steps":" days of steps"));if(r.routes>0)l.add(r.routes+(r.routes==1?" route":" routes"));if(r.reports>0)l.add(r.reports+(r.reports==1?" lab report":" lab reports"));return android.text.TextUtils.join(", ",l);
+    }
+    // ---- Google backup ----
+    private static final int GOOGLE_ACCOUNT=301,GOOGLE_CONSENT=302;
+    private static String googlePick="";
+    private String backupAge(){long at=DriveSync.lastSync(this);if(at==0)return "not backed up yet";long m=(System.currentTimeMillis()-at)/60000;return m<1?"backed up just now":m<60?"backed up "+m+" min ago":m<1440?"backed up "+m/60+" h ago":"backed up "+m/1440+(m<2880?" day ago":" days ago");}
+    private String syncText(){
+        if(!DriveSync.linked(this))return "Not backed up to Google";if(!DriveSync.lastError(this).isEmpty())return "Backup needs attention";
+        if(DriveSync.upToDate(this))return "All data "+backupAge();return DriveSync.lastSync(this)==0?"Not backed up yet":"New data waiting to back up";
+    }
+    /** Green ring and tick when everything is in Google, red ring and "!" when it isn't. Follows the backup while on screen. */
+    private final class SyncMark extends View implements SharedPreferences.OnSharedPreferenceChangeListener {
+        private final int badge;private final android.graphics.Paint p=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        /** badge is the symbol's size in dp; 0 draws only the ring, and a view no bigger than the badge draws only the symbol. */
+        SyncMark(android.content.Context c,int badge){super(c);this.badge=badge;setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
+        @Override protected void onAttachedToWindow(){super.onAttachedToWindow();Snapshot.sync(getContext()).registerOnSharedPreferenceChangeListener(this);}
+        @Override protected void onDetachedFromWindow(){Snapshot.sync(getContext()).unregisterOnSharedPreferenceChangeListener(this);super.onDetachedFromWindow();}
+        private boolean was=DriveSync.upToDate(MainActivity.this);
+        /** The words beside the symbol change too when a backup finishes by itself. */
+        @Override public void onSharedPreferenceChanged(SharedPreferences s,String k){postInvalidate();boolean ok=DriveSync.upToDate(getContext());if(ok==was)return;was=ok;forgetTabs();if(badge>17&&resumed&&(page.equals("Profile")||page.equals("Storage")))post(()->{if(isAttachedToWindow())renderPageNow();});}
+        @Override protected void onDraw(android.graphics.Canvas c){
+            boolean ok=DriveSync.upToDate(getContext());int color=ok?Color.rgb(52,168,83):Color.rgb(229,57,53);float w=getWidth(),h=getHeight(),d=getResources().getDisplayMetrics().density,b=badge*d;boolean ring=b==0||w>b*1.6f;
+            if(ring){float s=(badge==0?3:2)*d;p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(s);p.setColor(color);c.drawCircle(w/2,h/2,Math.min(w,h)/2-s/2-(badge==0?0:1.5f*d),p);}
+            if(b==0)return;float r=b/2,x=ring?w-r:w/2,y=ring?h-r:h/2;p.setStyle(android.graphics.Paint.Style.FILL);if(ring){p.setColor(bg);c.drawCircle(x,y,r,p);r-=1.5f*d;}p.setColor(color);c.drawCircle(x,y,r,p);
+            p.setColor(Color.WHITE);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(r*.26f);p.setStrokeCap(android.graphics.Paint.Cap.ROUND);p.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+            if(ok){android.graphics.Path t=new android.graphics.Path();t.moveTo(x-r*.42f,y+r*.02f);t.lineTo(x-r*.1f,y+r*.34f);t.lineTo(x+r*.44f,y-r*.3f);c.drawPath(t,p);}else{c.drawLine(x,y-r*.48f,x,y+r*.1f,p);c.drawPoint(x,y+r*.48f,p);}
+        }
+    }
+    /** The backup window: what's happening, then what was saved or brought back. */
+    private final class BackupSheet {
+        final android.app.Dialog d=new android.app.Dialog(MainActivity.this);final LinearLayout box=col();
+        BackupSheet(String title,String text){
+            d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);android.widget.ScrollView sv=new android.widget.ScrollView(MainActivity.this);sv.addView(box);d.setContentView(sv);box.setGravity(Gravity.CENTER_HORIZONTAL);box.setPadding(dp(24),dp(28),dp(24),dp(20));sv.setBackground(panelShape(28));
+            ProgressBar p=new ProgressBar(MainActivity.this);p.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(lime));box.addView(p,lp(56,56));words(title,text);d.setCancelable(false);
+            android.view.Window w=d.getWindow();if(w!=null)w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));d.show();if(w!=null)w.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(32),dp(420)),-2);
+        }
+        private void words(String title,String text){
+            TextView t=tx(title,21,ink,true);t.setGravity(Gravity.CENTER);LinearLayout.LayoutParams tp=lp(-1,-2);tp.topMargin=dp(16);box.addView(t,tp);
+            TextView s=tx(text,13,muted,false);s.setGravity(Gravity.CENTER);s.setLineSpacing(0,1.15f);LinearLayout.LayoutParams sp=lp(-1,-2);sp.topMargin=dp(6);box.addView(s,sp);
+        }
+        private void mark(int res,int color){
+            box.removeAllViews();android.widget.ImageView i=icon(res,Color.WHITE,16);GradientDrawable g=new GradientDrawable();g.setShape(GradientDrawable.OVAL);g.setColor(color);i.setBackground(g);box.addView(i,lp(68,68));
+            if(!reducedMotion()){i.setScaleX(.6f);i.setScaleY(.6f);i.animate().scaleX(1f).scaleY(1f).setDuration(260).setInterpolator(new android.view.animation.OvershootInterpolator()).start();}
+        }
+        /** Rows are name, value pairs. */
+        void done(String title,String text,String[]... rows){
+            mark(R.drawable.ic_check,Color.rgb(52,168,83));words(title,text);
+            if(rows.length>0){LinearLayout l=col();l.setPadding(dp(16),dp(6),dp(16),dp(6));l.setBackground(shape(raised,16));LinearLayout.LayoutParams p=lp(-1,-2);p.topMargin=dp(18);box.addView(l,p);
+                for(String[] r:rows){LinearLayout x=row();TextView a=tx(r[0],13,muted,false),b=tx(r[1],14,ink,true);b.setGravity(Gravity.END);b.setSingleLine(true);b.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);x.addView(a);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-2,1);bp.leftMargin=dp(12);x.addView(b,bp);l.addView(x,lp(-1,36));}}
+            end("Done",null,null);
+        }
+        void failed(String title,String text,String action,Runnable again){mark(R.drawable.ic_close,Color.rgb(229,57,53));words(title,text);end("Close",action,again);}
+        private void end(String close,String action,Runnable go){
+            LinearLayout r=row();LinearLayout.LayoutParams p=lp(-1,50);p.topMargin=dp(20);box.addView(r,p);Button c=button(close,go==null?lime:raised,go==null?accentOn:ink);c.setTextSize(15);c.setOnClickListener(v->d.dismiss());r.addView(c,new LinearLayout.LayoutParams(0,-1,1));
+            if(go!=null){Button b=button(action,lime,accentOn);b.setTextSize(15);b.setOnClickListener(v->{d.dismiss();go.run();});LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-1,1);bp.leftMargin=dp(8);r.addView(b,bp);}
+            d.setCancelable(true);
+        }
+    }
+    /** What the backup holds now. */
+    private String[][] backupRows(boolean google){
+        JSONArray h=history();Map<String,Long> t=DaySteps.allDayTotals(this);int earned=0;for(Progress.Badge b:Progress.badges(this,h,t,dailyGoal()))if(b.earned())earned++;
+        java.util.List<String[]> l=new ArrayList<>();l.add(new String[]{"Walks and runs",String.valueOf(h.length())});l.add(new String[]{"Days of steps",String.valueOf(t.size())});l.add(new String[]{"Badges",String.valueOf(earned)});
+        if(google){l.add(new String[]{"Size",size(DriveSync.size(this))});l.add(new String[]{"Google account",DriveSync.email(this)});}return l.toArray(new String[0][]);
+    }
+    private void renderGoogleBackup(){
+        LinearLayout c=card();c.addView(tx("Google backup",16,ink,true));boolean on=DriveSync.linked(this);String err=DriveSync.lastError(this);
+        c.addView(tx(on?DriveSync.email(this):"Your data is only on this phone. If the phone is lost, it's gone.",12,on?muted:warning,false));
+        if(on){boolean ok=DriveSync.upToDate(this);LinearLayout sr=row();LinearLayout.LayoutParams sp=lp(-1,-2);sp.topMargin=dp(12);c.addView(sr,sp);sr.addView(new SyncMark(this,20),lp(24,24));TextView st=tx(!err.isEmpty()?err:syncText()+(ok&&DriveSync.size(this)>0?" · "+size(DriveSync.size(this)):""),13,ok?green():critical,true);LinearLayout.LayoutParams stp=new LinearLayout.LayoutParams(0,-2,1);stp.leftMargin=dp(8);sr.addView(st,stp);}
+        TextView t=tx("Everything is included: sessions with their maps, daily steps, badges, streaks, challenges, sleep, watch measurements, lab results, saved routes, goals and settings. It's kept in a private Kadamm folder in your Google Drive that other apps can't open. Kadamm can't see the rest of your Drive.",11,muted,false);LinearLayout.LayoutParams tp=lp(-1,-2);tp.topMargin=dp(8);c.addView(t,tp);
+        LinearLayout br=row();LinearLayout.LayoutParams bp=lp(-1,48);bp.topMargin=dp(12);c.addView(br,bp);
+        Button go=button(!on?"Connect Google account":err.startsWith("Sign in")?"Sign in again":"Back up now",lime,accentOn);br.addView(go,new LinearLayout.LayoutParams(0,-1,1));
+        go.setOnClickListener(v->{if(!on)linkGoogle();else if(err.startsWith("Sign in"))askGoogle(DriveSync.email(this));else syncGoogle(false);});
+        if(on){Button off=button("Disconnect",raised,ink);LinearLayout.LayoutParams op=new LinearLayout.LayoutParams(0,-1,1);op.leftMargin=dp(8);br.addView(off,op);
+            off.setOnClickListener(v->dialog().setTitle("Disconnect Google?").setMessage("Kadamm stops backing up. You can leave the copy in your Google account, so connecting again brings it back, or delete it. Your data on this phone stays either way.").setNeutralButton("Cancel",null)
+                .setNegativeButton("Delete copy",(d,w)->dialog().setTitle("Delete the copy in Google?").setMessage("Your data will only be on this phone. This can't be undone.").setNegativeButton("Keep",null).setPositiveButton("Delete",(d2,w2)->DriveSync.deleteCloud(this,(e,r)->{if(isDestroyed())return;toast(e==null?"Google copy deleted":e);renderPageNow();})).show())
+                .setPositiveButton("Keep copy",(d,w)->{DriveSync.unlink(this);renderPageNow();}).show());}
+    }
+    private void linkGoogle(){
+        try{startActivityForResult(android.accounts.AccountManager.newChooseAccountIntent(null,null,new String[]{"com.google"},null,null,null,null),GOOGLE_ACCOUNT);}catch(Exception e){toast("No Google account can be chosen on this phone");}
+    }
+    /** Asks Google for access to Kadamm's own backup folder; its consent screen shows only the first time. */
+    private void askGoogle(String email){
+        googlePick=email;com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(this).authorize(DriveSync.request(email))
+            .addOnSuccessListener(this,r->{if(r.hasResolution())try{startIntentSenderForResult(r.getPendingIntent().getIntentSender(),GOOGLE_CONSENT,null,0,0,0);}catch(Exception e){googleFailed(e);}else googleLinked();})
+            .addOnFailureListener(this,this::googleFailed);
+    }
+    private void googleFailed(Throwable e){android.util.Log.w("KadammBackup","sign-in failed",e);dialog().setTitle("Couldn't connect to Google").setMessage(DriveSync.explain(e)).setPositiveButton("OK",null).show();}
+    private void googleResult(int request,int result,Intent data){
+        if(request==GOOGLE_ACCOUNT){String n=result==RESULT_OK&&data!=null?data.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_NAME):null;if(n!=null)askGoogle(n);return;}
+        try{com.google.android.gms.auth.api.identity.AuthorizationResult r=com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data);
+            if(!r.getGrantedScopes().contains(DriveSync.SCOPE)){googleFailed(new IllegalArgumentException("Kadamm wasn't given access to its backup folder, so nothing was saved. Try again and allow it."));return;}googleLinked();}
+        catch(Exception e){if(result==RESULT_OK||e instanceof com.google.android.gms.common.api.ApiException&&((com.google.android.gms.common.api.ApiException)e).getStatusCode()!=16)googleFailed(e);}
+    }
+    private void googleLinked(){DriveSync.link(this,googlePick);syncGoogle(true);}
+    /** Syncs with a message on screen. The first time it also signs you in when you came from the welcome page. */
+    private void syncGoogle(boolean first){
+        BackupSheet sheet=new BackupSheet(first?"Connecting your data":"Backing up",first?"Looking for your Kadamm backup in Google Drive…":"Saving everything to your Google Drive…");
+        Runnable go=()->DriveSync.now(this,(err,r)->{
+            if(isDestroyed())return;
+            if(err!=null){renderPageNow();boolean sign=err.startsWith("Sign in");sheet.failed(first?"Connected, but not backed up yet":"Backup didn't finish",err+(sign?"":" Your data is still safe on this phone."),sign?"Sign in again":"Try again",()->{if(sign)askGoogle(DriveSync.email(this));else syncGoogle(false);});return;}
+            if(r.any()||r.settings)afterRestore();else renderPageNow();
+            if(r.any())sheet.done("Your data is back","Brought back "+restored(r)+". From now on Kadamm backs up by itself.",backupRows(true));
+            else if(first)sheet.done("Google backup is on","Everything on this phone is now in your Google account too. Kadamm backs up by itself after each session and when you leave the app.",backupRows(true));
+            else if(!r.saved)sheet.done("Already backed up","Nothing has changed since the last backup, so nothing was uploaded again.",backupRows(true));
+            else sheet.done("Everything is backed up","If you change or lose this phone, sign in with this Google account and it all comes back.",backupRows(true));});
+        if(authLayer==null){go.run();return;}
+        new Thread(()->{String name=DriveSync.displayName(this);runOnUiThread(()->{if(isDestroyed())return;LocalAccount.google(this,name,DriveSync.email(this));if(authLayer!=null)finishAuth();go.run();});}).start();
     }
     // ---- Permissions ----
     private static final int LOCATION_PERMISSION=103;
@@ -4331,7 +4500,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         dialog().setView(box).setPositiveButton("Close",null).show();
     }
     @Override public void onBackPressed(){
-        if(authLayer!=null){super.onBackPressed();return;}
+        if(authLayer!=null){if(authForm)authWelcome();else super.onBackPressed();return;}
         if(mapLayer!=null&&mapLayer.getVisibility()==View.VISIBLE){closeMapView();return;}
         if(liveLayer!=null&&liveLayer.getVisibility()==View.VISIBLE){closeLive();return;}
         if(drawerLayer!=null&&drawerLayer.getVisibility()==View.VISIBLE){closeDrawer();return;}

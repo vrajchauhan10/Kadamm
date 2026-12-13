@@ -52,7 +52,7 @@
 - **Install on the watch:** turn on *Developer options › ADB debugging* and *Wireless debugging* on the watch, then on a computer run `adb connect <watch-ip>:<port>` and `adb install Kadamm-Wear-<version>.apk`. Keep Kadamm installed on the phone; the two pair automatically.
 
 ### Your data, your phone
-- **Stays on your phone:** everything is stored on your phone, and accounts are local.
+- **Stays yours:** everything is stored on your phone. If you connect Google, a copy is kept in a private folder in your own Google Drive; there is no Kadamm server. See the [privacy policy](PRIVACY.md).
 - **Health Connect is optional:** Kadamm can add steps and heart rate from Samsung Health, Zepp, Google Fit and others, and import months of past walks. Switch it off and Kadamm counts on its own.
 - **No double counting:** step sources are never added together; Kadamm takes the most complete count.
 - **Nothing made up:** when a sensor isn't available, Kadamm shows it as unavailable instead of guessing.

@@ -34,8 +34,22 @@ final class SessionRules {
             if(!"indoor".equals(s.optString("activityMode","outdoor")))split(c,s);
             if(Insights.vehicle(s))return null;
             if(stepsOk&&s.optLong("steps",0)<MIN_STEPS)return null;
+            settleType(c,s);
             return s;
         }catch(Exception e){return s;}
+    }
+
+    /**
+     * A session is "Mixed" only when both kinds last a minute and 5 % of the time. A shorter stretch is a misread
+     * stride or a dash across a road: its time and distance go to the other kind.
+     */
+    private static void settleType(Context c,JSONObject s)throws Exception{
+        long w=s.optLong("walkDurationMs",0),r=s.optLong("runDurationMs",0),less=Math.min(w,r);if(less<=0||less>=60000L&&less>=(w+r)*.05)return;
+        boolean walk=w>=r;double km=s.optDouble("walkDistanceKm",0)+s.optDouble("runDistanceKm",0);String type=walk?"Walk":"Run";
+        s.put("type",type).put("walkDurationMs",walk?w+r:0).put("runDurationMs",walk?0:w+r).put("walkDistanceKm",walk?km:0).put("runDistanceKm",walk?0:km);
+        String label=s.optString("activityLabel","");if(!label.isEmpty())s.put("activityLabel",label.replaceFirst("^(Indoor|Outdoor) (walk|run)","$1 "+type.toLowerCase(Locale.US)));
+        JSONArray route=new JSONArray(s.optString("route","[]"));for(int i=0;i<route.length();i++){JSONObject p=route.getJSONObject(i);if(walk)p.remove("t");else p.put("t","r");}s.put("route",route.toString());
+        s.put("calories",Calories.estimate(c,walk?km:0,walk?w+r:0,walk?0:km,walk?0:w+r,s.optLong("steps",0)));
     }
 
     /** Minute windows over the 5-second timeline: vehicle minutes are removed, stepping-in-place minutes added as indoor distance. */
@@ -53,6 +67,8 @@ final class SessionRules {
             j=i;
         }
         double km=s.optDouble("distanceKm",0);StringBuilder note=new StringBuilder();
+        // Steps before the first GPS fix are already in the distance (RecorderService), so they aren't added again here.
+        double preFix=s.optDouble("preFixKm",0);if(preFix>0){indoorM=Math.max(0,indoorM-preFix*1000);note.append(String.format(Locale.US," · first %.2f km from your steps, before GPS",preFix));}
         if(vehicleM>=100){
             km=Math.max(0,km-vehicleM/1000);s.put("vehicleKm",vehicleM/1000);
             s.put("walkDistanceKm",Math.max(0,s.optDouble("walkDistanceKm",0)-vehicleM/1000));
@@ -61,12 +77,12 @@ final class SessionRules {
             note.append(String.format(Locale.US," · %.1f km in a vehicle left out",vehicleM/1000));
         }
         if(indoorSteps>=200&&allSteps>0){
-            boolean mostly=indoorSteps>=allSteps*.7&&km<.15;
+            boolean mostly=indoorSteps>=allSteps*.7&&km-preFix<.15;
             if(mostly){
                 s.put("activityMode","indoor");s.put("distanceEstimated",true);s.put("autoDetected","indoor");
                 double ikm=s.optLong("steps",0)*stride/1000;km=ikm;s.put("walkDistanceKm",ikm);s.put("indoorKm",ikm);
                 s.put("activityLabel","Indoor "+s.optString("type","Walk").toLowerCase(Locale.US)+" · detected: steps without moving, like a treadmill");
-            }else{
+            }else if(indoorM>=10){
                 double ikm=indoorM/1000;km+=ikm;s.put("indoorKm",ikm);s.put("walkDistanceKm",s.optDouble("walkDistanceKm",0)+ikm);
                 note.append(String.format(Locale.US," · %.2f km walked in place, from your steps",ikm));
             }

@@ -97,12 +97,26 @@ final class LocalAccount {
         Cursor q=db(c).rawQuery("SELECT id,salt,hash FROM accounts WHERE email=?",new String[]{email});
         if(!q.moveToFirst()){q.close();return "Email or password is incorrect";}
         long id=q.getLong(0);byte[] salt=Base64.decode(q.getString(1),Base64.NO_WRAP);String stored=q.getString(2);q.close();
+        if(GOOGLE.equals(stored))return "This account signs in with Google. Use Continue with Google.";
         // Constant-time comparison, so timing doesn't reveal how much of the hash matched.
         if(!MessageDigest.isEqual(hash(password,salt).getBytes(),stored.getBytes()))return "Email or password is incorrect";
         ContentValues v=new ContentValues();v.put("last_login",System.currentTimeMillis());db(c).update("accounts",v,"id=?",new String[]{String.valueOf(id)});
         p(c).edit().putLong("accountId",id).putString("email",email).putBoolean("loggedIn",true).putBoolean("guest",false).apply();
         return null;
     }
+    /** Signs in with a Google account you just allowed: the account with that email on this phone, or a new one without a password. */
+    static void google(Context c,String name,String email){
+        email=email.trim().toLowerCase(Locale.US);long now=System.currentTimeMillis(),id;SQLiteDatabase d=db(c);
+        Cursor q=d.rawQuery("SELECT id FROM accounts WHERE email=?",new String[]{email});id=q.moveToFirst()?q.getLong(0):-1;q.close();
+        ContentValues v=new ContentValues();v.put("last_login",now);
+        if(id>=0)d.update("accounts",v,"id=?",new String[]{String.valueOf(id)});
+        else{v.put("name",name==null||name.trim().isEmpty()?email.substring(0,email.indexOf('@')):name.trim());v.put("email",email);v.put("salt","");v.put("hash",GOOGLE);v.put("created",now);v.put("updated",now);id=d.insert("accounts",null,v);}
+        p(c).edit().putLong("accountId",id).putString("email",email).putBoolean("loggedIn",true).putBoolean("guest",false).apply();
+    }
+    /** Stands where the password hash would be; no password hashes to it. */
+    private static final String GOOGLE="google";
+    static boolean google(Context c,long id){Cursor q=db(c).rawQuery("SELECT hash FROM accounts WHERE id=?",new String[]{String.valueOf(id)});boolean yes=q.moveToFirst()&&GOOGLE.equals(q.getString(0));q.close();return yes;}
+    static boolean hasPassword(Context c){Account a=current(c);if(a==null)return false;Cursor q=db(c).rawQuery("SELECT hash FROM accounts WHERE id=?",new String[]{String.valueOf(a.id)});boolean yes=q.moveToFirst()&&!GOOGLE.equals(q.getString(0));q.close();return yes;}
     static void continueAsGuest(Context c){p(c).edit().putBoolean("guest",true).putBoolean("loggedIn",false).apply();}
     static void logOut(Context c){p(c).edit().putBoolean("loggedIn",false).putBoolean("guest",false).apply();}
 

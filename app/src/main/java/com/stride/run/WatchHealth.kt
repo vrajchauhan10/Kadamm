@@ -237,7 +237,7 @@ object WatchHealth {
 
         out.put("sources", JSONArray(allSources.toList())).put("by", sources).put("counts", counts).put("at", System.currentTimeMillis())
             .put("granted", JSONArray().apply { readTypes.keys.filter { has(it) }.forEach { put(it) } })
-        prefs.edit().putString("vitals", out.toString()).apply()
+        prefs.edit().putString("vitals", Snapshot.withArchive(context, out)).apply()
     }
 
     /** Resting heart rate baseline: the median of the last 14 days, from the watch's own figure or else the readings. */

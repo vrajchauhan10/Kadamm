@@ -137,7 +137,7 @@ final class Insights {
             JSONArray a=routes(c);a.put(r);put(c,a);
         }catch(Exception ignored){}
     }
-    static void deleteRoute(Context c,long id){JSONArray a=routes(c),out=new JSONArray();for(int i=0;i<a.length();i++){JSONObject r=a.optJSONObject(i);if(r!=null&&r.optLong("id")!=id)out.put(r);}put(c,out);}
+    static void deleteRoute(Context c,long id){Snapshot.deleted(c,"routes",id);JSONArray a=routes(c),out=new JSONArray();for(int i=0;i<a.length();i++){JSONObject r=a.optJSONObject(i);if(r!=null&&r.optLong("id")!=id)out.put(r);}put(c,out);}
     static void renameRoute(Context c,long id,String name){JSONArray a=routes(c);try{for(int i=0;i<a.length();i++){JSONObject r=a.optJSONObject(i);if(r!=null&&r.optLong("id")==id)r.put("name",name);}}catch(Exception ignored){}put(c,a);}
 
     /**

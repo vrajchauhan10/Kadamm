@@ -101,7 +101,7 @@ final class SleepTracker {
     static void addManual(Context c,String day,long start,long end){
         try{JSONObject o=new JSONObject(p(c).getString("manual","{}"));o.put(day,new JSONObject().put("s",start).put("e",end));p(c).edit().putString("manual",o.toString()).apply();}catch(Exception ignored){}
     }
-    static void removeManual(Context c,String day){try{JSONObject o=new JSONObject(p(c).getString("manual","{}"));o.remove(day);p(c).edit().putString("manual",o.toString()).apply();}catch(Exception ignored){}}
+    static void removeManual(Context c,String day){Snapshot.deleted(c,"sleep",day);try{JSONObject o=new JSONObject(p(c).getString("manual","{}"));o.remove(day);p(c).edit().putString("manual",o.toString()).apply();}catch(Exception ignored){}}
 
     /** The night that ended on {@code day} (yyyy-MM-dd), from the best source; null when nothing knows. */
     static Night night(Context c,String day){

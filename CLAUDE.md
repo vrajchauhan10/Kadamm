@@ -1,6 +1,6 @@
 # Kadamm
 
-Native Android walk/run tracker (app id `com.stride.run`, originally "Stride"). Java views built in code, no XML layouts; Health Connect code is Kotlin. Sessions and step totals are stored in SharedPreferences on the device.
+Native Android walk/run tracker (app id `com.stride.run`, originally "Stride"). Java views built in code, no XML layouts; Health Connect code is Kotlin. Sessions and step totals are stored in SharedPreferences on the device, with an optional backup in the user's Google Drive.
 
 ## Build and install
 
@@ -18,6 +18,9 @@ Every round of changes gets a new version: bump `version.properties`, set `APP_V
 - `MainActivity.java` — all screens (Today, History, Profile, Goals, step sources, session detail). Most of it is dense one-line methods from earlier versions; newer methods are multi-line.
 - `RecorderService.java` — foreground service that records a session (GPS, step sensor, notification).
 - `DaySteps.java` — all-day step totals from the hardware step counter, and the one place that decides a day's total across phone sensor, Health Connect and sessions. `StepSyncJob` samples it every 15 minutes.
+- `StepWatch.java` — foreground service that keeps counting with the app closed and starts auto-tracked sessions.
+- `DriveSync.java` — backup to the user's Google Drive app folder (scope `drive.appdata`; OAuth client "Kadamm Android" in Google Cloud project `kadamm`, published "In production" since 13 Dec 2026, tied to the package and debug signing key). `Snapshot.java` — what a backup holds and how two are merged. New SharedPreferences data must be added there, and deletions go through `Snapshot.deleted`/`deleteSessions`.
+- `PRIVACY.md` (public, linked from Google's sign-in) and `MainActivity.PRIVACY` hold the same text: change both when data handling changes.
 - `HealthSync.kt` / `HealthConnectActivity.kt` — Health Connect step import and consent.
 - `SessionMetrics.java` — per-session analysis (zones, effort, splits, cadence, stride, elevation, best efforts, heart rate) and cross-session fitness; `MetricViews.java` draws its charts and badge medals.
 - `RouteView`, `ProgressRingView`, `WeeklyActivityView`, `ActivityChartView` — custom drawn views.

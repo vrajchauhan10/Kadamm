@@ -337,7 +337,7 @@ final class TrainerCoach {
             f.done=f.value>=f.target;f.over=today.compareTo(f.to)>0;out.add(f);}}catch(Exception ignored){}
         return out;
     }
-    static void removeFriend(Context c,String code){try{JSONArray a=new JSONArray(prefs(c).getString("friends","[]")),b=new JSONArray();for(int i=0;i<a.length();i++)if(!code.equals(a.getJSONObject(i).optString("code")))b.put(a.get(i));prefs(c).edit().putString("friends",b.toString()).apply();}catch(Exception ignored){}}
+    static void removeFriend(Context c,String code){Snapshot.deleted(c,"friends",code);try{JSONArray a=new JSONArray(prefs(c).getString("friends","[]")),b=new JSONArray();for(int i=0;i<a.length();i++)if(!code.equals(a.getJSONObject(i).optString("code")))b.put(a.get(i));prefs(c).edit().putString("friends",b.toString()).apply();}catch(Exception ignored){}}
     static String kindUnit(String k){return "S".equals(k)?"steps":"D".equals(k)?"km":"brisk min";}
 
     // ---- Notifications: today's challenges in the morning, and a thank-you when all three are done ----

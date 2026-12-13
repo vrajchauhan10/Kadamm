@@ -21,6 +21,7 @@ public class StepSyncJob extends JobService {
     }
 
     @Override public boolean onStartJob(JobParameters params){
+        StepWatch.sync(this);DriveSync.soonIfOlder(this,360);
         if(!DaySteps.ready(this)&&!HealthSync.backgroundGranted(this))return false;
         DaySteps.sample(this,()->{
             Runnable after=()->{VehicleSteps.importLedger(this);VehicleSteps.recompute(this);try{HealthImport.auto(this);}catch(Throwable ignored){}Weather.fill(this);Reminders.check(this);AppUpdate.remindIfDue(this);TrainerCoach.notifyIfDue(this);HealthAlerts.notifyIfDue(this);Wrap.notifyIfDue(this);WearBridge.pushToday(this);StepsWidget.refresh(this);jobFinished(params,false);};

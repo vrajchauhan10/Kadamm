@@ -1,5 +1,44 @@
 # Changelog
 
+## 11.1.0 (versionCode 81)
+
+- New welcome page: Continue with Google first, then email or guest. Accounts already on the phone are one tap away, and email log-in has its own page with labelled fields.
+- Your profile picture shows whether your data is safe: a green ring and tick when everything is in Google, red with "!" when it isn't. The same status is on Profile and in Storage & backup.
+- Backing up and restoring now end with a clear result: what was saved or brought back, how much, and in which account. If it fails, it says why and offers to try again.
+- Nothing is uploaded twice: backing up again without changes says "Already backed up". Leaving the app soon after a backup no longer skips the next one; it runs 10 minutes after the last.
+- Switch account and Log out are the same size.
+- Privacy policy, in the app (welcome page and Profile) and as PRIVACY.md.
+- Sessions rebuilt from an old record say so, and that they have no map.
+
+## 11.0.1 (versionCode 80)
+
+- Google sign-in works: Kadamm is registered with Google. Checked on a phone by logging out, emptying it and signing in again.
+- Kadamm now really backs up by itself (Android refused the background job because a permission was missing).
+- Today's challenges come back from the backup too, instead of a newly picked set.
+
+## 11.0.0 (versionCode 79)
+
+- Google backup: connect a Google account (welcome page, or Profile > Google backup) and everything Kadamm knows is kept in a private folder in your own Google Drive: sessions with maps, daily steps, badges, streaks, challenges, sleep, watch measurements, lab results, routes, goals and settings.
+- Connecting the same account on a new phone brings it all back. Kadamm backs up after each session, when you leave the app and through the day.
+- Backups are joined, never replaced: nothing is lost when both phones have data, things you deleted stay deleted, and an emptied phone can't overwrite a full backup. A copy of the last 7 changed days is kept too.
+- The backup file in Storage now holds everything (it used to miss badges, challenges, sleep, lab results, blood pressure and watch history), and restoring adds to what's on the phone.
+- Daily totals and watch measurements brought from another phone stay, even when Health Connect on this phone doesn't have those days.
+- A Health Connect read that finishes after a session was saved no longer writes the older list over it.
+
+## 10.7.0 (versionCode 78)
+
+- Today's count no longer stands still while Kadamm is closed. Some phones' step counters (vivo's, for one) only report when a step is taken, so the reading every 15 minutes often got nothing. Kadamm now keeps listening, with a small silent notification. It can be switched off under Auto-tracking when auto-recording is off.
+- Auto-tracking:
+  - Opening Kadamm no longer starts a session while you sit still. Android re-sends its last "walking" event when the app opens, and Kadamm took it for a new walk.
+  - A session starts after about 30 steps in a row, with Kadamm open or closed, and includes those first steps and their time.
+- More accurate sessions:
+  - The wait before an automatic finish is no longer part of the session's time.
+  - "Mixed" needs at least a minute of both walking and running. Short misread stretches count as the main kind, and running is only detected after 10 seconds.
+  - Steps before the first GPS fix now have a distance, from your stride length, noted on the session.
+  - Live indoor distance uses your stride length setting (it always used 72 cm).
+  - Walking calories rise smoothly with pace instead of jumping at set speeds.
+- Goals shows the same distance as Home.
+
 ## 10.6.3 (versionCode 77)
 
 - Steps the phone had already counted since it started today are now included on the first reading after install.

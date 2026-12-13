@@ -110,7 +110,7 @@ object HealthSync {
     @JvmStatic
     fun refresh(context: Context, done: Runnable?) {
         val app = context.applicationContext
-        if (running || HealthConnectClient.getSdkStatus(app) != HealthConnectClient.SDK_AVAILABLE) { done?.run(); return }
+        if (running || Snapshot.applying || HealthConnectClient.getSdkStatus(app) != HealthConnectClient.SDK_AVAILABLE) { done?.run(); return }
         running = true
         scope.launch {
             try {
@@ -290,7 +290,7 @@ object HealthSync {
                 s.put("hcSteps", steps); if (kcal >= 0) s.put("hcActiveKcal", Math.round(kcal)) else s.remove("hcActiveKcal")
                 s.put("hcSyncedAt", now); changed = true
             }
-            if (changed) history.edit().putString("sessions", sessionsAll.toString()).apply()
+            if (changed) Snapshot.updateSessions(context, sessionsAll, false)
         } catch (_: Exception) {
         }
         try { dailyMinutes(hc, prefs, today, zone, filter) } catch (_: Exception) { }
@@ -410,7 +410,7 @@ object HealthSync {
             if (!s.has("hr") || s.optBoolean("hrAfterChecked", false) || now - to > 30L * 86400000L || now - to < 30L * 60000L) continue
             afterHeartRate(hc, s, to); changed = true
         }
-        if (changed) history.edit().putString("sessions", all.toString()).apply()
+        if (changed) Snapshot.updateSessions(context, all, false)
     }
 
     /** {seconds since start, steps in that minute} for a session, from Health Connect's per-minute step totals. */

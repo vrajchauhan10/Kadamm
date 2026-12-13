@@ -61,10 +61,13 @@ object HealthImport {
             override fun done(sessions: Int, days: Int, note: String?) { if (sessions > 0) android.util.Log.i("KadammImport", "auto-imported $sessions workouts") }
         })
     }
+    @Volatile private var importing = false
+    @JvmStatic fun isRunning() = importing
     /** Imports the last {@code days} days; the listener is called on the main thread. */
     @JvmStatic @JvmOverloads fun run(context: Context, days: Int, listener: Listener, auto: Boolean = false) {
         val app = context.applicationContext; val main = Handler(Looper.getMainLooper())
         fun say(m: String) = main.post { listener.progress(m) }
+        importing = true
         scope.launch {
             var sessions = 0; var dayCount = 0; var note: String? = null
             try {
@@ -158,11 +161,7 @@ object HealthImport {
                     all.put(s); windows.add(longArrayOf(s0, e0)); sessions++
                 }
                 if (sessions > 0) {
-                    // Keep History in time order.
-                    val list = ArrayList<JSONObject>(); for (i in 0 until all.length()) all.optJSONObject(i)?.let { list.add(it) }
-                    list.sortBy { it.optLong("startTimeMs", it.optLong("id")) }
-                    val sorted = JSONArray(); for (o in list) sorted.put(o)
-                    hist.edit().putString("sessions", sorted.toString()).apply()
+                    Snapshot.updateSessions(app, all, true)   // adds them in time order
                     // Each walk that came in by itself gets a notification (up to 3 at once), with View and Share.
                     created.takeLast(3).forEachIndexed { i, x -> try { Reminders.postSynced(app, x, i) } catch (_: Exception) {} }
                     try { Weather.fill(app) } catch (_: Throwable) {}
@@ -171,6 +170,7 @@ object HealthImport {
             } catch (e: Exception) {
                 note = e.message ?: "Import stopped."
             }
+            importing = false
             val s = sessions; val d = dayCount; val m = note
             main.post { listener.done(s, d, m) }
         }

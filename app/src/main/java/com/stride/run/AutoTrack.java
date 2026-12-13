@@ -89,22 +89,52 @@ final class AutoTrack {
         }
     }
 
+    /** Whether this transition (same kind, same moment) was handled before; remembers it if not. */
+    private static boolean seen(Context c,int type,boolean enter,long at){
+        SharedPreferences st=c.getSharedPreferences("stride_state",Context.MODE_PRIVATE);String k="transition_"+type+(enter?"_in":"_out");
+        // Its clock time is worked out from the time since boot, so it can differ by a little between deliveries.
+        long last=st.getLong(k,0);if(at<=last+2000&&last<=System.currentTimeMillis()+60000)return true;
+        st.edit().putLong(k,at).apply();return false;
+    }
+    /** Whether an automatic session may start now: switched on, nothing recording, and not just finished or dropped. */
+    static boolean mayStart(Context c){
+        SharedPreferences st=c.getSharedPreferences("stride_state",Context.MODE_PRIVATE);if(!enabled(c)||st.getBoolean("active",false))return false;
+        long now=System.currentTimeMillis();
+        // A recording was just dropped for having no steps: wait 10 minutes unless you've really walked since.
+        if(now-st.getLong("autoDroppedAt",0)<10*60000L&&DaySteps.todayTotal(c)-st.getLong("autoDroppedSteps",0)<300)return false;
+        // Right after a session ends (you tapped Finish, or it finished itself), don't start another straight away:
+        // that was the notification coming back again and again. A real new walk (enough steps since) still starts one.
+        return now>=st.getLong("autoQuietUntil",0)||DaySteps.todayTotal(c)-st.getLong("autoQuietSteps",0)>=st.getInt("autoQuietNeed",500);
+    }
+    /** Starts an automatic session that began preMs ago, when the step counter stood at preRaw. */
+    static void start(Context c,String type,long preRaw,long preMs){
+        android.util.Log.i("KadammAuto","walking, starting "+type+" from "+preMs/1000+" s ago");
+        c.getSharedPreferences("stride_state",Context.MODE_PRIVATE).edit().putString("activityMode","outdoor").putString("activityType",type).apply();
+        Intent i=new Intent(c,RecorderService.class).setAction(RecorderService.ACTION_START).putExtra("auto",true).putExtra("type",type).putExtra("preRaw",preRaw).putExtra("preMs",preMs);
+        try{if(Build.VERSION.SDK_INT>=26)c.startForegroundService(i);else c.startService(i);}catch(Exception ex){android.util.Log.w("KadammAuto","start refused",ex);}
+    }
+
     /** Receives walking/running transitions, and re-registers after a reboot or app update. */
     public static class Receiver extends BroadcastReceiver {
         @Override public void onReceive(Context c,Intent i){
             String a=i.getAction();
-            if(Intent.ACTION_BOOT_COMPLETED.equals(a)||Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)){sync(c);StepSyncJob.schedule(c);return;}
+            if(Intent.ACTION_BOOT_COMPLETED.equals(a)||Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)){sync(c);StepWatch.sync(c);StepSyncJob.schedule(c);return;}
             if(!ActivityTransitionResult.hasResult(i))return;
             ActivityTransitionResult result=ActivityTransitionResult.extractResult(i);if(result==null)return;
             // Vehicle and bicycle trips, and walking that ends them, for VehicleSteps (whether or not auto-tracking is on).
+            java.util.Set<ActivityTransitionEvent> old=new java.util.HashSet<>();
             for(ActivityTransitionEvent e:result.getTransitionEvents()){
                 long at=System.currentTimeMillis()-(android.os.SystemClock.elapsedRealtimeNanos()-e.getElapsedRealTimeNanos())/1000000L;
                 int type=e.getActivityType();boolean veh=type==DetectedActivity.IN_VEHICLE||type==DetectedActivity.ON_BICYCLE,enter=e.getTransitionType()==ActivityTransition.ACTIVITY_TRANSITION_ENTER;
+                // Play services sends the last event again each time Kadamm registers (every app open). That replay started
+                // sessions while you sat still, so an event already handled is skipped.
+                if(seen(c,type,enter,at)){old.add(e);continue;}
                 android.util.Log.i("KadammVehicle",(veh?"vehicle ":"type "+type+" ")+(enter?"enter":"exit")+" at "+at);
                 if(veh||enter&&(type==DetectedActivity.WALKING||type==DetectedActivity.RUNNING))VehicleSteps.transition(c,veh,enter,at);
             }
             if(!enabled(c))return;
             for(ActivityTransitionEvent e:result.getTransitionEvents()){
+                if(old.contains(e))continue;
                 if((e.getActivityType()==DetectedActivity.IN_VEHICLE||e.getActivityType()==DetectedActivity.ON_BICYCLE)&&e.getTransitionType()==ActivityTransition.ACTIVITY_TRANSITION_EXIT)continue;
                 if(e.getTransitionType()==ActivityTransition.ACTIVITY_TRANSITION_EXIT){clearCandidate(c);continue;}
                 if(e.getTransitionType()!=ActivityTransition.ACTIVITY_TRANSITION_ENTER)continue;
@@ -115,20 +145,8 @@ final class AutoTrack {
                     return;
                 }
                 if(st.getBoolean("active",false))return;
-                // A recording was just dropped for having no steps: ignore new starts for 10 minutes unless you've
-                // really walked since (30+ steps), so a phone that keeps "seeing" walking doesn't keep the GPS on.
-                long dropped=st.getLong("autoDroppedAt",0);
-                if(System.currentTimeMillis()-dropped<10*60000L&&DaySteps.todayTotal(c)-st.getLong("autoDroppedSteps",0)<300)return;
-                // Right after a session ends (you tapped Finish, or it finished itself), don't start another straight away:
-                // that was the notification coming back again and again. A real new walk (enough steps since) still starts one.
-                if(System.currentTimeMillis()<st.getLong("autoQuietUntil",0)&&DaySteps.todayTotal(c)-st.getLong("autoQuietSteps",0)<st.getInt("autoQuietNeed",500))return;
-                String type=e.getActivityType()==DetectedActivity.RUNNING?"Run":"Walk";
-                // Start straight away, so the notification shows from the first step; a recording under 100 steps
-                // is never saved, and its notification says so while it counts.
-                android.util.Log.i("KadammAuto","walking detected, starting "+type);
-                st.edit().putString("activityMode","outdoor").putString("activityType",type).apply();
-                try{Intent start=new Intent(c,RecorderService.class).setAction(RecorderService.ACTION_START).putExtra("auto",true).putExtra("type",type);
-                    if(Build.VERSION.SDK_INT>=26)c.startForegroundService(start);else c.startService(start);}catch(Exception ex){android.util.Log.w("KadammAuto","start refused",ex);}
+                // Walking seen: make sure the step watch is listening. It starts the session once steps are really taken.
+                StepWatch.sync(c);
                 return;
             }
         }

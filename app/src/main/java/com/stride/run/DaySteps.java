@@ -94,7 +94,11 @@ final class DaySteps {
             if(last<0){
                 e.putLong("startedAt",now);
             }else{
-                boolean rebooted=elapsed<lastElapsed||counter<last;
+                boolean restarted=elapsed<lastElapsed||now-elapsed>lastAt+60000L;
+                // The open app, the background watch and the recorder each listen, and one can deliver a moment after another:
+                // a slightly lower value without a phone restart is an old reading, not a counter that began again.
+                if(!restarted&&counter<last&&last-counter<200)return;
+                boolean rebooted=restarted||counter<last;
                 long delta=rebooted?counter:counter-last;
                 // Nobody sustains more than ~4 steps a second; a larger jump is a sensor glitch, not walking.
                 long plausible=Math.max(1,(now-lastAt)/1000)*4+20;
@@ -317,6 +321,23 @@ final class DaySteps {
         handler.postDelayed(()->{if(finished[0])return;finished[0]=true;sm.unregisterListener(listener);if(done!=null)done.run();},4000);
     }
 
+    /**
+     * Joins another copy of the daily counts (a backup): each day keeps the higher count, with the hours and vehicle
+     * corrections that belong to it. Days in "dead" were deleted by you. Today's count carries on from the higher one.
+     */
+    static void join(Context c,JSONObject in,JSONObject[] parts,String[] names,JSONObject dead)throws Exception{
+        synchronized(LOCK){
+            SharedPreferences p=c.getSharedPreferences(PREFS,Context.MODE_PRIVATE);JSONObject days=new JSONObject(p.getString("days","{}"));JSONObject[] mine=new JSONObject[parts.length];String today=todayKey();long todayBefore=days.optLong(today,0);
+            for(int i=0;i<parts.length;i++)mine[i]=new JSONObject(p.getString(names[i],"{}"));
+            for(Iterator<String> it=in.keys();it.hasNext();){String d=it.next();boolean more=in.optLong(d)>days.optLong(d,-1);if(more)days.put(d,in.optLong(d));
+                for(int i=0;i<parts.length;i++)if(more&&parts[i].has(d)||!mine[i].has(d)&&parts[i].has(d)&&in.optLong(d)==days.optLong(d))mine[i].put(d,parts[i].get(d));else if(more)mine[i].remove(d);}
+            if(dead!=null)for(Iterator<String> it=dead.keys();it.hasNext();){String d=it.next();if(dead.optLong(d)<=0||d.equals(today))continue;days.remove(d);for(JSONObject m:mine)m.remove(d);}
+            SharedPreferences.Editor e=p.edit().putString("days",days.toString());for(int i=0;i<parts.length;i++)e.putString(names[i],mine[i].toString());e.apply();
+            // Health Connect's live figure adds the steps since its last sync; the ones just joined in aren't new steps.
+            long gained=days.optLong(today,0)-todayBefore;SharedPreferences h=c.getSharedPreferences("kadamm_health",Context.MODE_PRIVATE);long at=h.getLong("healthPhoneAtSync",-1);if(gained>0&&at>=0)h.edit().putLong("healthPhoneAtSync",at+gained).apply();
+        }
+    }
+
     /** Steps the phone counter credited to a day. */
     static long phoneOn(Context c,String day){
         try{return Math.max(0,json(c,PREFS,"days").optLong(day,0)-VehicleSteps.removed(c,day));}catch(Exception e){return 0;}
@@ -472,6 +493,7 @@ final class DaySteps {
         try{JSONObject veh=VehicleSteps.enabled(c)?json(c,PREFS,"vehRemoved"):new JSONObject();
             for(java.util.Iterator<String> it=veh.keys();it.hasNext();){String k=it.next();Long v=out.get(k);if(v!=null)out.put(k,Math.max(0,v-veh.optLong(k)));}}catch(Exception ignored){}
         if(hcSteps(c))merge(out,json(c,"kadamm_health","healthDays"));
+        merge(out,json(c,"kadamm_health","restoredDays"));   // finished days from your other phone (Snapshot)
         HashMap<String,Long> bySession=new HashMap<>();JSONArray all=sessions(c);
         for(int i=0;i<all.length();i++){
             JSONObject s=all.optJSONObject(i);
