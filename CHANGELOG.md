@@ -1,5 +1,30 @@
 # Changelog
 
+## 11.4.0 (versionCode 85)
+Built for years of history. Tried with 20,000 made-up sessions (57 MB, 3,078 days): 11.3.1 ran out of memory and couldn't open; 11.4.0 opens in about 0.55 s.
+- **Sessions live in a database**, one row each, instead of one long text that was read and rewritten whole every time. Saving or changing a session writes only that one. Routes, heart rate and timelines are stored compressed and read when a session is opened.
+- **Your sessions move over by themselves** the first time 11.4.0 opens, in one step that either completes or leaves everything as it was. A copy of the old file stays in the app.
+- **Backups of any length:** saving and restoring (Google and file) go through sessions one at a time. The backup file is the same as before, so older backups restore and older versions can read new ones. Saving a backup file no longer holds up the screen.
+- **Home uses far less graphics memory:** the moving goal capsule filled up to 600 MB while Home opened; now 13 MB.
+- Figures across the whole history are worked out once per change and reused; "Places you walk" updates in the background.
+
+## 11.3.1 (versionCode 84)
+Kadamm no longer freezes with a long history. Measured on a phone with 2,022 sessions:
+- **Opening takes under half a second** instead of 1.3 s, and the 4–5 second freezes that followed (twice on every opening, and again when changing tabs) are gone. Figures that look across all sessions (fitness, coach, trainer, badges) kept re-reading every session from storage, on the screen's own thread; they are now kept in memory in a compact form.
+- **Opening uses about 15 times less processor work**, and an idle Home screen no longer redraws every second.
+- **Android can now compile the app.** Earlier versions were packaged in a way that kept Android running them in its slow mode.
+- Maps read a route once instead of on every drawn frame, and keep a limited number of map pictures in memory.
+- The 15-minute background check no longer risks Android stopping Kadamm for not answering.
+
+## 11.3.0 (versionCode 83)
+
+- New share screen for a session or a whole day, with three kinds of picture: the map card; your own photo (taken now or from the gallery) with your numbers, route and a day ticket on it, each of which you can drag, pinch and switch on or off; and a see-through sticker to put on any story.
+- Share straight to WhatsApp, Instagram (story, or its post and message screen), Snapchat and Facebook where installed, save to the gallery, copy the sticker, or use any other app. The report, replay video and other share sheets offer the same apps.
+- Sharing a whole day now makes its own picture with every route on one map and the day's totals. It used to be a screen capture that could cut the page off or fail.
+- No more "steps · it becomes a session at 100" notification popping up and counting every time you walk a little. The check is silent and unchanging, and the session card appears only once it is a session.
+- The steps card shows only while the phone is locked. Swipe it, or a session's card, away and it stays away (until tomorrow, or until you pause or resume).
+- The "You stopped walking" countdown appears only in the last 2 minutes before a session finishes by itself.
+
 ## 11.2.0 (versionCode 82)
 
 - Today's steps on the lock screen: a silent card with your count, goal and a progress bar, updated as you walk. Switch it on in Auto-tracking settings. It steps aside while a session's own card is showing.

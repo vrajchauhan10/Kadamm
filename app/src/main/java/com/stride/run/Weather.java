@@ -44,7 +44,7 @@ final class Weather {
                         for (int k = 0; k < now.length(); k++) { JSONObject x = now.optJSONObject(k); if (x != null && x.optLong("id") == o.optLong("id")) { fresh = new JSONObject(x.toString()); break; } }
                         if (fresh == null) continue;
                         if (w != null) fresh.put("weather", w); else if (at == null) fresh.put("weatherTries", 3); else fresh.put("weatherTries", fresh.optInt("weatherTries") + 1);
-                        MainActivity.saveSession(c.getSharedPreferences("kadamm_history", Context.MODE_PRIVATE), fresh);
+                        MainActivity.saveSession(fresh);
                     }
                     done++;
                 }

@@ -31,7 +31,7 @@ final class Training {
      * minutes, and heart rate under 65 % of max when known. Easy otherwise.
      */
     static Type type(Context c,JSONArray hist,JSONObject o){
-        Type t=new Type();SessionMetrics m=SessionMetrics.of(c,o);if(m.movingS<300||m.vehicle)return t;
+        Type t=new Type();SessionMetrics m=SessionMetrics.brief(c,o);if(m.movingS<300||m.vehicle)return t;
         boolean run=m.run;double runShare=m.km>0?o.optDouble("runDistanceKm",0)/m.km:0;
         long[] z=m.hrZoneS!=null?m.hrZoneS:m.zoneS;long total=0;for(long v:z)total+=v;
         double hard=total>0?(z[3]+z[4])/(double)total:0,mod=total>0?(z[2]+z[3]+z[4])/(double)total:0;
@@ -51,7 +51,7 @@ final class Training {
     private static double usualMinutes(Context c,JSONArray hist,JSONObject o,boolean run){
         long at=o.optLong("startTimeMs",o.optLong("id"));List<Double> v=new ArrayList<>();
         for(int i=0;i<hist.length();i++){JSONObject s=hist.optJSONObject(i);if(s==null||s.optLong("id")==o.optLong("id")||!DaySummary.counts(s))continue;long t=s.optLong("startTimeMs",s.optLong("id"));
-            if(t>=at||at-t>42L*86400000L)continue;SessionMetrics m=SessionMetrics.of(c,s);if(m.run!=run||m.movingS<300)continue;v.add(m.movingS/60d);}
+            if(t>=at||at-t>42L*86400000L)continue;SessionMetrics m=SessionMetrics.brief(c,s);if(m.run!=run||m.movingS<300)continue;v.add(m.movingS/60d);}
         if(v.size()<4)return -1;double[] a=new double[v.size()];for(int i=0;i<a.length;i++)a[i]=v.get(i);Arrays.sort(a);return a[a.length/2];
     }
 
@@ -60,7 +60,7 @@ final class Training {
     static List<double[]> series(Context c,JSONArray hist,String what,int days){
         long from=System.currentTimeMillis()-days*86400000L;List<double[]> out=new ArrayList<>();
         for(int i=0;i<hist.length();i++){JSONObject o=hist.optJSONObject(i);if(o==null||!DaySummary.counts(o))continue;long t=o.optLong("startTimeMs",o.optLong("id"));if(t<from)continue;
-            SessionMetrics m=SessionMetrics.of(c,o);double v="efficiency".equals(what)?m.efficiency:"drift".equals(what)?(Double.isNaN(m.drift)?-999:m.drift):"hrr".equals(what)?(m.hrEndMoving?m.hrr1:-1):-1;
+            SessionMetrics m=SessionMetrics.brief(c,o);double v="efficiency".equals(what)?m.efficiency:"drift".equals(what)?(Double.isNaN(m.drift)?-999:m.drift):"hrr".equals(what)?(m.hrEndMoving?m.hrr1:-1):-1;
             if("drift".equals(what)?v>-999:v>0)out.add(new double[]{t,v,m.run?1:0});}
         out.sort((a,b)->Double.compare(a[0],b[0]));return out;
     }
@@ -81,7 +81,7 @@ final class Training {
     static Monotony monotony(Context c,JSONArray hist){
         Monotony mo=new Monotony();Calendar d=Calendar.getInstance();String[] keys=new String[7];
         for(int i=6;i>=0;i--){keys[i]=DaySteps.key(d.getTimeInMillis());d.add(Calendar.DAY_OF_YEAR,-1);}
-        for(int i=0;i<hist.length();i++){JSONObject o=hist.optJSONObject(i);if(o==null||Insights.vehicle(o))continue;String k=o.optString("day","");for(int j=0;j<7;j++)if(keys[j].equals(k))mo.daily[j]+=SessionMetrics.of(c,o).effort;}
+        for(int i=0;i<hist.length();i++){JSONObject o=hist.optJSONObject(i);if(o==null||Insights.vehicle(o))continue;String k=o.optString("day","");for(int j=0;j<7;j++)if(keys[j].equals(k))mo.daily[j]+=SessionMetrics.brief(c,o).effort;}
         for(double v:mo.daily){mo.weekLoad+=v;if(v>0)mo.activeDays++;}mo.mean=mo.weekLoad/7;
         double var=0;for(double v:mo.daily)var+=(v-mo.mean)*(v-mo.mean);mo.sd=Math.sqrt(var/7);
         if(mo.activeDays>=3&&mo.sd>0){mo.monotony=mo.mean/mo.sd;mo.strain=mo.weekLoad*mo.monotony;}
@@ -94,7 +94,7 @@ final class Training {
 
     /** The report for one session, built only from its numbers and your history. */
     static Report report(Context c,JSONArray hist,JSONObject o){
-        Report r=new Report();SessionMetrics m=SessionMetrics.of(c,o);r.type=type(c,hist,o);String kind=m.run?"run":"walk";
+        Report r=new Report();SessionMetrics m=SessionMetrics.brief(c,o);r.type=type(c,hist,o);String kind=m.run?"run":"walk";
         // What went well, what held you back.
         if(m.firstHalfPace>0&&m.secondHalfPace>0){double d=(m.firstHalfPace-m.secondHalfPace)/m.firstHalfPace;
             if(d>.03)r.good.add("Negative split: the second half was "+Math.round(d*100)+" % faster than the first.");
@@ -110,7 +110,7 @@ final class Training {
         // Against similar sessions: same kind, distance within 30 %, the 90 days before.
         long at=o.optLong("startTimeMs",o.optLong("id"));double ps=0,hs=0,es=0;int n=0,nh=0,ne=0;
         for(int i=0;i<hist.length();i++){JSONObject s=hist.optJSONObject(i);if(s==null||s.optLong("id")==o.optLong("id")||!DaySummary.counts(s))continue;long t=s.optLong("startTimeMs",s.optLong("id"));if(t>=at||at-t>90L*86400000L)continue;
-            SessionMetrics x=SessionMetrics.of(c,s);if(x.run!=m.run||x.km<=0||m.km<=0||Math.abs(x.km-m.km)>.3*m.km||x.paceMoving<=0||x.estimatedDistance)continue;
+            SessionMetrics x=SessionMetrics.brief(c,s);if(x.run!=m.run||x.km<=0||m.km<=0||Math.abs(x.km-m.km)>.3*m.km||x.paceMoving<=0||x.estimatedDistance)continue;
             ps+=x.paceMoving;n++;if(x.hrAvg>0){hs+=x.hrAvg;nh++;}if(x.efficiency>0){es+=x.efficiency;ne++;}}
         if(n>=1&&m.paceMoving>0&&!m.estimatedDistance){double p=ps/n,dp=m.paceMoving-p;StringBuilder b=new StringBuilder(String.format(Locale.US,"Against your %d similar %s%s (%.1f km ± 30 %%, last 90 days): pace %s",n,kind,n==1?"":"s",m.km,Math.abs(dp)<3?"the same":Insights.clock(Math.abs(dp))+(dp<0?" /km faster":" /km slower")));
             if(nh>0&&m.hrAvg>0)b.append(String.format(Locale.US,", heart rate %+d bpm",Math.round(m.hrAvg-hs/nh)));

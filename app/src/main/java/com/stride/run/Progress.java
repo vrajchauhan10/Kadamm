@@ -98,7 +98,8 @@ final class Progress {
      * Every badge, from easy to extreme, measured against saved sessions and daily step totals. Ids from before
      * 8.2 are kept, so badges already seen don't celebrate again.
      */
-    static List<Badge> badges(Context c,JSONArray hist,Map<String,Long> totals,int goal){
+    static List<Badge> badges(Context c,JSONArray hist,Map<String,Long> totals,int goal){return c==null?badgesNow(null,hist,totals,goal):SessionMetrics.once(c,hist,"badges",goal+"/"+totals.hashCode(),()->badgesNow(c,hist,totals,goal));}
+    private static List<Badge> badgesNow(Context c,JSONArray hist,Map<String,Long> totals,int goal){
         long maxDay=0,allSteps=0;for(Long v:totals.values()){maxDay=Math.max(maxDay,v);allSteps+=v;}
         int[] st=DaySteps.streaks(totals,goal);
         double totalKm=0,maxKm=0,longestMin=0,totalGain=0,maxGain=0,bestWho=0;boolean run=false,early=false,night=false,weekend=false,speedWalk=false,powerWalk=false,sub30=false;int sessions=0,indoor=0,bestWeekSessions=0,sweep=0;
@@ -124,7 +125,6 @@ final class Progress {
             if(!isRun&&!"indoor".equals(o.optString("activityMode"))&&km>=3&&pace>0&&pace<=540)powerWalk=true;
             if(c!=null){double t=SessionMetrics.light(c,o)[1];if(t>0&&t<=1800)sub30=true;}
         }
-        if(c!=null)SessionMetrics.saveLight();
         for(String d:weekendDays)if(d.endsWith("s")&&weekendDays.contains(d.substring(0,d.length()-1)+"u"))weekend=true;
         for(int n:perWeek.values())bestWeekSessions=Math.max(bestWeekSessions,n);
         for(double v:whoWeek.values())bestWho=Math.max(bestWho,v);

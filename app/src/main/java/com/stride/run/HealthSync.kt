@@ -142,9 +142,7 @@ object HealthSync {
         val today = LocalDate.now(zone)
         val start = today.atStartOfDay(zone).toInstant()
         val end = Instant.now()
-        val sessions = JSONArray(
-            context.getSharedPreferences("kadamm_history", Context.MODE_PRIVATE).getString("sessions", "[]")
-        )
+        val sessions = Sessions.sessionsSinceYesterday(context)
         val intervals = mutableListOf<Pair<Instant, Instant>>()
         var sessionSteps = 0L
         for (i in 0 until sessions.length()) {
@@ -259,8 +257,8 @@ object HealthSync {
         // Each Kadamm session from the last 30 days gets what Health Connect recorded in its time window,
         // re-read until six hours after it ended (Samsung Health writes late), then left alone.
         try {
-            val history = context.getSharedPreferences("kadamm_history", Context.MODE_PRIVATE)
-            val sessionsAll = JSONArray(history.getString("sessions", "[]"))
+            // Copies of the last 30 days' sessions: older ones are never read again.
+            val sessionsAll = Sessions.copiesSince(context, System.currentTimeMillis() - 31L * 86400000L)
             // 10.3.2: sessions synced while Google Fit's doubled totals could win are read again, once.
             val fixPrefs = context.getSharedPreferences("kadamm_health", Context.MODE_PRIVATE)
             if (!fixPrefs.getBoolean("fitRelayFix", false)) { for (i in 0 until sessionsAll.length()) sessionsAll.optJSONObject(i)?.remove("hcSyncedAt"); fixPrefs.edit().putBoolean("fitRelayFix", true).apply() }
@@ -396,8 +394,7 @@ object HealthSync {
     }
     private suspend fun heartOnly(context: Context, hc: HealthConnectClient, granted: Set<String>) {
         if (!granted.contains(HealthPermission.getReadPermission(HeartRateRecord::class))) return
-        val history = context.getSharedPreferences("kadamm_history", Context.MODE_PRIVATE)
-        val all = JSONArray(history.getString("sessions", "[]")); val now = System.currentTimeMillis(); var changed = false
+        val all = Sessions.copiesSince(context, System.currentTimeMillis() - 31L * 86400000L); val now = System.currentTimeMillis(); var changed = false
         for (i in 0 until all.length()) {
             val s = all.optJSONObject(i) ?: continue
             val from = s.optLong("startTimeMs", 0L); val to = s.optLong("endTimeMs", 0L)

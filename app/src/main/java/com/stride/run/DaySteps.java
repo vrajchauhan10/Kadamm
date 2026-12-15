@@ -257,7 +257,7 @@ final class DaySteps {
     /** A Kadamm session is walking, so no sit can cover it: sits are cut around sessions, and pieces under 30 minutes dropped. */
     private static java.util.List<int[]> withoutSessions(Context c,java.util.List<int[]> sits){
         Calendar mid=Calendar.getInstance();mid.set(Calendar.HOUR_OF_DAY,0);mid.set(Calendar.MINUTE,0);mid.set(Calendar.SECOND,0);mid.set(Calendar.MILLISECOND,0);long m0=mid.getTimeInMillis();
-        java.util.List<int[]> walks=new java.util.ArrayList<>();JSONArray all=sessions(c);String today=todayKey();
+        java.util.List<int[]> walks=new java.util.ArrayList<>();String today=todayKey();JSONArray all=sessionsOn(c,today);
         for(int i=0;i<all.length();i++){JSONObject o=all.optJSONObject(i);if(o==null||!today.equals(o.optString("day","")))continue;long st=o.optLong("id",0);if(st<m0)continue;int a=(int)((st-m0)/60000);walks.add(new int[]{a,a+(int)Math.max(1,o.optLong("durationMs",0)/60000)});}
         java.util.List<int[]> cur=sits;
         for(int[] w:walks){java.util.List<int[]> next=new java.util.ArrayList<>();
@@ -347,23 +347,21 @@ final class DaySteps {
     /** Per-day movement quality from Health Connect minute steps: {day: {p30, brisk, sit, h[24]}} (see HealthSync.dailyMinutes). */
     static JSONObject minuteDays(Context c){if(!hcSteps(c))return new JSONObject();return json(c,"kadamm_health","minuteDays");}
     /** A short fingerprint of the saved sessions, for caches that must notice any change. */
-    static String sessionsSig(Context c){sessions(c);return parsedSig;}
-    private static String parsedSig="";
-    private static String parsedRaw;private static JSONArray parsed=new JSONArray();
-    /**
-     * Saved sessions, parsed once and reused until the stored text changes. The history is about a megabyte of
-     * JSON; parsing it on every screen and every second of the live view was what made the app stutter.
-     * Callers must treat the result as read-only unless they save it back.
-     */
-    static synchronized JSONArray sessions(Context c){
-        String raw=c.getSharedPreferences("kadamm_history",Context.MODE_PRIVATE).getString("sessions","[]");
-        if(raw==parsedRaw||raw.equals(parsedRaw))return parsed;
-        try{parsed=new JSONArray(raw);}catch(Exception e){parsed=new JSONArray();}
-        parsedRaw=raw;parsedSig=raw.length()+":"+raw.hashCode();return parsed;
+    static String sessionsSig(Context c){return Sessions.sig(c);}
+    /** Every saved session, oldest first (see {@link Sessions}). Read-only unless saved back. */
+    static JSONArray sessions(Context c){return Sessions.all(c);}
+    /** One day's sessions, from an index built once per change of the history: Home asks for today's every second. Read-only. */
+    private static HashMap<String,JSONArray> dayIndex;private static JSONArray indexed;
+    /** The same for a list that's usually the whole history. */
+    static JSONArray on(Context c,JSONArray hist,String day){return hist==sessions(c)?sessionsOn(c,day):hist;}
+    static synchronized JSONArray sessionsOn(Context c,String day){
+        JSONArray all=sessions(c);
+        if(all!=indexed||dayIndex==null){HashMap<String,JSONArray> ix=new HashMap<>();for(int i=0;i<all.length();i++){JSONObject o=all.optJSONObject(i);if(o==null)continue;String k=o.optString("day","");JSONArray a=ix.get(k);if(a==null)ix.put(k,a=new JSONArray());a.put(o);}dayIndex=ix;indexed=all;}
+        JSONArray a=dayIndex.get(day);return a==null?new JSONArray():a;
     }
     /** Steps recorded inside Kadamm sessions on a day, including the session in progress. */
     static long sessionOn(Context c,String day){
-        long n=0;JSONArray all=sessions(c);
+        long n=0;JSONArray all=sessionsOn(c,day);
         for(int i=0;i<all.length();i++){
             JSONObject s=all.optJSONObject(i);
             if(s!=null&&s.optBoolean("stepsAvailable",false)&&day.equals(s.optString("day","")))n+=s.optLong("steps",0);
@@ -374,7 +372,7 @@ final class DaySteps {
     }
     /** Minutes spent in Kadamm sessions today, including the one in progress. */
     static long activeMinutesToday(Context c){
-        long ms=0;String today=todayKey();JSONArray all=sessions(c);
+        long ms=0;String today=todayKey();JSONArray all=sessionsOn(c,today);
         for(int i=0;i<all.length();i++){JSONObject s=all.optJSONObject(i);if(s!=null&&today.equals(s.optString("day","")))ms+=s.optLong("durationMs",0);}
         SharedPreferences live=c.getSharedPreferences("stride_state",Context.MODE_PRIVATE);
         if(live.getBoolean("active",false))ms+=live.getLong("elapsed",0);
@@ -425,7 +423,7 @@ final class DaySteps {
     }
     /** Estimated calories from today's Kadamm sessions, including the one in progress. */
     static long sessionCaloriesToday(Context c){
-        long n=0;String today=todayKey();JSONArray all=sessions(c);
+        long n=0;String today=todayKey();JSONArray all=sessionsOn(c,today);
         for(int i=0;i<all.length();i++){JSONObject s=all.optJSONObject(i);if(s!=null&&today.equals(s.optString("day","")))n+=s.optLong("calories",Math.round(s.optDouble("distanceKm",0)*65));}
         SharedPreferences live=c.getSharedPreferences("stride_state",Context.MODE_PRIVATE);
         n+=Calories.live(c);
@@ -442,7 +440,7 @@ final class DaySteps {
     static double stepKm(Context c,long steps){return steps*c.getSharedPreferences("kadamm_settings",Context.MODE_PRIVATE).getInt("strideLengthCm",72)/100000d;}
     /** Session distance today, including the session in progress. */
     static double sessionKmToday(Context c){
-        double km=0;String today=todayKey();JSONArray all=sessions(c);
+        double km=0;String today=todayKey();JSONArray all=sessionsOn(c,today);
         for(int i=0;i<all.length();i++){JSONObject s=all.optJSONObject(i);if(s!=null&&today.equals(s.optString("day","")))km+=s.optDouble("distanceKm",0);}
         SharedPreferences live=c.getSharedPreferences("stride_state",Context.MODE_PRIVATE);if(live.getBoolean("active",false))km+=live.getFloat("distance",0);
         return km;
@@ -494,19 +492,20 @@ final class DaySteps {
             for(java.util.Iterator<String> it=veh.keys();it.hasNext();){String k=it.next();Long v=out.get(k);if(v!=null)out.put(k,Math.max(0,v-veh.optLong(k)));}}catch(Exception ignored){}
         if(hcSteps(c))merge(out,json(c,"kadamm_health","healthDays"));
         merge(out,json(c,"kadamm_health","restoredDays"));   // finished days from your other phone (Snapshot)
-        HashMap<String,Long> bySession=new HashMap<>();JSONArray all=sessions(c);
-        for(int i=0;i<all.length();i++){
-            JSONObject s=all.optJSONObject(i);
-            if(s==null||!s.optBoolean("stepsAvailable",false))continue;
-            String day=s.optString("day","");
-            Long old=bySession.get(day);bySession.put(day,(old==null?0:old)+s.optLong("steps",0));
-        }
+        Map<String,Long> bySession=sessionSteps(c);
         for(Map.Entry<String,Long> e:bySession.entrySet()){Long old=out.get(e.getKey());if(old==null||e.getValue()>old)out.put(e.getKey(),e.getValue());}
         // Days the watch counted: watch first (see watchFirst).
         JSONObject wd=json(c,"kadamm_health","watchDays");for(Iterator<String> it=wd.keys();it.hasNext();){String k=it.next();long v=wd.optLong(k);if(v<=0)continue;Long o=out.get(k);out.put(k,o==null?v:watchFirst(v,o));}
         long today=todayTotal(c);
         if(today>0||hasTodayData(c))out.put(todayKey(),today);
         return out;
+    }
+    private static JSONArray stepsFor;private static Map<String,Long> stepsByDay;
+    /** Session steps per day, added up once per change of the history. */
+    private static synchronized Map<String,Long> sessionSteps(Context c){
+        JSONArray all=sessions(c);if(all==stepsFor)return stepsByDay;HashMap<String,Long> by=new HashMap<>();
+        for(int i=0;i<all.length();i++){JSONObject s=all.optJSONObject(i);if(s==null||!s.optBoolean("stepsAvailable",false))continue;String day=s.optString("day","");Long old=by.get(day);by.put(day,(old==null?0:old)+s.optLong("steps",0));}
+        stepsByDay=by;stepsFor=all;return by;
     }
     private static void merge(HashMap<String,Long> out,JSONObject o){
         try{

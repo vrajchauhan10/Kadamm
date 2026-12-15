@@ -39,7 +39,7 @@ public class StepWatch extends Service implements SensorEventListener {
     /** 30 steps in 30 seconds (60 a minute) is walking; a car's vibration ticks slower than that. */
     static final int WALK_STEPS=30;
     static final long WINDOW_MS=30000L;
-    private static final long SAVE_EVERY_MS=5000L,NOTIFY_EVERY_MS=30000L;
+    private static final long SAVE_EVERY_MS=5000L,NOTIFY_EVERY_MS=60000L;
     static volatile boolean running=false;private static volatile StepWatch live;
     /** Shows the day's steps as a card on the lock screen: vivo's row under the clock only takes apps signed by vivo. */
     static boolean lockCard(Context c){return AutoTrack.s(c).getBoolean("lockSteps",false);}
@@ -72,15 +72,24 @@ public class StepWatch extends Service implements SensorEventListener {
         wake=((PowerManager)getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"Kadamm:walkcheck");wake.setReferenceCounted(false);
         counter=sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);motion=sensors.getDefaultSensor(Sensor.TYPE_SIGNIFICANT_MOTION);
     }
+    private static final String HIDDEN="com.stride.run.STEPS_HIDDEN";
+    /** Swiped away: stays away until tomorrow (counting goes on without it). */
+    private boolean hidden(){return DaySteps.todayKey().equals(getSharedPreferences(DaySteps.PREFS,MODE_PRIVATE).getString("noteHidden",""));}
+    static void unhide(Context c){c.getSharedPreferences(DaySteps.PREFS,MODE_PRIVATE).edit().remove("noteHidden").apply();}
+    private final android.content.BroadcastReceiver screen=new android.content.BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){note(0);}};
+    private boolean screenOn;
     @Override public int onStartCommand(Intent i,int flags,int id){
+        if(i!=null&&HIDDEN.equals(i.getAction())){getSharedPreferences(DaySteps.PREFS,MODE_PRIVATE).edit().putString("noteHidden",DaySteps.todayKey()).apply();if(!running)stopSelf();return START_STICKY;}
         try{if(Build.VERSION.SDK_INT>=34)startForeground(NOTIFICATION,notification(),android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH);else startForeground(NOTIFICATION,notification());}
         catch(Exception e){android.util.Log.w("KadammWatch","foreground refused: "+e.getMessage());stopSelf();return START_NOT_STICKY;}
         if(!wanted(this)||counter==null){stopSelf();return START_NOT_STICKY;}
-        if(!running){running=sensors.registerListener(this,counter,SensorManager.SENSOR_DELAY_NORMAL);live=this;arm();android.util.Log.i("KadammWatch","listening "+running);}
+        if(!running){running=sensors.registerListener(this,counter,SensorManager.SENSOR_DELAY_NORMAL);live=this;arm();
+            if(!screenOn){screenOn=true;android.content.IntentFilter f=new android.content.IntentFilter(Intent.ACTION_SCREEN_ON);f.addAction(Intent.ACTION_USER_PRESENT);registerReceiver(screen,f);}android.util.Log.i("KadammWatch","listening "+running);}
         return START_STICKY;
     }
     @Override public void onDestroy(){
-        running=false;live=null;handler.removeCallbacksAndMessages(null);sensors.unregisterListener(this);
+        running=false;live=null;if(screenOn)try{screenOn=false;unregisterReceiver(screen);}catch(Exception ignored){}
+        handler.removeCallbacksAndMessages(null);sensors.unregisterListener(this);
         try{if(motion!=null)sensors.cancelTriggerSensor(moved,motion);}catch(Exception ignored){}
         if(wake.isHeld())wake.release();saveNow();super.onDestroy();
     }
@@ -103,12 +112,14 @@ public class StepWatch extends Service implements SensorEventListener {
     }
     /** Redraws the notification when its steps or its place changed, at most this often. */
     private void note(long every){
-        long now=SystemClock.elapsedRealtime();if(!running||now-notifiedAt<every||DaySteps.todayTotal(this)==shownSteps&&showCard()==shownCard)return;
+        long now=SystemClock.elapsedRealtime();if(!running||now-notifiedAt<every||hidden()||DaySteps.todayTotal(this)==shownSteps&&showCard()==shownCard)return;
+        // With the screen off there is nobody to read it; the lock screen gets it when the screen comes on.
+        if(lockCard(this)&&!getSystemService(PowerManager.class).isInteractive())return;
         notifiedAt=now;try{getSystemService(NotificationManager.class).notify(NOTIFICATION,notification());}catch(Exception ignored){}
     }
     private boolean shownCard;
-    /** Not during a session: its own card is on the lock screen then. */
-    private boolean showCard(){return lockCard(this)&&!getSharedPreferences("stride_state",MODE_PRIVATE).getBoolean("active",false);}
+    /** Only while the phone is locked, so it never sits among your notifications; and not during a session, which has its own card. */
+    private boolean showCard(){return lockCard(this)&&getSystemService(android.app.KeyguardManager.class).isKeyguardLocked()&&!getSharedPreferences("stride_state",MODE_PRIVATE).getBoolean("active",false);}
     /** Starts a session once the last 30 seconds hold 30 steps. Sensor times are used, as events can arrive late in a batch. */
     private void look(long at,long before,long after,long now){
         if(at>now||now-at>3600000L)at=now;
@@ -135,10 +146,11 @@ public class StepWatch extends Service implements SensorEventListener {
             Notification.Builder k=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,LOCK_CHANNEL):new Notification.Builder(this);
             return k.setSmallIcon(R.drawable.ic_stat_kadamm).setContentTitle(String.format(Locale.US,"%,d steps today",shownSteps)).setContentText(left>0?String.format(Locale.US,"%,d to go of %,d",left,goal):String.format(Locale.US,"Goal of %,d reached ✓",goal))
                 .setProgress(goal,(int)Math.min(goal,shownSteps),false).setVisibility(Notification.VISIBILITY_PUBLIC).setCategory(Notification.CATEGORY_STATUS)
-                .setContentIntent(PendingIntent.getActivity(this,11,Reminders.launch(this),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE)).setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false).build();
+                .setContentIntent(PendingIntent.getActivity(this,11,Reminders.launch(this),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE)).setDeleteIntent(hiddenPi()).setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false).build();
         }
         Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,CHANNEL):new Notification.Builder(this);
         return b.setSmallIcon(R.drawable.ic_stat_kadamm).setContentTitle(String.format(Locale.US,"%,d steps today",shownSteps)).setContentText(AutoTrack.enabled(this)?"Auto-tracking is on":"Counting in the background")
-            .setContentIntent(PendingIntent.getActivity(this,11,Reminders.launch(this),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE)).setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false).build();
+            .setContentIntent(PendingIntent.getActivity(this,11,Reminders.launch(this),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE)).setDeleteIntent(hiddenPi()).setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false).build();
     }
+    private PendingIntent hiddenPi(){return PendingIntent.getService(this,12,new Intent(this,StepWatch.class).setAction(HIDDEN),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
 }

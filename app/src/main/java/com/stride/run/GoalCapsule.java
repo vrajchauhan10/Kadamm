@@ -56,15 +56,17 @@ final class GoalCapsule {
     /** Brisk minutes today (100+ steps a minute): Health Connect's minute steps, or today's sessions; the larger. */
     static double briskToday(Context c){
         String today=DaySteps.todayKey();JSONObject m=DaySteps.minuteDays(c).optJSONObject(today);double hc=m!=null?m.optDouble("brisk",0):0,ses=0;
-        if(SessionMetrics.ready()){JSONArray all=DaySteps.sessions(c);for(int i=0;i<all.length();i++){JSONObject o=all.optJSONObject(i);if(o!=null&&today.equals(o.optString("day",""))&&!Insights.vehicle(o)){SessionMetrics x=SessionMetrics.of(c,o);ses+=(x.zoneS[2]+x.zoneS[3]+x.zoneS[4])/60d;}}}
+        if(SessionMetrics.ready()){JSONArray all=DaySteps.sessionsOn(c,today);for(int i=0;i<all.length();i++){JSONObject o=all.optJSONObject(i);if(o!=null&&today.equals(o.optString("day",""))&&!Insights.vehicle(o)){SessionMetrics x=SessionMetrics.brief(c,o);ses+=(x.zoneS[2]+x.zoneS[3]+x.zoneS[4])/60d;}}}
         return Math.max(hc,ses);
     }
 
     // ---- Drawing ----
-    private static Path wave(float left,float right,float top,float bottom,float amp,float phase,float len){
-        Path p=new Path();p.moveTo(left,bottom);p.lineTo(left,top);
-        for(float x=left;x<=right+1;x+=3)p.lineTo(x,top+amp*(float)Math.sin((x-left)/len*Math.PI*2+phase));
-        p.lineTo(right,bottom);p.close();return p;
+    /**
+     * Fills below a wave with thin columns. Not a Path: every new path shape becomes its own picture in graphics memory,
+     * and a moving wave made hundreds of megabytes of them while Home opened.
+     */
+    private static void wave(Canvas c,float left,float right,float top,float bottom,float amp,float phase,float len,Paint p){
+        for(float l=(float)Math.floor(left),x=l;x<=right;x+=3)c.drawRect(x,top+amp*(float)Math.sin((x+1.5f-left)/len*Math.PI*2+phase),x+3,bottom,p);
     }
     /** Draws the capsule into a box w×h; {@code share} is each layer's % of the day, {@code phase} moves the waves. */
     static void draw(Canvas c,float w,float h,double[] share,float phase,boolean dark,float dp){
@@ -77,8 +79,8 @@ final class GoalCapsule {
         for(int i=2;i>=0;i--){
             if(share[i]<=0)continue;float swell=1f+.35f*(float)Math.sin(phase*.5f+i),amp=dp*(5f+i*1.4f)*swell,len=cw*(1.6f-i*.22f),ph=phase*(1+i*.35f)+i*1.9f;int col=COLORS[i];
             p.setColor(Color.BLACK);p.setShader(new LinearGradient(0,tops[i],0,y0+ch,blend(col,Color.WHITE,.12f),blend(col,Color.BLACK,.10f),Shader.TileMode.CLAMP));
-            c.drawPath(wave(x0-dp,x0+cw+dp,tops[i],y0+ch,amp,ph,len),p);p.setShader(null);
-            p.setColor(Color.argb(70,Color.red(col),Color.green(col),Color.blue(col)));c.drawPath(wave(x0-dp,x0+cw+dp,tops[i]+dp*2.5f,y0+ch,amp*.7f,ph+1.3f,len*1.35f),p);
+            wave(c,x0-dp,x0+cw+dp,tops[i],y0+ch,amp,ph,len,p);p.setShader(null);
+            p.setColor(Color.argb(70,Color.red(col),Color.green(col),Color.blue(col)));wave(c,x0-dp,x0+cw+dp,tops[i]+dp*2.5f,y0+ch,amp*.7f,ph+1.3f,len*1.35f,p);
         }
         if(total>=99.5){p.setColor(Color.argb(130,255,255,255));float[][] b={{.3f,.78f,3.5f},{.62f,.6f,2.6f},{.45f,.38f,2.1f},{.7f,.85f,3f},{.36f,.5f,1.8f}};
             for(float[] q:b){float by=(y0+ch*q[1]-(phase*12*dp)%(ch*.5f));if(by<y0+dp*6)by+=ch*.5f;c.drawCircle(x0+cw*q[0],by,q[2]*dp,p);}}
@@ -117,9 +119,9 @@ final class GoalCapsule {
         private void startDrift(){
             float scale=1f;try{scale=android.provider.Settings.Global.getFloat(getContext().getContentResolver(),"animator_duration_scale",1f);}catch(Exception ignored){}
             if(scale<=0)return;if(drift!=null){if(drift.isPaused())drift.resume();return;}
-            float from=phase;drift=ValueAnimator.ofFloat(from,from+(float)(Math.PI*2)*.85f);drift.setDuration(12000);drift.setInterpolator(new android.view.animation.DecelerateInterpolator(1.4f));
+            float from=phase;drift=ValueAnimator.ofFloat(from,from+(float)(Math.PI*2)*.85f);drift.setDuration(8000);drift.setInterpolator(new android.view.animation.DecelerateInterpolator(1.4f));
             drift.addListener(new android.animation.AnimatorListenerAdapter(){@Override public void onAnimationEnd(android.animation.Animator a){drift=null;}});
-            drift.addUpdateListener(a->{phase=(float)a.getAnimatedValue();invalidate();});drift.start();
+            long[] drawn={0};drift.addUpdateListener(a->{phase=(float)a.getAnimatedValue();long now=android.os.SystemClock.uptimeMillis();if(now-drawn[0]>=30){drawn[0]=now;invalidate();}});drift.start();
         }
         @Override protected void onDraw(Canvas c){GoalCapsule.draw(c,getWidth(),getHeight(),shown,phase,dark,getResources().getDisplayMetrics().density);}
     }

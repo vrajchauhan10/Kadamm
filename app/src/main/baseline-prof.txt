@@ -1,0 +1,2 @@
+HSPLcom/stride/run/**;->**(**)**
+Lcom/stride/run/**;

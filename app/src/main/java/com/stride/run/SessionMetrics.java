@@ -60,6 +60,8 @@ final class SessionMetrics implements java.io.Serializable {
     /** Pace consistency: 0–100 (100 = every 250 m at the same pace), the pacing pattern, pace of the first and last
      *  thirds, surges (250 m stretches 12 %+ faster than your median) and each stretch's pace {seconds per km}. */
     int paceScore=-1,surges;String pacing="";double firstThird=-1,lastThird=-1;final List<Double> chunkPace=new ArrayList<>();
+    /** Fastest 1 and 5 km in seconds ({@link Insights#fastest}), for the records; -1 when shorter. */
+    double fast1=-1,fast5=-1;
     int hrAvg=-1,hrMax=-1,maxHr=-1;long[] hrZoneS;String hrSource;
     /** Where the steps-over-time came from: "Kadamm" (8.2+ recording), "Health Connect" (per minute) or "". */
     String stepSource="";boolean seaLevel;
@@ -99,9 +101,9 @@ final class SessionMetrics implements java.io.Serializable {
     private SessionMetrics(long id){this.id=id;}
 
     // ---- Cache: sessions don't change once saved, apart from Health Connect extras ----
-    /** Bounded: the least recently used analyses are dropped past 250 sessions, so memory stays flat over years of use. */
-    private static final Map<Long,Object[]> cache=new java.util.LinkedHashMap<Long,Object[]>(64,.75f,true){@Override protected boolean removeEldestEntry(Map.Entry<Long,Object[]> e){return size()>250;}};
-    private static String signature(JSONObject o){return o.optString("route","").length()+"/"+o.optString("timeline","").length()+"/"+o.optString("hr","").length()+"/"+o.optString("hrAfter","").length()+"/"+o.optString("hcMin","").length()+"/"+o.optDouble("distanceKm")+"/"+o.optLong("steps")+"/"+o.optString("activityMode");}
+    /** Full analyses, for the screens that draw a session: the least recently used are dropped past 60. Anything that looks across sessions uses {@link #brief}. */
+    private static final Map<Long,Object[]> cache=new java.util.LinkedHashMap<Long,Object[]>(64,.75f,true){@Override protected boolean removeEldestEntry(Map.Entry<Long,Object[]> e){return size()>60;}};
+    private static String signature(JSONObject o){return Sessions.bigSig(o)+o.optDouble("distanceKm")+"/"+o.optLong("steps")+"/"+o.optString("activityMode");}
     static SessionMetrics of(Context c,JSONObject o){
         long id=o.optLong("id");String sig=signature(o)+"/"+settingsKey(c)+"/"+DaySteps.hcSteps(c);
         synchronized(cache){Object[] hit=cache.get(id);if(hit!=null&&sig.equals(hit[0]))return (SessionMetrics)hit[1];}
@@ -112,23 +114,66 @@ final class SessionMetrics implements java.io.Serializable {
         synchronized(cache){cache.put(id,new Object[]{sig,m});}
         return m;
     }
-    // ---- Light summary: the two figures badges need, without loading a whole analysis ----
-    private static java.util.HashMap<Long,Object[]> light;private static boolean lightDirty;
-    /** {intensity minutes, fastest 5 km in seconds or -1} for a session: from memory, a small saved file, or a full analysis. */
-    static double[] light(Context c,JSONObject o){
-        long id=o.optLong("id");String sig=signature(o)+"/"+settingsKey(c)+"/"+DaySteps.hcSteps(c);
-        synchronized(cache){Object[] hit=cache.get(id);if(hit!=null&&sig.equals(hit[0])){SessionMetrics m=(SessionMetrics)hit[1];return lightOf(m);}}
-        synchronized(SessionMetrics.class){
-            if(light==null){if(appContext==null)appContext=c.getApplicationContext();java.util.HashMap<Long,Object[]> l=DiskCache.get(appContext,"s","light","1");light=l!=null?l:new java.util.HashMap<>();}
-            Object[] x=light.get(id);if(x!=null&&sig.equals(x[0]))return (double[])x[1];
-        }
-        double[] v=lightOf(of(c,o));
-        synchronized(SessionMetrics.class){light.put(id,new Object[]{sig,v});lightDirty=true;}
-        return v;
+    // ---- Briefs: every session's figures without its charts, all kept in memory ----
+    private static final class Brief { String sig;long stamp;java.lang.ref.WeakReference<JSONObject> of;SessionMetrics m; }
+    private static final Map<Long,Brief> briefs=new HashMap<>();private static volatile boolean briefsLoaded;private static boolean briefsDirty;
+    private static volatile long stamp;private static SharedPreferences.OnSharedPreferenceChangeListener stampWatch;
+    /** The settings figures depend on, as one number; worked out again when a setting changes, as it's asked for thousands of times. */
+    private static long stamp(Context c){
+        long t=stamp;if(t!=0)return t;SharedPreferences s=settings(c);synchronized(briefs){if(stampWatch==null)s.registerOnSharedPreferenceChangeListener(stampWatch=(p,k)->stamp=0);}
+        return stamp=1+s.getInt("strideLengthCm",72)*1000003L+s.getInt("ageYears",0)*4001L+s.getInt("maxHr",0)*2L+(DaySteps.hcSteps(c)?1:0);
     }
-    private static double[] lightOf(SessionMetrics m){Double b=m.best.get(5000);return new double[]{m.intensityMin,b==null?-1:b};}
-    /** Saves the light summaries if any changed (after warming, off the main thread). */
-    static void saveLight(){Context a=appContext;if(a==null)return;java.util.HashMap<Long,Object[]> copy;synchronized(SessionMetrics.class){if(!lightDirty||light==null)return;copy=new java.util.HashMap<>(light);lightDirty=false;}DiskCache.put(a,"s","light","1",copy);}
+    /** Results across the whole history, kept until a session, a setting or the day changes: Home asks for the same ones several times. Read-only. */
+    private static final Map<String,Object[]> whole=new HashMap<>();
+    interface Work<T>{T get();}
+    @SuppressWarnings("unchecked") static <T> T once(Context c,JSONArray hist,String name,String more,Work<T> w){
+        if(!warmed||hist!=DaySteps.sessions(c))return w.get();String key=stamp(c)+"/"+DaySteps.todayKey()+"/"+more;
+        synchronized(whole){Object[] x=whole.get(name);if(x!=null&&x[0]==hist&&key.equals(x[1]))return (T)x[2];}
+        T v=w.get();synchronized(whole){whole.put(name,new Object[]{hist,key,v});}return v;
+    }
+    /**
+     * A session's figures (effort, zones, best efforts, heart rate, pace…) WITHOUT its charts: the chart lists are
+     * empty, only {@link #chunkPace} is kept. For anything that adds up or compares many sessions. All of them stay in
+     * memory, whatever the size of the history; {@link #of} holds only the last few, so looping over a long history
+     * with it reads every session back from storage, each time.
+     */
+    static SessionMetrics brief(Context c,JSONObject o){
+        long id=o.optLong("id"),st=stamp(c);
+        synchronized(briefs){Brief b=briefs.get(id);if(b!=null&&b.stamp==st&&b.of!=null&&b.of.get()==o)return b.m;}
+        if(appContext==null)appContext=c.getApplicationContext();
+        // Before the saved figures are read in, a screen that needs one session gets it worked out, not a wait for all.
+        if(!briefsLoaded&&android.os.Looper.getMainLooper().isCurrentThread())return of(c,o);loadBriefs();
+        String sig=signature(o)+"/"+settingsKey(c)+"/"+DaySteps.hcSteps(c);
+        synchronized(briefs){Brief b=briefs.get(id);if(b!=null&&sig.equals(b.sig)){b.stamp=st;b.of=new java.lang.ref.WeakReference<>(o);return b.m;}}
+        SessionMetrics full;synchronized(cache){Object[] hit=cache.get(id);full=hit!=null&&sig.equals(hit[0])?(SessionMetrics)hit[1]:null;}
+        Brief b=new Brief();b.sig=sig;b.stamp=st;b.of=new java.lang.ref.WeakReference<>(o);b.m=(full!=null?full:compute(c,o)).slim();
+        synchronized(briefs){briefs.put(id,b);briefsDirty=true;}
+        return b.m;
+    }
+    /** This analysis without its lists. Copied field by field, so a figure added later is never forgotten. */
+    private SessionMetrics slim(){
+        SessionMetrics t=new SessionMetrics(id);
+        try{for(java.lang.reflect.Field f:SessionMetrics.class.getDeclaredFields()){int mod=f.getModifiers();if(java.lang.reflect.Modifier.isStatic(mod)||java.lang.reflect.Modifier.isFinal(mod)||List.class.isAssignableFrom(f.getType()))continue;f.setAccessible(true);f.set(t,f.get(this));}}
+        catch(IllegalAccessException e){return this;}
+        System.arraycopy(zoneS,0,t.zoneS,0,zoneS.length);t.best.putAll(best);t.bestByTime.putAll(bestByTime);t.chunkPace.addAll(chunkPace);return t;
+    }
+    private static final Object LOADING=new Object();
+    /** Reads the saved figures while the app is starting. */
+    static void preload(Context c){appContext=c;loadBriefs();}
+    private static void loadBriefs(){
+        if(briefsLoaded)return;synchronized(LOADING){if(briefsLoaded)return;
+            HashMap<Long,Object[]> l=DiskCache.get(appContext,"s","brief","1");
+            synchronized(briefs){if(l!=null)for(Map.Entry<Long,Object[]> e:l.entrySet())if(!briefs.containsKey(e.getKey())){Brief b=new Brief();b.sig=(String)e.getValue()[0];b.m=(SessionMetrics)e.getValue()[1];briefs.put(e.getKey(),b);}}
+            briefsLoaded=true;}
+    }
+    /** Saves the briefs if any changed (off the main thread). */
+    private static void saveBriefs(){
+        Context a=appContext;if(a==null)return;HashMap<Long,Object[]> copy=new HashMap<>();
+        synchronized(briefs){if(!briefsDirty)return;for(Map.Entry<Long,Brief> e:briefs.entrySet())copy.put(e.getKey(),new Object[]{e.getValue().sig,e.getValue().m});briefsDirty=false;}
+        DiskCache.put(a,"s","brief","1",copy);
+    }
+    /** {intensity minutes, fastest 5 km in seconds or -1} for a session. */
+    static double[] light(Context c,JSONObject o){SessionMetrics m=brief(c,o);Double b=m.best.get(5000);return new double[]{m.intensityMin,b==null?-1:b};}
     private static volatile boolean warmed;
     /** True once every saved session has been analysed, so callers on the main thread can use the cache freely. */
     static boolean ready(){return warmed;}
@@ -142,13 +187,15 @@ final class SessionMetrics implements java.io.Serializable {
         Context app=c.getApplicationContext();if(appContext==null)appContext=app;
         if(warming)return;warming=true;
         Thread t=new Thread(()->{
-            // Badges' two figures first (quick, from one small file), then every full analysis (from disk when saved).
-            for(int i=0;i<hist.length();i++){JSONObject o=hist.optJSONObject(i);if(o!=null)try{light(app,o);}catch(Exception ignored){}}
-            saveLight();
-            // Places and records (saved to disk too) next, so Profile's first open is quick.
+            // Every session's figures (one saved file; only new or changed sessions are worked out), then the screens
+            // can use them. Places and records follow, so Profile's first open is quick.
+            for(int i=0;i<hist.length();i++){JSONObject o=hist.optJSONObject(i);if(o!=null)try{brief(app,o);}catch(Exception ignored){}}
+            saveBriefs();warmed=true;
+            // What Home asks for next, ready before it does.
+            try{JSONArray h=DaySteps.sessions(app);fitness(app,h);thresholdPace(app,h);allTimeBest(app,h);Progress.badges(app,h,DaySteps.allDayTotals(app),settings(app).getInt("stepGoal",10000));}catch(Exception ignored){}
+            notifyWarm();
             try{Insights.coverage(hist);Insights.records(hist,DaySteps.allDayTotals(app));}catch(Exception ignored){}
-            for(int i=0;i<hist.length();i++){JSONObject o=hist.optJSONObject(i);if(o!=null)try{of(app,o);}catch(Exception ignored){}}
-            warmed=true;warming=false;notifyWarm();
+            warming=false;
         },"KadammMetrics");t.setPriority(Thread.NORM_PRIORITY-1);t.start();
     }
     private static SharedPreferences settings(Context c){return c.getSharedPreferences("kadamm_settings",Context.MODE_PRIVATE);}
@@ -206,7 +253,7 @@ final class SessionMetrics implements java.io.Serializable {
         long[] z=x.hrZoneS!=null?x.hrZoneS:x.zoneS;double e=0;for(int i=0;i<5;i++)e+=z[i]/60d*ZONE_WEIGHT[i];x.effort=e;
         // WHO counts a vigorous minute as two moderate ones; 150 a week is the guideline.
         x.intensityMin=(z[2]+z[3])/60d+2*z[4]/60d;
-        if(x.run&&x.gps&&!x.vehicle)x.vdot=vdot(x);
+        if(!x.vehicle){x.fast1=Insights.fastest(o,1);x.fast5=Insights.fastest(o,5);}if(x.run&&x.gps&&!x.vehicle)x.vdot=vdot(x);
         if(x.gps)x.pace=Insights.pace(Insights.track(o.optString("route","[]")));
         else if(dist.size()>=6)x.pace=paceFromTimeline(dist);
         if(x.gps&&!x.vehicle){curve(x,pts);overlays(x,pts);}
@@ -528,8 +575,9 @@ final class SessionMetrics implements java.io.Serializable {
     /** Lower bounds as a share of threshold speed (Strava-style): 78, 88, 94, 101, 105 %. */
     static final double[] PACE_FROM={.78,.88,.94,1.01,1.05};
     /** Threshold pace (seconds per km) from all sessions' best 30-minute stretch, or -1 before any 30-minute GPS session. */
-    static double thresholdPace(Context c,JSONArray hist){
-        double best=-1;for(int i=0;i<hist.length();i++){JSONObject s=hist.optJSONObject(i);if(s==null)continue;Double p=of(c,s).bestByTime.get(1800);if(p!=null&&(best<0||p<best))best=p;}return best;
+    static double thresholdPace(Context c,JSONArray hist){return once(c,hist,"threshold","",()->thresholdPaceNow(c,hist));}
+    private static double thresholdPaceNow(Context c,JSONArray hist){
+        double best=-1;for(int i=0;i<hist.length();i++){JSONObject s=hist.optJSONObject(i);if(s==null)continue;Double p=brief(c,s).bestByTime.get(1800);if(p!=null&&(best<0||p<best))best=p;}return best;
     }
     /** Seconds in each pace zone for this session, given the threshold pace. */
     long[] paceZones(double threshold){
@@ -567,7 +615,7 @@ final class SessionMetrics implements java.io.Serializable {
     static double[] recentEffort(Context c,JSONArray hist,JSONObject o){
         long start=o.optLong("startTimeMs",o.optLong("id"));double sum=0;int n=0;
         for(int i=0;i<hist.length();i++){JSONObject s=hist.optJSONObject(i);if(s==null||s.optLong("id")==o.optLong("id"))continue;long t=s.optLong("startTimeMs",s.optLong("id"));
-            if(t<start&&start-t<=21L*86400000L&&s.optLong("durationMs")>=5*60000L&&!Insights.vehicle(s)){sum+=of(c,s).effort;n++;}}
+            if(t<start&&start-t<=21L*86400000L&&s.optLong("durationMs")>=5*60000L&&!Insights.vehicle(s)){sum+=brief(c,s).effort;n++;}}
         return new double[]{n>0?sum/n:-1,n};
     }
 
@@ -577,9 +625,10 @@ final class SessionMetrics implements java.io.Serializable {
      * fatigue a 7-day one, and form the difference.
      */
     static final class Fitness { final TreeMap<String,double[]> days=new TreeMap<>(); double fitness,fatigue,form; }
-    static Fitness fitness(Context c,JSONArray hist){
+    static Fitness fitness(Context c,JSONArray hist){return once(c,hist,"fitness","",()->fitnessNow(c,hist));}
+    private static Fitness fitnessNow(Context c,JSONArray hist){
         Fitness f=new Fitness();TreeMap<String,Double> load=new TreeMap<>();
-        for(int i=0;i<hist.length();i++){JSONObject s=hist.optJSONObject(i);if(s==null||Insights.vehicle(s))continue;String d=s.optString("day","");if(d.isEmpty())continue;Double old=load.get(d);load.put(d,(old==null?0:old)+of(c,s).effort);}
+        for(int i=0;i<hist.length();i++){JSONObject s=hist.optJSONObject(i);if(s==null||Insights.vehicle(s))continue;String d=s.optString("day","");if(d.isEmpty())continue;Double old=load.get(d);load.put(d,(old==null?0:old)+brief(c,s).effort);}
         if(load.isEmpty())return f;
         Calendar day=Calendar.getInstance();try{day.setTime(new java.text.SimpleDateFormat("yyyy-MM-dd",Locale.US).parse(load.firstKey()));}catch(Exception e){return f;}
         String today=DaySteps.todayKey();double ctl=0,atl=0;
@@ -598,21 +647,22 @@ final class SessionMetrics implements java.io.Serializable {
 
     /** All-time rank (1 = fastest) of this session's best effort at {@code metres} among all sessions, or 0. */
     static int rank(Context c,JSONArray hist,JSONObject o,int metres){
-        Double mine=of(c,o).best.get(metres);if(mine==null)return 0;int faster=0;
-        for(int i=0;i<hist.length();i++){JSONObject s=hist.optJSONObject(i);if(s==null||s.optLong("id")==o.optLong("id"))continue;Double t=of(c,s).best.get(metres);if(t!=null&&t<mine)faster++;}
+        Double mine=brief(c,o).best.get(metres);if(mine==null)return 0;int faster=0;
+        for(int i=0;i<hist.length();i++){JSONObject s=hist.optJSONObject(i);if(s==null||s.optLong("id")==o.optLong("id"))continue;Double t=brief(c,s).best.get(metres);if(t!=null&&t<mine)faster++;}
         return faster+1;
     }
     /** All-time best time for each effort distance across all sessions. */
-    static Map<Integer,double[]> allTimeBest(Context c,JSONArray hist){
+    static Map<Integer,double[]> allTimeBest(Context c,JSONArray hist){return once(c,hist,"best","",()->allTimeBestNow(c,hist));}
+    private static Map<Integer,double[]> allTimeBestNow(Context c,JSONArray hist){
         Map<Integer,double[]> out=new TreeMap<>();
-        for(int i=0;i<hist.length();i++){JSONObject s=hist.optJSONObject(i);if(s==null)continue;for(Map.Entry<Integer,Double> e:of(c,s).best.entrySet()){double[] b=out.get(e.getKey());if(b==null||e.getValue()<b[0])out.put(e.getKey(),new double[]{e.getValue(),s.optLong("id")});}}
+        for(int i=0;i<hist.length();i++){JSONObject s=hist.optJSONObject(i);if(s==null)continue;for(Map.Entry<Integer,Double> e:brief(c,s).best.entrySet()){double[] b=out.get(e.getKey());if(b==null||e.getValue()<b[0])out.put(e.getKey(),new double[]{e.getValue(),s.optLong("id")});}}
         return out;
     }
     /** Earlier sessions like this one (same indoor/outdoor, distance within 20 %), oldest first, ending with this one: {id, pace}. */
     static List<double[]> matched(Context c,JSONArray hist,JSONObject o){
         List<double[]> out=new ArrayList<>();double km=o.optDouble("distanceKm",0);if(km<.5)return out;long start=o.optLong("startTimeMs",o.optLong("id"));String mode=o.optString("activityMode","outdoor");
         for(int i=0;i<hist.length();i++){JSONObject s=hist.optJSONObject(i);if(s==null||Insights.vehicle(s)||!mode.equals(s.optString("activityMode","outdoor")))continue;
-            double k=s.optDouble("distanceKm",0);long t=s.optLong("startTimeMs",s.optLong("id"));if(t>start||Math.abs(k-km)>km*.2)continue;SessionMetrics m=of(c,s);if(m.paceMoving>0)out.add(new double[]{t,m.paceMoving,s.optLong("id")});}
+            double k=s.optDouble("distanceKm",0);long t=s.optLong("startTimeMs",s.optLong("id"));if(t>start||Math.abs(k-km)>km*.2)continue;SessionMetrics m=brief(c,s);if(m.paceMoving>0)out.add(new double[]{t,m.paceMoving,s.optLong("id")});}
         out.sort((a,b)->Double.compare(a[0],b[0]));return out;
     }
     /**
@@ -621,7 +671,7 @@ final class SessionMetrics implements java.io.Serializable {
      */
     static double intensityMinutes(Context c,JSONArray hist,String from,String to){
         Map<String,Double> byDay=new HashMap<>();
-        for(int i=0;i<hist.length();i++){JSONObject s=hist.optJSONObject(i);if(s==null)continue;String d=s.optString("day","");if(d.compareTo(from)>=0&&d.compareTo(to)<0&&!Insights.vehicle(s)){Double v=byDay.get(d);byDay.put(d,(v==null?0:v)+of(c,s).intensityMin);}}
+        for(int i=0;i<hist.length();i++){JSONObject s=hist.optJSONObject(i);if(s==null)continue;String d=s.optString("day","");if(d.compareTo(from)>=0&&d.compareTo(to)<0&&!Insights.vehicle(s)){Double v=byDay.get(d);byDay.put(d,(v==null?0:v)+brief(c,s).intensityMin);}}
         JSONObject md=DaySteps.minuteDays(c);for(java.util.Iterator<String> it=md.keys();it.hasNext();){String d=it.next();if(d.compareTo(from)<0||d.compareTo(to)>=0)continue;double b=md.optJSONObject(d).optDouble("brisk",0);Double v=byDay.get(d);if(v==null||b>v)byDay.put(d,b);}
         double sum=0;for(double v:byDay.values())sum+=v;return sum;
     }

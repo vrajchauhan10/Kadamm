@@ -127,14 +127,14 @@ final class DriveSync {
         JSONArray files=list(token,"name='"+FILE+"'");boolean joined=false;
         for(int i=0;i<files.length();i++){JSONObject f=files.getJSONObject(i);JSONObject props=f.optJSONObject("appProperties");int there=props==null?0:props.optInt("sessions");
             if(i==0&&f.optString("md5Checksum").equals(p(c).getString("md5",""))&&there<=DaySteps.sessions(c).length())continue;
-            JSONObject root=read(c,token,f);if(root==null)continue;
+            java.io.File spool=Snapshot.spool(c);JSONObject root;try{root=read(c,token,f,spool);}catch(Exception e){spool.delete();throw e;}if(root==null){spool.delete();continue;}
             Snapshot.Result r=Snapshot.merge(c,root);joined=true;total.sessions+=r.sessions;total.days+=r.days;total.routes+=r.routes;total.reports+=r.reports;total.settings|=r.settings;
             android.util.Log.i("KadammBackup","joined: "+r.sessions+" sessions, "+r.days+" days from "+root.optString("model"));
         }
         SharedPreferences.Editor baseline=Snapshot.baseline(c);JSONObject out=Snapshot.export(c);int sessions=DaySteps.sessions(c).length();
-        long at=out.optLong("savedAt");out.put("savedAt",0);String hash=sha(out.toString().getBytes("UTF-8"));out.put("savedAt",at);
+        long at=out.optLong("savedAt");out.put("savedAt",0);String hash=sha(Snapshot.print(c,out).getBytes("UTF-8"));out.put("savedAt",at);
         if(!joined&&files.length()==1&&hash.equals(p(c).getString("hash",""))){p(c).edit().putInt("sessions",sessions).apply();android.util.Log.i("KadammBackup","nothing new, not uploaded");return total;}
-        byte[] data=gzip(out.toString());String id=files.length()>0?files.getJSONObject(0).getString("id"):null;
+        byte[] data=pack(c,out);String id=files.length()>0?files.getJSONObject(0).getString("id"):null;
         if(id!=null)keepDaily(c,token,id);
         JSONObject saved=upload(token,id,data,sessions,Snapshot.device(c));
         if(!md5(data).equals(saved.optString("md5Checksum")))throw new java.io.IOException("upload didn't match");
@@ -144,13 +144,13 @@ final class DriveSync {
         return total;
     }
     /** The cloud copy; if it can't be opened it's set aside (never overwritten) and the newest daily copy is used. */
-    private static JSONObject read(Context c,String token,JSONObject f)throws Exception{
+    private static JSONObject read(Context c,String token,JSONObject f,java.io.File spool)throws Exception{
         byte[] b=call("GET","/drive/v3/files/"+f.getString("id")+"?alt=media",token,null,null);
-        try{return open(b);}catch(Exception bad){
+        try{return open(b,spool);}catch(Exception bad){
             android.util.Log.w("KadammBackup","cloud copy unreadable",bad);
             call("POST","/drive/v3/files/"+f.getString("id")+"/copy?fields=id",token,"application/json",new JSONObject().put("name","kadamm-unreadable-"+System.currentTimeMillis()+".gz").put("parents",new JSONArray().put("appDataFolder")).toString().getBytes("UTF-8"));
             JSONArray days=list(token,"name contains '"+DAILY+"'");
-            for(int i=0;i<days.length();i++)try{return open(call("GET","/drive/v3/files/"+days.getJSONObject(i).getString("id")+"?alt=media",token,null,null));}catch(Http e){throw e;}catch(Exception ignored){}
+            for(int i=0;i<days.length();i++)try{return open(call("GET","/drive/v3/files/"+days.getJSONObject(i).getString("id")+"?alt=media",token,null,null),spool);}catch(Http e){throw e;}catch(Exception ignored){}
             return null;}
     }
     /** Before the first change of a day, the cloud copy as it stood is kept under that day's name. */
@@ -198,8 +198,8 @@ final class DriveSync {
     }
     private static void check(HttpURLConnection h)throws Exception{int s=h.getResponseCode();if(s>=200&&s<300)return;InputStream e=h.getErrorStream();String b=e==null?"":new String(all(e),"UTF-8");if(s==401)throw new SignIn(b);throw new Http(s,b.replaceAll("\\s+"," "));}
     private static byte[] all(InputStream in)throws Exception{ByteArrayOutputStream o=new ByteArrayOutputStream();byte[] b=new byte[16384];int n;while((n=in.read(b))>0)o.write(b,0,n);return o.toByteArray();}
-    static byte[] gzip(String s)throws Exception{ByteArrayOutputStream o=new ByteArrayOutputStream();try(GZIPOutputStream g=new GZIPOutputStream(o)){g.write(s.getBytes("UTF-8"));}return o.toByteArray();}
-    static JSONObject open(byte[] b)throws Exception{try(GZIPInputStream g=new GZIPInputStream(new ByteArrayInputStream(b))){JSONObject o=new JSONObject(new String(all(g),"UTF-8"));if(!"Kadamm".equals(o.optString("app")))throw new IllegalStateException("not a Kadamm backup");return o;}}
+    static byte[] pack(Context c,JSONObject root)throws Exception{ByteArrayOutputStream o=new ByteArrayOutputStream();try(GZIPOutputStream g=new GZIPOutputStream(o)){Snapshot.write(c,root,g);}return o.toByteArray();}
+    static JSONObject open(byte[] b,java.io.File spool)throws Exception{try(GZIPInputStream g=new GZIPInputStream(new ByteArrayInputStream(b))){JSONObject o=Snapshot.read(g,spool);if(!"Kadamm".equals(o.optString("app")))throw new IllegalStateException("not a Kadamm backup");return o;}}
     private static String hex(String alg,byte[] b)throws Exception{StringBuilder s=new StringBuilder();for(byte x:java.security.MessageDigest.getInstance(alg).digest(b))s.append(String.format("%02x",x));return s.toString();}
     private static String md5(byte[] b)throws Exception{return hex("MD5",b);}
     private static String sha(byte[] b)throws Exception{return hex("SHA-256",b);}

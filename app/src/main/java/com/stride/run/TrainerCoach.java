@@ -70,7 +70,7 @@ final class TrainerCoach {
         long longestToday=0;boolean early=false,evening=false;int walks=0;double bestCad=0;
         for(int i=0;i<hist.length();i++){JSONObject o=hist.optJSONObject(i);if(o==null||!today.equals(o.optString("day",""))||!DaySummary.counts(o))continue;walks++;longestToday=Math.max(longestToday,o.optLong("durationMs")/60000);
             Calendar st=Calendar.getInstance();st.setTimeInMillis(o.optLong("startTimeMs",o.optLong("id")));int hr=st.get(Calendar.HOUR_OF_DAY);if(hr<9)early=true;if(hr>=18)evening=true;
-            if(SessionMetrics.ready()&&o.optLong("durationMs")>=10*60000){SessionMetrics m=SessionMetrics.of(c,o);bestCad=Math.max(bestCad,m.cadenceAvg);}}
+            if(SessionMetrics.ready()&&o.optLong("durationMs")>=10*60000){SessionMetrics m=SessionMetrics.brief(c,o);bestCad=Math.max(bestCad,m.cadenceAvg);}}
         SharedPreferences cp=prefs(c);Calendar y=Calendar.getInstance();y.add(Calendar.DAY_OF_YEAR,-1);String yKey=DaySteps.key(y.getTimeInMillis());
         // Recovery: after a day with more than twice your usual effort, today is eased and kept gentle.
         double[] eff=efforts(c,hist);day.yEffort=eff[0];day.usualEffort=eff[1];day.recovery=eff[0]>=60&&eff[1]>0&&eff[0]>2*eff[1];
@@ -228,7 +228,7 @@ final class TrainerCoach {
         // Speed and cadence trend: last 14 days against the 14 before
         double[] sp=new double[4];double[] cd=new double[4];String c14=DaySteps.key(System.currentTimeMillis()-14L*86400000L),c28=DaySteps.key(System.currentTimeMillis()-28L*86400000L);
         int easy=0,hard=0;
-        for(int i=0;i<hist.length();i++){JSONObject o=hist.optJSONObject(i);if(o==null||!DaySummary.counts(o))continue;String k=o.optString("day","");if(k.compareTo(c28)<0)continue;SessionMetrics m=SessionMetrics.of(c,o);int idx=k.compareTo(c14)>=0?0:2;
+        for(int i=0;i<hist.length();i++){JSONObject o=hist.optJSONObject(i);if(o==null||!DaySummary.counts(o))continue;String k=o.optString("day","");if(k.compareTo(c28)<0)continue;SessionMetrics m=SessionMetrics.brief(c,o);int idx=k.compareTo(c14)>=0?0:2;
             if(m.walkingSpeed()>0&&!m.estimatedDistance){sp[idx]+=m.walkingSpeed()*m.movingS;sp[idx+1]+=m.movingS;}if(m.cadenceAvg>0){cd[idx]+=m.cadenceAvg*m.movingS;cd[idx+1]+=m.movingS;}
             int dz=m.dominantZone();if(dz>=0){if(dz>=3)hard++;else easy++;}}
         if(sp[1]>0&&sp[3]>0){double now=sp[0]/sp[1],before=sp[2]/sp[3];out.add(new Finding("Walking speed",String.format(Locale.US,"%.2f m/s (%+.2f)",now,now-before),now>before+.02?"You're walking faster than two weeks ago: a sign of growing fitness.":now<before-.02?"A little slower than two weeks ago; a brisk session or two will lift it.":"Steady speed.",now>before+.02?1:now<before-.02?-1:0));}
@@ -250,7 +250,7 @@ final class TrainerCoach {
         if(!SessionMetrics.ready())return new double[]{0,0};
         Calendar y=Calendar.getInstance();y.add(Calendar.DAY_OF_YEAR,-1);String yk=DaySteps.key(y.getTimeInMillis());y.add(Calendar.DAY_OF_YEAR,-28);String from=DaySteps.key(y.getTimeInMillis());
         double ye=0,sum=0;for(int i=0;i<hist.length();i++){JSONObject o=hist.optJSONObject(i);if(o==null||!DaySummary.counts(o))continue;String k=o.optString("day","");if(k.compareTo(from)<0||k.compareTo(yk)>0)continue;
-            double e=SessionMetrics.of(c,o).effort;if(k.equals(yk))ye+=e;else sum+=e;}
+            double e=SessionMetrics.brief(c,o).effort;if(k.equals(yk))ye+=e;else sum+=e;}
         return new double[]{ye,sum/28};
     }
 
@@ -261,7 +261,7 @@ final class TrainerCoach {
     static double briskOn(Context c,JSONArray hist,JSONObject md,String day){
         if(day.equals(DaySteps.todayKey()))return GoalCapsule.briskToday(c);
         JSONObject x=md.optJSONObject(day);double hc=x!=null?x.optDouble("brisk",0):0,ses=0;
-        if(SessionMetrics.ready())for(int i=0;i<hist.length();i++){JSONObject o=hist.optJSONObject(i);if(o!=null&&day.equals(o.optString("day",""))&&DaySummary.counts(o)){SessionMetrics m=SessionMetrics.of(c,o);ses+=(m.zoneS[2]+m.zoneS[3]+m.zoneS[4])/60d;}}
+        JSONArray on=DaySteps.on(c,hist,day);if(SessionMetrics.ready())for(int i=0;i<on.length();i++){JSONObject o=on.optJSONObject(i);if(o!=null&&day.equals(o.optString("day",""))&&DaySummary.counts(o)){SessionMetrics m=SessionMetrics.brief(c,o);ses+=(m.zoneS[2]+m.zoneS[3]+m.zoneS[4])/60d;}}
         return Math.max(hc,ses);
     }
     static Week week(Context c,JSONArray hist){

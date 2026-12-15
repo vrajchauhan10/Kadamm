@@ -12,7 +12,15 @@ android {
         targetSdk 35
         versionCode appVersion.getProperty('versionCode').toInteger()
         versionName appVersion.getProperty('versionName')
+        // -Pstress: a second app beside the real one ("Kadamm TEST", tests/stress.sh), to try very long histories safely.
+        if (project.hasProperty('stress')) applicationIdSuffix '.stress'
+        manifestPlaceholders = [appLabel: project.hasProperty('stress') ? 'Kadamm TEST' : 'Kadamm',
+                                profile: project.hasProperty('stress') ? 'true' : 'false']
     }
+    // What people install: compiled by Android, unlike a debuggable app, which always runs interpreted and is several
+    // times slower. Signed with the same key as every earlier version, so it installs over them.
+    buildTypes { release { signingConfig signingConfigs.debug; minifyEnabled false } }
+    lint { checkReleaseBuilds false }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17

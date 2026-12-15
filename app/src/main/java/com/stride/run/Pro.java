@@ -170,7 +170,7 @@ final class Pro {
     static Load load(Context c,JSONArray hist,String day){
         Load l=new Load();JSONObject md=DaySteps.minuteDays(c).optJSONObject(day);JSONArray b=md==null?null:md.optJSONArray("b");
         if(b!=null&&b.length()>=4){l.points=b.optInt(0)*.2+b.optInt(1)*.6+b.optInt(2)*1.5+b.optInt(3)*2.5;l.brisk=b.optInt(2)+b.optInt(3);l.easy=b.optInt(1);l.basis="minute-by-minute steps";}
-        else{long inSessions=0;for(int i=0;i<hist.length();i++){JSONObject o=hist.optJSONObject(i);if(o==null||!day.equals(o.optString("day",""))||!DaySummary.counts(o))continue;SessionMetrics m=SessionMetrics.of(c,o);l.points+=m.effort;l.brisk+=(int)Math.round(m.intensityMin);if(o.optBoolean("stepsAvailable",false))inSessions+=o.optLong("steps",0);}
+        else{long inSessions=0;JSONArray on=DaySteps.on(c,hist,day);for(int i=0;i<on.length();i++){JSONObject o=on.optJSONObject(i);if(o==null||!day.equals(o.optString("day",""))||!DaySummary.counts(o))continue;SessionMetrics m=SessionMetrics.brief(c,o);l.points+=m.effort;l.brisk+=(int)Math.round(m.intensityMin);if(o.optBoolean("stepsAvailable",false))inSessions+=o.optLong("steps",0);}
             Long all=DaySteps.allDayTotals(c).get(day);long outside=Math.max(0,(all==null?0:all)-inSessions);l.points+=outside/100.0*.3;l.basis="sessions and everyday steps";
             if(all==null&&l.points==0)return l;}
         l.load=Math.round(21*(1-Math.exp(-l.points/110))*10)/10.0;return l;
@@ -199,8 +199,8 @@ final class Pro {
         Cooper best=null;String from=DaySteps.key(System.currentTimeMillis()-days*86400000L);
         for(int i=0;i<hist.length();i++){JSONObject o=hist.optJSONObject(i);if(o==null||o.optString("day","").compareTo(from)<0)continue;boolean test=o.optBoolean("cooperTest",false);
             // Only GPS sessions of 12+ minutes can hold a Cooper distance; skip the rest before the (cached but costly) analysis.
-            if(o.optLong("durationMs",0)<720000||"indoor".equals(o.optString("activityMode"))||o.optString("route","").length()<200)continue;
-            if(testOnly&&!test&&!"Run".equals(o.optString("type")))continue;if(!SessionMetrics.ready()&&!test)continue;SessionMetrics m=SessionMetrics.of(c,o);
+            if(o.optLong("durationMs",0)<720000||"indoor".equals(o.optString("activityMode"))||Sessions.size(o,"route")<200)continue;
+            if(testOnly&&!test&&!"Run".equals(o.optString("type")))continue;if(!SessionMetrics.ready()&&!test)continue;SessionMetrics m=SessionMetrics.brief(c,o);
             if(m.cooperM<=0||(testOnly&&!test&&!m.run))continue;if(best==null||m.cooperM>best.metres){best=new Cooper();best.metres=m.cooperM;best.day=o.optString("day");best.run=m.run||test;best.id=o.optLong("id");}}
         if(best!=null)best.vo2=Math.round((best.metres-504.9)/44.73*10)/10.0;
         return best!=null&&best.vo2>=10?best:null;
@@ -323,7 +323,7 @@ final class Pro {
     static double[] floors(Context c,JSONArray hist,String day){
         double hc=-1;Double v=Vitals.series(Vitals.all(c),"floors").get(day);if(v!=null)hc=v;
         double gain=0;boolean any=false;
-        for(int i=0;i<hist.length();i++){JSONObject o=hist.optJSONObject(i);if(o==null||!day.equals(o.optString("day",""))||Insights.vehicle(o))continue;SessionMetrics m=SessionMetrics.of(c,o);if(m.barometer&&m.climbM>=0){gain+=m.climbM;any=true;}}
+        JSONArray on=DaySteps.on(c,hist,day);for(int i=0;i<on.length();i++){JSONObject o=on.optJSONObject(i);if(o==null||!day.equals(o.optString("day",""))||Insights.vehicle(o))continue;SessionMetrics m=SessionMetrics.brief(c,o);if(m.barometer&&m.climbM>=0){gain+=m.climbM;any=true;}}
         double ses=any?Math.floor(gain/3.0):-1;
         // Floors your watch's barometer counted (Kadamm's watch app): source 3. The highest of the three, never a sum.
         double w=DaySteps.watchFloorsOn(c,day);

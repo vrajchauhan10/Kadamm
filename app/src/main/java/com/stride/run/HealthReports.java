@@ -149,7 +149,7 @@ final class HealthReports {
         // Session minutes and efficiency per day from the history.
         Map<String,Double> active=new TreeMap<>();List<Double> eff=new ArrayList<>();
         for(int i=0;i<hist.length();i++){JSONObject o=hist.optJSONObject(i);if(o==null||!DaySummary.counts(o))continue;String k=o.optString("day","");if(!days.contains(k))continue;
-            Double a=active.get(k);active.put(k,(a==null?0:a)+o.optLong("movingMs",o.optLong("durationMs"))/60000d);SessionMetrics m=SessionMetrics.of(c,o);if(m.efficiency>0)eff.add(m.efficiency);}
+            Double a=active.get(k);active.put(k,(a==null?0:a)+o.optLong("movingMs",o.optLong("durationMs"))/60000d);SessionMetrics m=SessionMetrics.brief(c,o);if(m.efficiency>0)eff.add(m.efficiency);}
         TreeMap<String,Double> rhr=Pro.restSeries(c,v),hrv=Pro.hrvSeries(c,v);
         SessionMetrics.Fitness fit=SessionMetrics.fitness(c,hist);
         for(String[] m:METRICS){double sum=0;int n=0;String k=m[0];int need=Math.min(3,window);

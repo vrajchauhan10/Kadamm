@@ -63,7 +63,7 @@ final class Vitals {
         List<Double> rhr=new ArrayList<>(Pro.restSeries(c,v).values());double rest=median(rhr);int max=SessionMetrics.maxHeartRate(c);
         if(max<=0){f.need="age";return f;}if(rest<=0){f.need="rest";return f;}
         List<Double> est=new ArrayList<>();String from=DaySteps.key(System.currentTimeMillis()-60L*86400000L);
-        for(int i=0;i<hist.length();i++){JSONObject o=hist.optJSONObject(i);if(o==null||!DaySummary.counts(o)||o.optString("day","").compareTo(from)<0)continue;SessionMetrics m=SessionMetrics.of(c,o);
+        for(int i=0;i<hist.length();i++){JSONObject o=hist.optJSONObject(i);if(o==null||!DaySummary.counts(o)||o.optString("day","").compareTo(from)<0)continue;SessionMetrics m=SessionMetrics.brief(c,o);
             if(m.hrAvg<=0||m.estimatedDistance||m.movingS<600||m.run)continue;double km=o.optDouble("distanceKm",0);if(km<.8)continue;
             double mpm=km*1000/(m.movingS/60.0),vo=.1*mpm+3.5,frac=(m.hrAvg-rest)/(max-rest);if(frac<.4||frac>.95)continue;est.add(vo/frac);}
         f.sessions=est.size();if(est.size()<2){f.need="walks";return f;}
@@ -90,7 +90,7 @@ final class Vitals {
         for(Map.Entry<String,Long> e:DaySteps.allDayTotals(c).entrySet()){Month m=map.get(e.getKey().length()>=7?e.getKey().substring(0,7):"");if(m!=null&&e.getValue()>m.bestDay)m.bestDay=e.getValue();}
         for(int i=0;i<hist.length();i++){JSONObject o=hist.optJSONObject(i);if(o==null||!DaySummary.counts(o))continue;Month m=map.get(o.optString("day","").length()>=7?o.optString("day","").substring(0,7):"");if(m==null)continue;m.sessions++;
             double km=o.optDouble("distanceKm",0);if(o.optBoolean("distanceEstimated",false))continue;if(km>m.longestKm)m.longestKm=km;
-            if(km>=1&&SessionMetrics.ready()){SessionMetrics x=SessionMetrics.of(c,o);if(x.movingS>0){double p=x.movingS/km;if(p>150&&p<1500&&(m.bestPaceS<0||p<m.bestPaceS))m.bestPaceS=p;}}}
+            if(km>=1&&SessionMetrics.ready()){SessionMetrics x=SessionMetrics.brief(c,o);if(x.movingS>0){double p=x.movingS/km;if(p>150&&p<1500&&(m.bestPaceS<0||p<m.bestPaceS))m.bestPaceS=p;}}}
         return new ArrayList<>(map.values());
     }
 }

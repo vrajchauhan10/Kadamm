@@ -1,11 +1,12 @@
 # Kadamm
 
-Native Android walk/run tracker (app id `com.stride.run`, originally "Stride"). Java views built in code, no XML layouts; Health Connect code is Kotlin. Sessions and step totals are stored in SharedPreferences on the device, with an optional backup in the user's Google Drive.
+Native Android walk/run tracker (app id `com.stride.run`, originally "Stride"). Java views built in code, no XML layouts; Health Connect code is Kotlin. Sessions are stored in a database (`Sessions.java`), step totals and settings in SharedPreferences, on the device, with an optional backup in the user's Google Drive.
 
 ## Build and install
 
 - `./build.sh` builds offline with the toolchain in `tools/android-build` (JDK 17, Android SDK 35, Gradle 8.9; not in git) and writes `releases/kadamm-v<version>.apk`.
 - `./build.sh install` also installs on the USB-connected phone. adb is `tools/android-build/sdk/platform-tools/adb`.
+- The APK is a release build (debug signing key) so Android compiles it; a debuggable build is several times slower, so judge speed only on this one. `./build.sh debug` installs a debuggable build for `run-as`; put the normal one back afterwards.
 - `python3 tests/e2e.py [name ...]` runs the on-device UI checks (screenshots in `tests/screens/`). It refuses to tap unless Kadamm is in the foreground, so do not run it while the phone is being used.
 - The test phone is a Samsung SM-S721B on Android 16. Verify UI changes on it; there is no emulator.
 
@@ -24,7 +25,9 @@ Every round of changes gets a new version: bump `version.properties`, set `APP_V
 - `HealthSync.kt` / `HealthConnectActivity.kt` — Health Connect step import and consent.
 - `Gait.java` — walk/run and moving/stopped decisions from step readings; plain Java, so recorded timelines can be replayed through it.
 - `LockWidget.java` — lock-screen widgets (keyguard category). vivo's editor only lists apps signed with vivo's key (`StaticCheckSignUtils` in SystemUIPlugin), so there `StepWatch`'s lock-screen card (setting `lockSteps`) is used instead.
-- `SessionMetrics.java` — per-session analysis (zones, effort, splits, cadence, stride, elevation, best efforts, heart rate) and cross-session fitness; `MetricViews.java` draws its charts and badge medals.
+- `ShareStudio.java` — the share screen (map card, photo with movable pieces, sticker) and the share targets (WhatsApp, Instagram, Snapchat…); `ShareCard.java` draws the map card. A whole day is shared as one made-up session of type "Day" (`MainActivity.shareDay`).
+- `Sessions.java` — the saved sessions (database `kadamm_sessions.db`; small details in memory, long lists `BIG` read on demand by `Session`, a JSONObject). `Sessions.all`/`DaySteps.sessions` is shared and read-only; save with `Sessions.save`/`Snapshot.updateSessions`. In loops use `Sessions.size(o,"route")`, never `optString("route")`, which reads the row. `tests/stress.sh` tries 20,000 sessions in a separate "Kadamm TEST" app (`check` compares the move, `adb … WrapPreview --ez storeTest true` the backup round trip).
+- `SessionMetrics.java` — per-session analysis (zones, effort, splits, cadence, stride, elevation, best efforts, heart rate) and cross-session fitness; `MetricViews.java` draws its charts and badge medals. `brief()` (figures only, every session kept in memory) is for anything that loops over sessions; `of()` (with charts) only for the one being shown, as just 60 are kept and people have 2,000+ sessions. Use `DaySteps.sessionsOn` for one day's.
 - `RouteView`, `ProgressRingView`, `WeeklyActivityView`, `ActivityChartView` — custom drawn views.
 
 ## Rules

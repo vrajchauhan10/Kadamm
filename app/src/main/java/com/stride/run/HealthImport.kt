@@ -96,8 +96,7 @@ object HealthImport {
 
                 // Workouts
                 say("Finding walks and runs…")
-                val hist = app.getSharedPreferences("kadamm_history", Context.MODE_PRIVATE)
-                val all = JSONArray(hist.getString("sessions", "[]"))
+                val all = Sessions.all(app); val fresh = JSONArray()
                 val known = HashSet<String>(); val windows = ArrayList<LongArray>(); val ids = HashSet<Long>()
                 for (i in 0 until all.length()) { val o = all.optJSONObject(i) ?: continue; o.optString("importId").takeIf { it.isNotEmpty() }?.let { known.add(it) }; windows.add(longArrayOf(o.optLong("startTimeMs"), o.optLong("endTimeMs"))); ids.add(o.optLong("id")) }
                 var token: String? = null; val found = ArrayList<ExerciseSessionRecord>()
@@ -158,10 +157,10 @@ object HealthImport {
                         s.put("route", pts.toString())
                     } else s.put("route", "[]")
                     HealthSync.importHeartRate(hc, s, win, s0)
-                    all.put(s); windows.add(longArrayOf(s0, e0)); sessions++
+                    fresh.put(s); windows.add(longArrayOf(s0, e0)); sessions++
                 }
                 if (sessions > 0) {
-                    Snapshot.updateSessions(app, all, true)   // adds them in time order
+                    Snapshot.updateSessions(app, fresh, true)   // adds them in time order
                     // Each walk that came in by itself gets a notification (up to 3 at once), with View and Share.
                     created.takeLast(3).forEachIndexed { i, x -> try { Reminders.postSynced(app, x, i) } catch (_: Exception) {} }
                     try { Weather.fill(app) } catch (_: Throwable) {}

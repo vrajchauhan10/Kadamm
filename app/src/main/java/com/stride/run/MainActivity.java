@@ -45,13 +45,13 @@ import java.util.Map;
 
 public class MainActivity extends Activity {
     private static final int PERMISSIONS=100;
-    private static final String APP_VERSION="11.2.0";private int dailyGoal(){return getSharedPreferences("kadamm_settings",MODE_PRIVATE).getInt("stepGoal",10000);}
+    private static final String APP_VERSION="11.4.0";private int dailyGoal(){return getSharedPreferences("kadamm_settings",MODE_PRIVATE).getInt("stepGoal",10000);}
     private int bg,panel,raised,lime,violet,accentOn,ink,muted,line,focus,positive,warning,critical; private boolean darkTheme=true;
-    private SharedPreferences prefs,historyPrefs; private FrameLayout root,drawerLayer; private LinearLayout shell,content,nav,drawer,navToday,navHistory,navProfile; private View drawerScrim; private ScrollView scroller; private TextView timer,distance,pace,steps,status,start,todayCount,todayDistance,dailyStepValue,dailyGoalMessage,accuracyLabel,activityModeLabel,todayActiveTime,todayWalkDistance,todayRunDistance,todayCaloriesValue;private ProgressBar dailyGoalProgress,dailyDistanceProgress; private TextView dailyDistanceValue;private View dailyGoalCard; private RouteView route; private Handler handler=new Handler(Looper.getMainLooper()); private String page="Today",activityType="Walk",activityRange="7D"; private Calendar shownMonth=Calendar.getInstance(),selectedDate=Calendar.getInstance(); private JSONObject lastSession; private float gestureDownX,gestureDownY;private long gestureDownAt;
+    private SharedPreferences prefs; private FrameLayout root,drawerLayer; private LinearLayout shell,content,nav,drawer,navToday,navHistory,navProfile; private View drawerScrim; private ScrollView scroller; private TextView timer,distance,pace,steps,status,start,todayCount,todayDistance,dailyStepValue,dailyGoalMessage,accuracyLabel,activityModeLabel,todayActiveTime,todayWalkDistance,todayRunDistance,todayCaloriesValue;private ProgressBar dailyGoalProgress,dailyDistanceProgress; private TextView dailyDistanceValue;private View dailyGoalCard; private RouteView route; private Handler handler=new Handler(Looper.getMainLooper()); private String page="Today",activityType="Walk",activityRange="7D"; private Calendar shownMonth=Calendar.getInstance(),selectedDate=Calendar.getInstance(); private JSONObject lastSession; private float gestureDownX,gestureDownY;private long gestureDownAt;
     private static final int STEP_PERMISSION=101;private ProgressRingView ring;private TextView heroPercent,heroRemaining,heroDistance,heroSource,heroStart,heroNote;private View trackCard;private LinearLayout trackStats,trackEnd;private TextView heroSessions;private TextView liveSpeed,liveElev,liveKcal;private Map<String,Long> dayTotals;private double idleLat,idleLon;private float idleAcc;private boolean hasIdle,stepListening,stepSetupShown,resumed,syncing;private long lastHealthRefresh;
     private final SensorEventListener stepListener=new SensorEventListener(){@Override public void onSensorChanged(SensorEvent e){DaySteps.ingest(MainActivity.this,e.values[0]);}@Override public void onAccuracyChanged(Sensor sensor,int accuracy){}};
     private final Runnable refresh=()->{updateLive();handler.postDelayed(this.refresh,1000);};
-    @Override public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("stride_state",MODE_PRIVATE);historyPrefs=getSharedPreferences("kadamm_history",MODE_PRIVATE);if((getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)android.os.StrictMode.setThreadPolicy(new android.os.StrictMode.ThreadPolicy.Builder().detectNetwork().detectCustomSlowCalls().penaltyLog().build());RecorderService.recover(this);applyTheme();buildShell();if(getIntent()!=null&&getIntent().getStringExtra("page")!=null)page=pageFrom(getIntent());handleDayIntent(getIntent());if(getIntent()!=null&&getIntent().getBooleanExtra("startWalk",false)&&!prefs.getBoolean("active",false)&&LocalAccount.loggedIn(this)){activityType="Walk";root.post(this::onRecord);}AutoTrack.sync(this);VehicleSteps.importLedger(this);renderPage();handler.post(refresh);if(!LocalAccount.loggedIn(this)&&!LocalAccount.guest(this))showAuth(LocalAccount.exists(this));else{SharedPreferences ip=getSharedPreferences("kadamm_settings",MODE_PRIVATE);long now0=System.currentTimeMillis();
+    @Override public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("stride_state",MODE_PRIVATE);if((getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)android.os.StrictMode.setThreadPolicy(new android.os.StrictMode.ThreadPolicy.Builder().detectNetwork().detectCustomSlowCalls().penaltyLog().build());RecorderService.recover(this);applyTheme();buildShell();if(getIntent()!=null&&getIntent().getStringExtra("page")!=null)page=pageFrom(getIntent());handleDayIntent(getIntent());if(getIntent()!=null&&getIntent().getBooleanExtra("startWalk",false)&&!prefs.getBoolean("active",false)&&LocalAccount.loggedIn(this)){activityType="Walk";root.post(this::onRecord);}AutoTrack.sync(this);VehicleSteps.importLedger(this);renderPage();handler.post(refresh);if(!LocalAccount.loggedIn(this)&&!LocalAccount.guest(this))showAuth(LocalAccount.exists(this));else{SharedPreferences ip=getSharedPreferences("kadamm_settings",MODE_PRIVATE);long now0=System.currentTimeMillis();
             // The opening animation only on a fresh start, at most every 6 hours; never when Android brings the app back.
             if(b==null&&now0-ip.getLong("introAt",0)>6*3600000L){ip.edit().putLong("introAt",now0).apply();playIntro(null);}firstRunPermissions();}if(prefs.getBoolean("active",false))root.post(this::openLive);}
     private void applyTheme(){String mode=getSharedPreferences("kadamm_settings",MODE_PRIVATE).getString("themeMode","system");KadammTheme t=KadammTheme.resolve(this,mode);darkTheme=t.dark;bg=t.background;panel=t.surface;raised=t.surfaceRaised;lime=t.accent;violet=t.accentSecondary;accentOn=t.accentOn;ink=t.text;muted=t.textMuted;line=t.border;focus=t.focus;positive=t.positive;warning=t.warning;critical=t.critical;getWindow().setBackgroundDrawable(new ColorDrawable(bg));getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(panel);getWindow().getDecorView().setSystemUiVisibility(darkTheme?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);if(root!=null)root.setBackgroundColor(bg);if(nav!=null)nav.setBackgroundColor(panel);if(route!=null)route.setTheme(bg,raised,lime,darkTheme);}
@@ -783,7 +783,7 @@ public class MainActivity extends Activity {
     }
     private void profileStat(LinearLayout p,String l,String val){LinearLayout c=col();p.addView(c,new LinearLayout.LayoutParams(0,-1,1));c.addView(tx(l,9,muted,true));c.addView(tx(val,16,ink,true));}
     private void renderDetail(JSONObject o){if(o==null){page="History";renderPage();return;}String dt=o.optString("date","");brand(dt,sessionTitle(o),"Session summary · "+o.optString("time",""));RouteView rv=new RouteView(this);rv.setInteractive(true);rv.setTheme(bg,raised,lime,darkTheme);rv.setRoute(o.optString("route","[]"));rv.setClipToOutline(true);rv.setBackground(shape(panel,16));FrameLayout mapBox=new FrameLayout(this);LinearLayout.LayoutParams rp=lp(-1,320);content.addView(mapBox,rp);mapBox.addView(rv,new FrameLayout.LayoutParams(-1,-1));android.widget.ImageView fit=icon(R.drawable.ic_my_location,ink,10);fit.setBackground(rippleOn(panel,12));fit.setContentDescription("Show the whole route");fit.setOnClickListener(v->rv.resetView());TextView mstyle=tx("Map: "+mapStyleName(),11,ink,true);mstyle.setPadding(dp(10),dp(6),dp(10),dp(6));mstyle.setBackground(rippleOn(panel,14));FrameLayout.LayoutParams msp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.START);msp.setMargins(dp(10),dp(10),0,0);mapBox.post(()->mapBox.addView(mstyle,msp));mstyle.setOnClickListener(v->{cycleMapStyle();rv.setTheme(bg,raised,lime,darkTheme);mstyle.setText("Map: "+mapStyleName());});FrameLayout.LayoutParams fitp=new FrameLayout.LayoutParams(dp(40),dp(40),Gravity.TOP|Gravity.START);fitp.setMargins(dp(10),dp(52),0,0);mapBox.addView(fit,fitp);rv.setLegend(true);mapModes(mapBox,rv,o);if(o.optString("route","[]").contains("\"s\"")&&o.optDouble("distanceKm",0)>=.1)replayControls(mapBox,rv,o);if(o.optDouble("runDistanceKm",0)>0||o.optString("route","").contains("\"t\":\"r\"")){LinearLayout key=row();LinearLayout.LayoutParams kp=lp(-1,28);kp.topMargin=dp(6);content.addView(key,kp);key.addView(tx("●",14,lime,true));key.addView(tx(String.format(Locale.US,"  Walk %.2f km      ",o.optDouble("walkDistanceKm",0)),12,ink,true));key.addView(tx("●",14,Color.rgb(234,67,53),true));key.addView(tx(String.format(Locale.US,"  Run %.2f km",o.optDouble("runDistanceKm",0)),12,ink,true));}TextView attribution=tx("© OpenStreetMap contributors · drag, pinch or double-tap to explore",10,muted,false);LinearLayout.LayoutParams ap=lp(-1,28);ap.topMargin=dp(5);content.addView(attribution,ap);renderSessionOverview(o);renderSessionReport(o);renderSessionAerobic(o);renderSessionInsights(o);sessionActions(o);}
-    private void correctDistance(JSONObject session){android.widget.EditText input=new android.widget.EditText(this);input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);input.setText(String.format(Locale.US,"%.2f",session.optDouble("distanceKm")));dialog().setTitle("Correct distance").setMessage("Enter the distance shown on the treadmill, in kilometres.").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Save",(dialog,which)->{try{double km=Double.parseDouble(input.getText().toString().trim());if(km<0||km>500){toast("Enter a distance from 0 to 500 km");return;}double ratio=session.optDouble("distanceKm",0)>0?km/session.optDouble("distanceKm",0):1;session.put("walkDistanceKm",session.optDouble("walkDistanceKm",km)*ratio);session.put("runDistanceKm",session.optDouble("runDistanceKm",0)*ratio);session.put("distanceKm",km);session.put("calories",Calories.estimate(this,session.optDouble("walkDistanceKm",km),session.optLong("walkDurationMs",session.optLong("durationMs")),session.optDouble("runDistanceKm",0),session.optLong("runDurationMs",0),session.optLong("steps",0)));session.put("distanceEstimated",false);session.put("distanceCorrected",true);saveSession(historyPrefs,session);lastSession=session;renderPage();}catch(Exception e){toast("Enter a valid distance");}}).show();}
+    private void correctDistance(JSONObject session){android.widget.EditText input=new android.widget.EditText(this);input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);input.setText(String.format(Locale.US,"%.2f",session.optDouble("distanceKm")));dialog().setTitle("Correct distance").setMessage("Enter the distance shown on the treadmill, in kilometres.").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Save",(dialog,which)->{try{double km=Double.parseDouble(input.getText().toString().trim());if(km<0||km>500){toast("Enter a distance from 0 to 500 km");return;}double ratio=session.optDouble("distanceKm",0)>0?km/session.optDouble("distanceKm",0):1;session.put("walkDistanceKm",session.optDouble("walkDistanceKm",km)*ratio);session.put("runDistanceKm",session.optDouble("runDistanceKm",0)*ratio);session.put("distanceKm",km);session.put("calories",Calories.estimate(this,session.optDouble("walkDistanceKm",km),session.optLong("walkDurationMs",session.optLong("durationMs")),session.optDouble("runDistanceKm",0),session.optLong("runDurationMs",0),session.optLong("steps",0)));session.put("distanceEstimated",false);session.put("distanceCorrected",true);saveSession(session);lastSession=session;renderPage();}catch(Exception e){toast("Enter a valid distance");}}).show();}
     private void detailRow(LinearLayout c,String a,String av,String b,String bv){LinearLayout r=row();LinearLayout.LayoutParams p=lp(-1,54);c.addView(r,p);LinearLayout x=col(),y=col();r.addView(x,new LinearLayout.LayoutParams(0,-1,1));r.addView(y,new LinearLayout.LayoutParams(0,-1,1));x.addView(tx(a,9,muted,true));x.addView(tx(av,17,ink,true));y.addView(tx(b,9,muted,true));y.addView(tx(bv,17,ink,true));}
     // ---- Recent activity as day stacks ----
     private int recentDays=7;private final java.util.HashSet<String> openDays=new java.util.HashSet<>();
@@ -1968,7 +1968,7 @@ public class MainActivity extends Activity {
         }
         // Relative effort: this day against your recent active days
         java.util.Map<String,Double> byDay=new java.util.HashMap<>();String from=DaySteps.key(dayMillis(day)-21L*86400000L);
-        for(int i=0;i<h.length();i++){JSONObject o=h.optJSONObject(i);if(o==null)continue;String k=o.optString("day","");if(k.compareTo(from)>=0&&k.compareTo(day)<0&&!Insights.vehicle(o)){Double v=byDay.get(k);byDay.put(k,(v==null?0:v)+SessionMetrics.of(this,o).effort);}}
+        for(int i=0;i<h.length();i++){JSONObject o=h.optJSONObject(i);if(o==null)continue;String k=o.optString("day","");if(k.compareTo(from)>=0&&k.compareTo(day)<0&&!Insights.vehicle(o)){Double v=byDay.get(k);byDay.put(k,(v==null?0:v)+SessionMetrics.brief(this,o).effort);}}
         LinearLayout ef=metricCard("RELATIVE EFFORT","day","The day's effort is all its sessions' effort added together. The bands compare it with your average day with sessions over the 21 days before.");
         Object[] topE=bestOf(list,o->SessionMetrics.of(this,o).effort,false);
         LinearLayout er=row();LinearLayout.LayoutParams erp=lp(-1,-2);erp.topMargin=dp(8);ef.addView(er,erp);er.addView(valueUnit(String.valueOf(Math.round(d.effort)),"effort",30,ink),new LinearLayout.LayoutParams(0,-2,1));
@@ -2157,9 +2157,14 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
     @Override public void onRequestPermissionsResult(int q,String[] ps,int[] rs){super.onRequestPermissionsResult(q,ps,rs);if(q==BT_PERMISSION||q==NOTIFY_ACCESS||accessShown&&("Today".equals(page)||"Body".equals(page))){renderPageNow();if(q==BT_PERMISSION||q==NOTIFY_ACCESS)return;}if(q==NOTIFY_PERMISSION||q==LOCATION_PERMISSION||q==BG_LOCATION_PERMISSION){renderPageNow();return;}if(q==STEP_PERMISSION){if(DaySteps.permitted(this)){startStepCounting();toast("Step counting is on");}else if(Build.VERSION.SDK_INT>=29)getSharedPreferences("kadamm_settings",MODE_PRIVATE).edit().putBoolean("stepPermDenied",true).apply();renderPage();return;}startStepCounting();if(q==PERMISSIONS&&"indoor".equals(prefs.getString("activityMode","outdoor"))&&!DaySteps.permitted(this)){toast("Indoor tracking needs Physical activity access to count steps");return;}if(q==PERMISSIONS&&("indoor".equals(prefs.getString("activityMode","outdoor"))||checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED||checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED)){command(RecorderService.ACTION_START);openLive();askBackground();}}
     private void command(String action){Intent i=new Intent(this,RecorderService.class);i.setAction(action);if(ACTION_START.equals(action)){if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);}else startService(i);}
     private static final String ACTION_START=RecorderService.ACTION_START;
-    private void updateLive(){if(prefs==null)return;StepsWidget.refresh(this);if(resumed)refreshHealth(false);maybeCelebrate();updateMiniBar();updateLiveOverlay();boolean active=prefs.getBoolean("active",false),paused=prefs.getBoolean("paused",false);JSONArray all=history();if(timer!=null){long ms=prefs.getLong("elapsed",0);timer.setText(formatDuration(ms));double km=prefs.getFloat("distance",0);distance.setText(String.format(Locale.US,"%.2f km",km));long ps=km>0?Math.round(ms/1000d/km):0;pace.setText(km>0?String.format(Locale.US,"%d:%02d /km",ps/60,ps%60):"— /km");steps.setText(String.format(Locale.US,"%,d",prefs.getInt("steps",0)));if(liveSpeed!=null){float kmh=active&&!paused?prefs.getFloat("speedKmh",0):0;liveSpeed.setText(kmh>0?String.format(Locale.US,"%.1f km/h",kmh):"— km/h");liveElev.setText(active&&prefs.getBoolean("hasElevation",false)?String.format(Locale.US,"%.0f m",prefs.getFloat("elevGainM",0)):"— m");liveKcal.setText(String.format(Locale.US,"~%d kcal",Calories.live(this)));}boolean moving=prefs.getBoolean("moving",false);long fixAge=android.os.SystemClock.elapsedRealtime()-prefs.getLong("lastFixElapsed",0);boolean indoor="indoor".equals(prefs.getString("activityMode","outdoor"));boolean gps=indoor||(prefs.getBoolean("gpsFix",false)&&fixAge<12000);boolean indoorSel="indoor".equals(prefs.getString("activityMode","outdoor"));start.setText(active?(paused?"▶  Resume":"Ⅱ  Pause"):"▶  Start activity");if(trackStats!=null){trackStats.setVisibility(active?View.VISIBLE:View.GONE);trackEnd.setVisibility(active?View.VISIBLE:View.GONE);}String type=prefs.getString("currentType",activityType);status.setText(active?(paused?"● PAUSED":!indoor&&!gps?"● GPS SIGNAL WEAK":!moving?(indoor?"● WAITING FOR STEPS":(prefs.getInt("steps",0)<10?"● WAITING FOR STEPS":"● STOPPED · STILL RECORDING")):"● YOU’RE "+(type.equals("Run")?"RUNNING":"WALKING")):"● READY");status.setTextColor(active&&paused?muted:active&&!gps&&!indoor?warning:active&&!moving?warning:active?positive:lime);route.setRoute(prefs.getString("route","[]"));route.setEmptyMessage(indoor?"Indoor session · distance comes from your steps":"Your route draws here once GPS locks on");if(gps&&!indoor)route.setCurrentLocation(prefs.getFloat("latitude",0),prefs.getFloat("longitude",0),prefs.getFloat("accuracy",0));else if(!active&&!indoor&&hasIdle)route.setCurrentLocation(idleLat,idleLon,idleAcc);else route.clearCurrentLocation();if(accuracyLabel!=null)accuracyLabel.setText(indoor?"Indoor mode · distance estimated from phone steps":gps?String.format(Locale.US,"GPS accuracy · ±%.0f m",prefs.getFloat("accuracy",0)):!active?(hasIdle?"Last known location · GPS locks on when you start":"Location appears here when you start"):"GPS signal weak or unavailable · last route point kept");if(activityModeLabel!=null)activityModeLabel.setText(!active?"Outdoor or indoor · walk or run detected":prefs.getBoolean("manualType",false)?(indoor?"Indoor · ":"Outdoor · ")+type+" (set by you)":(indoor?"Indoor · detected ":"Outdoor · detected ")+type.toLowerCase(Locale.US)+(" · tap to correct"));}updateHero(all);if(dailyDistanceProgress!=null){int target=getSharedPreferences("kadamm_settings",MODE_PRIVATE).getInt("distanceGoalM",5000);double meters=totalDistanceOn(all,todayKey())*1000;dailyDistanceProgress.setMax(target);dailyDistanceProgress.setProgress((int)Math.min(target,meters));dailyDistanceProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(meters>=target?positive:violet));dailyDistanceValue.setText(String.format(Locale.US,"%.2f / %.1f km",meters/1000f,target/1000f));}if(todayCount!=null){todayCount.setText(String.valueOf(countOn(all,todayKey(),"Walk")+(active&&"Walk".equals(prefs.getString("currentType","Walk"))?1:0)));todayDistance.setText(String.format(Locale.US,"%.2f",totalDistanceOn(all,todayKey())));}}
+    private String idleShown="";
+    /** What the Start card shows while nothing records: the once-a-second update leaves it alone until one of these changes. */
+    private String idlePrint(){return System.identityHashCode(timer)+"|"+prefs.getLong("elapsed",0)+"|"+prefs.getFloat("distance",0)+"|"+prefs.getInt("steps",0)+"|"+prefs.getString("activityMode","")+"|"+prefs.getString("currentType",activityType)+"|"+prefs.getBoolean("manualType",false)+"|"+(prefs.getBoolean("gpsFix",false)&&android.os.SystemClock.elapsedRealtime()-prefs.getLong("lastFixElapsed",0)<12000)+"|"+hasIdle+"|"+idleLat+"|"+idleLon+"|"+idleAcc+"|"+prefs.getString("route","").length();}
+    /** Sets a label only when its words changed: setting the same words again still redraws the screen. */
+    private static void label(TextView t,String s){if(!s.contentEquals(t.getText()))t.setText(s);}
+    private void updateLive(){if(prefs==null)return;StepsWidget.refresh(this);if(resumed)refreshHealth(false);maybeCelebrate();updateMiniBar();updateLiveOverlay();boolean active=prefs.getBoolean("active",false),paused=prefs.getBoolean("paused",false);JSONArray all=history();if(timer!=null&&(active||!idlePrint().equals(idleShown))){idleShown=active?"":idlePrint();long ms=prefs.getLong("elapsed",0);timer.setText(formatDuration(ms));double km=prefs.getFloat("distance",0);distance.setText(String.format(Locale.US,"%.2f km",km));long ps=km>0?Math.round(ms/1000d/km):0;pace.setText(km>0?String.format(Locale.US,"%d:%02d /km",ps/60,ps%60):"— /km");steps.setText(String.format(Locale.US,"%,d",prefs.getInt("steps",0)));if(liveSpeed!=null){float kmh=active&&!paused?prefs.getFloat("speedKmh",0):0;liveSpeed.setText(kmh>0?String.format(Locale.US,"%.1f km/h",kmh):"— km/h");liveElev.setText(active&&prefs.getBoolean("hasElevation",false)?String.format(Locale.US,"%.0f m",prefs.getFloat("elevGainM",0)):"— m");liveKcal.setText(String.format(Locale.US,"~%d kcal",Calories.live(this)));}boolean moving=prefs.getBoolean("moving",false);long fixAge=android.os.SystemClock.elapsedRealtime()-prefs.getLong("lastFixElapsed",0);boolean indoor="indoor".equals(prefs.getString("activityMode","outdoor"));boolean gps=indoor||(prefs.getBoolean("gpsFix",false)&&fixAge<12000);boolean indoorSel="indoor".equals(prefs.getString("activityMode","outdoor"));start.setText(active?(paused?"▶  Resume":"Ⅱ  Pause"):"▶  Start activity");if(trackStats!=null){trackStats.setVisibility(active?View.VISIBLE:View.GONE);trackEnd.setVisibility(active?View.VISIBLE:View.GONE);}String type=prefs.getString("currentType",activityType);status.setText(active?(paused?"● PAUSED":!indoor&&!gps?"● GPS SIGNAL WEAK":!moving?(indoor?"● WAITING FOR STEPS":(prefs.getInt("steps",0)<10?"● WAITING FOR STEPS":"● STOPPED · STILL RECORDING")):"● YOU’RE "+(type.equals("Run")?"RUNNING":"WALKING")):"● READY");status.setTextColor(active&&paused?muted:active&&!gps&&!indoor?warning:active&&!moving?warning:active?positive:lime);route.setRoute(prefs.getString("route","[]"));route.setEmptyMessage(indoor?"Indoor session · distance comes from your steps":"Your route draws here once GPS locks on");if(gps&&!indoor)route.setCurrentLocation(prefs.getFloat("latitude",0),prefs.getFloat("longitude",0),prefs.getFloat("accuracy",0));else if(!active&&!indoor&&hasIdle)route.setCurrentLocation(idleLat,idleLon,idleAcc);else route.clearCurrentLocation();if(accuracyLabel!=null)accuracyLabel.setText(indoor?"Indoor mode · distance estimated from phone steps":gps?String.format(Locale.US,"GPS accuracy · ±%.0f m",prefs.getFloat("accuracy",0)):!active?(hasIdle?"Last known location · GPS locks on when you start":"Location appears here when you start"):"GPS signal weak or unavailable · last route point kept");if(activityModeLabel!=null)activityModeLabel.setText(!active?"Outdoor or indoor · walk or run detected":prefs.getBoolean("manualType",false)?(indoor?"Indoor · ":"Outdoor · ")+type+" (set by you)":(indoor?"Indoor · detected ":"Outdoor · detected ")+type.toLowerCase(Locale.US)+(" · tap to correct"));}updateHero(all);if(dailyDistanceProgress!=null){int target=getSharedPreferences("kadamm_settings",MODE_PRIVATE).getInt("distanceGoalM",5000);double meters=totalDistanceOn(all,todayKey())*1000;dailyDistanceProgress.setMax(target);dailyDistanceProgress.setProgress((int)Math.min(target,meters));dailyDistanceProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(meters>=target?positive:violet));label(dailyDistanceValue,String.format(Locale.US,"%.2f / %.1f km",meters/1000f,target/1000f));}if(todayCount!=null){label(todayCount,String.valueOf(countOn(all,todayKey(),"Walk")+(active&&"Walk".equals(prefs.getString("currentType","Walk"))?1:0)));label(todayDistance,String.format(Locale.US,"%.2f",totalDistanceOn(all,todayKey())));}}
     private JSONArray history(){return DaySteps.sessions(this);}
-    static void saveSession(SharedPreferences hp,JSONObject s){synchronized(Snapshot.HISTORY){try{JSONArray old=new JSONArray(hp.getString("sessions","[]"));JSONArray a=new JSONArray();boolean replaced=false;for(int i=0;i<old.length();i++){JSONObject row=old.optJSONObject(i);if(row!=null&&row.optLong("id",-1)==s.optLong("id",-2)){a.put(s);replaced=true;}else a.put(row);}if(!replaced)a.put(s);hp.edit().putString("sessions",a.toString()).apply();}catch(Exception ignored){}}}
+    static void saveSession(JSONObject s){synchronized(Snapshot.HISTORY){try{Sessions.save(s);}catch(Exception e){android.util.Log.e("KadammSessions","not saved",e);}}}
     private String todayKey(){return DaySteps.todayKey();}private String dateKey(Calendar c){return DaySteps.key(c.getTimeInMillis());}private String dateKey(JSONObject o){return o.optString("day",o.optString("date",""));}
     private int countOn(JSONArray a,String d,String type){int n=0;for(int i=0;i<a.length();i++){JSONObject o=a.optJSONObject(i);if(o!=null&&dateKey(o).equals(d)&&(type==null||type.equals(o.optString("type","Walk"))))n++;}return n;}
     private double totalDistanceOn(JSONArray a,String d){double n=0;for(int i=0;i<a.length();i++){JSONObject o=a.optJSONObject(i);if(o!=null&&dateKey(o).equals(d))n+=o.optDouble("distanceKm");}if(d.equals(todayKey())&&prefs.getBoolean("active",false))n+=prefs.getFloat("distance",0);return n;}
@@ -2221,13 +2226,17 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
     /** Brisk minutes today: minutes at 100+ steps a minute from Health Connect, or from today's sessions; the larger. */
     private double briskToday(JSONArray all){
         JSONObject d=DaySteps.minuteDays(this).optJSONObject(todayKey());double hc=d!=null?d.optDouble("brisk",0):0,ses=0;
-        if(SessionMetrics.ready())for(int i=0;i<all.length();i++){JSONObject o=all.optJSONObject(i);if(o!=null&&todayKey().equals(o.optString("day",""))&&!Insights.vehicle(o)){SessionMetrics m=SessionMetrics.of(this,o);ses+=(m.zoneS[2]+m.zoneS[3]+m.zoneS[4])/60d;}}
+        if(SessionMetrics.ready())for(int i=0;i<all.length();i++){JSONObject o=all.optJSONObject(i);if(o!=null&&todayKey().equals(o.optString("day",""))&&!Insights.vehicle(o)){SessionMetrics m=SessionMetrics.brief(this,o);ses+=(m.zoneS[2]+m.zoneS[3]+m.zoneS[4])/60d;}}
         return Math.max(hc,ses);
     }
+    private Object heroFor;private String heroShown="";
     private void updateHero(JSONArray all){
         if(capsule==null||heroPercent==null)return;
         int goal=dailyGoal();long n=DaySteps.todayTotal(this);boolean data=DaySteps.hasTodayData(this),active=prefs.getBoolean("active",false);double pct=goal>0?n*100d/goal:0;
-        GoalCapsule.Day day=GoalCapsule.today(this);capsule.set(day);
+        GoalCapsule.Day day=GoalCapsule.today(this);
+        // Called every second: the card is only touched when a figure on it changed, so an idle Home draws nothing.
+        String now=n+"|"+data+active+"|"+day.stepGoal+"|"+day.briskGoal+"|"+day.kmGoal+"|"+day.brisk+"|"+day.km+"|"+DaySteps.todaySource(this)+"|"+DaySteps.activeKcalToday(this)+"|"+DaySteps.permitted(this)+"|"+todayKey();
+        if(heroFor==capsule&&now.equals(heroShown))return;heroFor=capsule;heroShown=now;capsule.set(day);
         if(stepsBig!=null){android.text.SpannableStringBuilder sb=new android.text.SpannableStringBuilder(data?String.format(Locale.US,"%,d",n):"—");stepsBig.setText(sb);}
         for(int i=0;i<3;i++){
             ringRows[i].setText(i==0?String.format(Locale.US,"goal %,d",day.stepGoal):day.value(i)+"  "+day.goal(i));ringPct[i].setText("+"+Math.round(day.share[i])+"%");
@@ -2503,7 +2512,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         }
         rename.setOnClickListener(v->{
             android.widget.EditText input=new android.widget.EditText(this);input.setSingleLine(true);input.setText(o.optString("name",""));input.setHint("Morning walk");
-            dialog().setTitle("Name this activity").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{try{String name=input.getText().toString().trim();if(name.length()>40)name=name.substring(0,40);o.put("name",name);saveSession(historyPrefs,o);lastSession=o;renderPage();}catch(Exception ignored){}}).show();
+            dialog().setTitle("Name this activity").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{try{String name=input.getText().toString().trim();if(name.length()>40)name=name.substring(0,40);o.put("name",name);saveSession(o);lastSession=o;renderPage();}catch(Exception ignored){}}).show();
         });
         delete.setOnClickListener(v->dialog().setTitle("Delete this activity?").setMessage("Its route and statistics will be removed from this phone. This cannot be undone.").setNegativeButton("Keep",null).setPositiveButton("Delete",(d,w)->{
             Snapshot.deleteSessions(this,java.util.Collections.singleton(o.optLong("id")));
@@ -2516,19 +2525,12 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         if(o.optBoolean("stepsAvailable",false))s.append(String.format(Locale.US," · %,d steps",o.optInt("steps")));
         return s.append(String.format(Locale.US," · ~%d kcal",o.optInt("calories",(int)Math.round(km*65)))).append("\nTracked with Kadamm").toString();
     }
-    /** Renders the route-and-stats image off the main thread, previews it with a Light/Dark choice, then shares the PNG. */
-    private void shareSession(JSONObject o){
-        toast("Preparing your activity image…");String text=shareText(o),title=sessionTitle(o);
-        new Thread(()->{
-            try{
-                ShareCard.render(this,o,title,true);ShareCard.render(this,o,title,false);   // first passes ask for missing map tiles
-                for(int i=0;i<40&&RouteView.pendingTiles()>0;i++)Thread.sleep(100);
-                android.graphics.Bitmap[] img={ShareCard.render(this,o,title,true),ShareCard.render(this,o,title,false)};
-                runOnUiThread(()->showSharePreview(img,text));
-            }catch(Exception e){
-                runOnUiThread(()->{try{startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text),"Share activity"));}catch(Exception ignored){}});
-            }
-        },"KadammShare").start();
+    /** Opens the share screen: map card, your own photo with the numbers on it, or a sticker. */
+    private void shareSession(JSONObject o){ShareStudio.show(this,o,"s:"+o.optLong("id"),sessionTitle(o),shareText(o));}
+    /** Opens it again for "s:session id" or "d:day", after Android closed Kadamm behind the camera. */
+    boolean openShare(String key){
+        if(key.startsWith("d:"))return shareDay(key.substring(2));
+        JSONArray h=history();for(int i=0;i<h.length();i++){JSONObject o=h.optJSONObject(i);if(o!=null&&key.equals("s:"+o.optLong("id"))){shareSession(o);return true;}}return false;
     }
     private void showSharePreview(android.graphics.Bitmap[] img,String text){
         int[] pick={darkTheme?0:1};
@@ -2541,11 +2543,10 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         paint.run();
         // Share targets: WhatsApp straight away, a copy in Photos, or any other app.
         TextView to=tx("SHARE TO",10,muted,true);to.setLetterSpacing(.08f);LinearLayout.LayoutParams top=lp(-1,-2);top.topMargin=dp(14);box.addView(to,top);
-        LinearLayout targets=row();targets.setGravity(Gravity.TOP);LinearLayout.LayoutParams tgp=lp(-1,-2);tgp.topMargin=dp(8);tgp.bottomMargin=dp(6);box.addView(targets,tgp);
+        LinearLayout targets=row();targets.setGravity(Gravity.TOP);LinearLayout.LayoutParams tgp=lp(-1,-2);tgp.topMargin=dp(8);tgp.bottomMargin=dp(6);box.addView(sideways(targets),tgp);
         AlertDialog ad=dialog().setView(box).setNegativeButton("Close",null).create();
         int wa=Color.rgb(37,211,102);
-        if(installed("com.whatsapp"))shareTarget(targets,"WhatsApp",R.drawable.ic_chat,wa,()->{ad.dismiss();shareImage(img[pick[0]],text,"com.whatsapp");});
-        if(installed("com.whatsapp.w4b"))shareTarget(targets,"WA Business",R.drawable.ic_chat,blend(wa,Color.rgb(7,94,84),.5f),()->{ad.dismiss();shareImage(img[pick[0]],text,"com.whatsapp.w4b");});
+        for(ShareStudio.Target t:ShareStudio.targets(this,"image/*"))shareTarget(targets,t.label,R.drawable.ic_chat,wa,()->{ad.dismiss();shareImage(img[pick[0]],text,t);});
         if(Build.VERSION.SDK_INT>=29)shareTarget(targets,"Save to Photos",R.drawable.ic_download,violet,()->{ad.dismiss();saveToPhotos(img[pick[0]]);});
         shareTarget(targets,"More apps",R.drawable.ic_share,lime,()->{ad.dismiss();shareImage(img[pick[0]],text,null);});
         ad.show();
@@ -2563,10 +2564,9 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         // A picture is previewed as it will be sent; text is shown as the message.
         if(file!=null&&"image/png".equals(mime)){android.widget.ImageView pv=new android.widget.ImageView(this);pv.setAdjustViewBounds(true);pv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);pv.setMaxHeight((int)(getResources().getDisplayMetrics().heightPixels*.5f));pv.setImageURI(file);pv.setClipToOutline(true);pv.setBackground(shape(raised,14));LinearLayout.LayoutParams pvp=lp(-1,-2);pvp.topMargin=dp(12);sheet.addView(pv,pvp);}
         else{TextView msg=tx(text,13,ink,false);msg.setPadding(dp(14),dp(12),dp(14),dp(12));msg.setBackground(shape(raised,14));msg.setMaxLines(9);msg.setEllipsize(android.text.TextUtils.TruncateAt.END);LinearLayout.LayoutParams mp=lp(-1,-2);mp.topMargin=dp(10);sheet.addView(msg,mp);}
-        LinearLayout targets=row();targets.setGravity(Gravity.TOP);LinearLayout.LayoutParams tp=lp(-1,-2);tp.topMargin=dp(16);sheet.addView(targets,tp);
+        LinearLayout targets=row();targets.setGravity(Gravity.TOP);LinearLayout.LayoutParams tp=lp(-1,-2);tp.topMargin=dp(16);sheet.addView(sideways(targets),tp);
         int wa=Color.rgb(37,211,102);
-        if(installed("com.whatsapp"))shareTarget(targets,"WhatsApp",R.drawable.ic_chat,wa,()->{d.dismiss();send(text,file,mime,"com.whatsapp");});
-        if(installed("com.whatsapp.w4b"))shareTarget(targets,"WA Business",R.drawable.ic_chat,blend(wa,Color.rgb(7,94,84),.5f),()->{d.dismiss();send(text,file,mime,"com.whatsapp.w4b");});
+        for(ShareStudio.Target t:ShareStudio.targets(this,file==null?"text/plain":mime))if(file!=null||t.caption)shareTarget(targets,t.label,R.drawable.ic_chat,wa,()->{d.dismiss();if(file==null)send(text,null,null,t.pkg);else if(!ShareStudio.send(this,file,mime,text,t))toast("Couldn't open "+t.label);});
         if(file!=null&&mime!=null&&(mime.startsWith("video/")||mime.startsWith("image/")||mime.equals("application/pdf"))&&Build.VERSION.SDK_INT>=29)shareTarget(targets,"Save",R.drawable.ic_download,violet,()->{d.dismiss();saveToGallery(file,mime);});
         shareTarget(targets,"More apps",R.drawable.ic_share,lime,()->{d.dismiss();send(text,file,mime,null);});
         if(file==null)shareTarget(targets,"Copy",R.drawable.ic_storage,violet,()->{d.dismiss();android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(cm!=null)cm.setPrimaryClip(android.content.ClipData.newPlainText("Kadamm",text));if(Build.VERSION.SDK_INT<33)toast("Copied");});
@@ -2653,25 +2653,25 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         return b;
     }
     private android.widget.ImageView shareIcon(String what,Runnable go){android.widget.ImageView s=icon(R.drawable.ic_share,muted,10);s.setContentDescription("Share "+what);s.setFocusable(true);s.setBackground(rippleOn(Color.TRANSPARENT,20));s.setOnClickListener(v->go.run());return s;}
+    private View sideways(View row){android.widget.HorizontalScrollView s=new android.widget.HorizontalScrollView(this);s.setHorizontalScrollBarEnabled(false);s.addView(row);return s;}
     private void shareTarget(LinearLayout parent,String label,int res,int color,Runnable go){
         LinearLayout t=col();t.setGravity(Gravity.CENTER_HORIZONTAL);t.setPadding(0,dp(6),0,dp(6));t.setBackground(rippleOn(Color.TRANSPARENT,14));t.setFocusable(true);t.setContentDescription("Share to "+label);
-        // WhatsApp shows its own app icon (as installed on this phone), not a generic chat bubble.
-        android.graphics.drawable.Drawable app=null;String pkg=label.equals("WhatsApp")?"com.whatsapp":label.equals("WA Business")?"com.whatsapp.w4b":null;
+        // Apps show their own icon, as installed on this phone.
+        android.graphics.drawable.Drawable app=null;String pkg=label.equals("WhatsApp")?"com.whatsapp":label.equals("WA Business")?"com.whatsapp.w4b":label.startsWith("Insta")?"com.instagram.android":label.equals("Snapchat")?"com.snapchat.android":label.equals("Facebook")?"com.facebook.katana":null;
         if(pkg!=null)try{app=getPackageManager().getApplicationIcon(pkg);}catch(Exception ignored){}
         android.widget.ImageView ic;if(app!=null){ic=new android.widget.ImageView(this);ic.setImageDrawable(app);ic.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);}
         else{ic=icon(res,Color.WHITE,13);GradientDrawable g=new GradientDrawable();g.setShape(GradientDrawable.OVAL);g.setColor(color);ic.setBackground(g);}t.addView(ic,lp(52,52));
         TextView l=tx(label,11,ink,true);l.setGravity(Gravity.CENTER);LinearLayout.LayoutParams lpp=lp(-1,-2);lpp.topMargin=dp(6);t.addView(l,lpp);
-        parent.addView(t,new LinearLayout.LayoutParams(0,-2,1));t.setOnClickListener(v->go.run());
+        parent.addView(t,lp(76,-2));t.setOnClickListener(v->go.run());
     }
-    /** Shares the image and caption; {@code pkg} sends it straight to that app (WhatsApp opens its chat picker), null opens Android's share sheet. */
-    private void shareImage(android.graphics.Bitmap bmp,String text,String pkg){
+    /** Shares the image and caption; {@code t} sends it straight to that app (WhatsApp opens its chat picker), null opens Android's share sheet. */
+    private void shareImage(android.graphics.Bitmap bmp,String text,ShareStudio.Target t){
         try{
             java.io.File dir=new java.io.File(getCacheDir(),"share");dir.mkdirs();java.io.File file=new java.io.File(dir,"kadamm-activity.png");
             try(java.io.FileOutputStream out=new java.io.FileOutputStream(file)){bmp.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out);}
             Uri uri=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".files",file);
-            Intent send=new Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM,uri).putExtra(Intent.EXTRA_TEXT,text).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            if(pkg!=null)startActivity(send.setPackage(pkg));else startActivity(Intent.createChooser(send,"Share activity"));
-        }catch(Exception e){toast(pkg!=null?"Couldn't open that app":"No app available to share with");}
+            if(!ShareStudio.send(this,uri,"image/png",text,t))throw new IllegalStateException();
+        }catch(Exception e){toast(t!=null?"Couldn't open that app":"No app available to share with");}
     }
     /** Saves the image to Pictures/Kadamm (Android 10+ needs no storage permission for this). */
     private void saveToPhotos(android.graphics.Bitmap bmp){
@@ -2948,11 +2948,15 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         openDays.add(day);summaryDay=day;page="DaySummary";String share=intent.getStringExtra("shareDay");intent.removeExtra("openDay");intent.removeExtra("shareDay");
         if(share!=null)handler.postDelayed(()->shareDay(share),600);
     }
-    private void shareDay(String day){DaySummary d=DaySummary.of(this,history(),day);if(d.sessions==0)return;String text=d.text(dayTitle(day)+" in Kadamm")+"\nTracked with Kadamm";
-        // The day page as it looks (title, map and totals), not the back bar or the sessions list below.
-        java.util.List<View> v=new java.util.ArrayList<>();int h=0,maxH=(int)(content.getWidth()*1.9f);
-        if("DaySummary".equals(page))for(int i=1;i<content.getChildCount();i++){View c=content.getChildAt(i);if(h+c.getHeight()>maxH&&!v.isEmpty())break;v.add(c);h+=c.getHeight();}
-        if(v.isEmpty())shareSheet("Share your day",text,null,null);else shareViews("Share your day",text,v,null);}
+    /** The whole day as one picture: every route on one map, and the day's sessions added up. */
+    private boolean shareDay(String day){
+        DaySummary d=DaySummary.of(this,history(),day);if(d.sessions==0){toast("No sessions to share on this day");return false;}
+        java.util.List<JSONObject> list=new java.util.ArrayList<>();JSONArray h=history();double walk=0,run=0;for(int i=0;i<h.length();i++){JSONObject o=h.optJSONObject(i);if(o==null||!day.equals(o.optString("day",""))||!DaySummary.counts(o))continue;list.add(o);walk+=o.optDouble("walkDistanceKm",0);run+=o.optDouble("runDistanceKm",0);}
+        try{JSONObject o=new JSONObject().put("type","Day").put("sessions",d.sessions).put("route",mergedRoute(list)).put("distanceKm",d.km).put("walkDistanceKm",walk).put("runDistanceKm",run).put("durationMs",d.elapsedS*1000).put("movingMs",d.movingS*1000).put("steps",d.steps).put("stepsAvailable",d.steps>0).put("calories",Math.round(d.kcal)).put("startTimeMs",dayMillis(day)+12*3600000L)
+                .put("date",new SimpleDateFormat("EEE, d MMM yyyy",Locale.getDefault()).format(new Date(dayMillis(day)))).put("time",d.sessions+(d.sessions==1?" session":" sessions"));
+            ShareStudio.show(this,o,"d:"+day,"My day in Kadamm",d.text(dayTitle(day)+" in Kadamm")+"\nTracked with Kadamm");return true;
+        }catch(Exception e){toast("Couldn't prepare this day");return false;}
+    }
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);handleDayIntent(intent);if(intent!=null&&intent.getStringExtra("page")!=null){navigate(pageFrom(intent));if(intent.getBooleanExtra("startWalk",false)&&!prefs.getBoolean("active",false)){activityType="Walk";onRecord();}return;}if(intent!=null&&intent.getBooleanExtra("openLive",false)&&prefs.getBoolean("active",false))openLive();}
     // ---- Session summary: records, route attempts, charts ----
     /** The after-session report: what kind of session it was, what went well, what held you back, against similar sessions, load and what next. */
@@ -3005,7 +3009,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
             pr.addView(tx("PERSONAL RECORD",10,flame(),true));for(String m:mine)pr.addView(tx(m,16,ink,true));
             boolean fresh=!o.optBoolean("celebrated",false)&&System.currentTimeMillis()-o.optLong("endTimeMs",0)<7L*86400000L;
             if(fresh&&!reducedMotion()){
-                try{o.put("celebrated",true);saveSession(historyPrefs,o);}catch(Exception ignored){}
+                try{o.put("celebrated",true);saveSession(o);}catch(Exception ignored){}
                 pr.setScaleX(.85f);pr.setScaleY(.85f);pr.animate().scaleX(1f).scaleY(1f).setDuration(420).setInterpolator(new android.view.animation.OvershootInterpolator(2f)).start();
                 ConfettiView confetti=new ConfettiView(this);root.addView(confetti,new FrameLayout.LayoutParams(-1,-1));confetti.play();
             }
@@ -3343,7 +3347,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         Long st=totals.get(day);double steps=st==null?0:st;JSONObject d=md.optJSONObject(day);
         double brisk=d!=null&&d.has("brisk")?d.optDouble("brisk"):-1;
         // Without Health Connect minutes, fall back to session zones once they are analysed (never on a cold start).
-        if(brisk<0){brisk=0;if(SessionMetrics.ready())for(int i=0;i<hist.length();i++){JSONObject o=hist.optJSONObject(i);if(o!=null&&day.equals(o.optString("day"))&&!Insights.vehicle(o)){SessionMetrics m=SessionMetrics.of(this,o);brisk+=(m.zoneS[2]+m.zoneS[3]+m.zoneS[4])/60d;}}}
+        if(brisk<0){brisk=0;if(SessionMetrics.ready())for(int i=0;i<hist.length();i++){JSONObject o=hist.optJSONObject(i);if(o!=null&&day.equals(o.optString("day"))&&!Insights.vehicle(o)){SessionMetrics m=SessionMetrics.brief(this,o);brisk+=(m.zoneS[2]+m.zoneS[3]+m.zoneS[4])/60d;}}}
         return 100*(.6*Math.min(1.5,steps/Math.max(1,dailyGoal()))+.4*Math.min(1.5,brisk/Math.max(1,briskGoal())));
     }
     private void renderPlan(JSONArray hist){
@@ -3455,7 +3459,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         right.addView(tx(who>=150?"WHO 150 met this week":Math.round(Math.max(0,150-who))+" intensity min to go this week",11,muted,false));
         // Last 30 days: walking speed and cadence, weighted by moving time.
         String from=DaySteps.key(System.currentTimeMillis()-30L*86400000L);double sp=0,spT=0,cd=0,cdT=0;
-        for(int i=0;i<h.length();i++){JSONObject o=h.optJSONObject(i);if(o==null||o.optString("day","").compareTo(from)<0||Insights.vehicle(o))continue;SessionMetrics m=SessionMetrics.of(this,o);
+        for(int i=0;i<h.length();i++){JSONObject o=h.optJSONObject(i);if(o==null||o.optString("day","").compareTo(from)<0||Insights.vehicle(o))continue;SessionMetrics m=SessionMetrics.brief(this,o);
             if(m.walkingSpeed()>0&&!m.estimatedDistance){sp+=m.walkingSpeed()*m.movingS;spT+=m.movingS;}if(m.cadenceAvg>0){cd+=m.cadenceAvg*m.movingS;cdT+=m.movingS;}}
         statGrid(c,new String[][]{{"Walking speed",spT>0?String.format(Locale.US,"%.2f",sp/spT):"—",spT>0?"m/s":""},{"Cadence",cdT>0?String.valueOf(Math.round(cd/cdT)):"—",cdT>0?"spm":""},{"Fatigue",String.format(Locale.US,"%.0f",fit.fatigue),""}},14);
         TextView foot=tx("Last 30 days · from your sessions",10,muted,false);LinearLayout.LayoutParams fp=lp(-1,-2);fp.topMargin=dp(8);c.addView(foot,fp);
@@ -3711,9 +3715,9 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         ll.addView(tx("Count steps with Kadamm closed",16,ink,true));ll.addView(tx(on?"Always on with auto-recording. Android shows a small silent notification for it.":"Keeps today's count and the widgets moving. Android shows a small silent notification for it.",11,muted,false));
         android.widget.Switch ls=new android.widget.Switch(this);ls.setChecked(StepWatch.wanted(this));ls.setEnabled(!on&&DaySteps.ready(this));ls.setThumbTintList(switchTint());ls.setContentDescription("Count steps with Kadamm closed");lr.addView(ls);
         LinearLayout kc=card();LinearLayout kr=row();kc.addView(kr);LinearLayout kl=col();kr.addView(kl,new LinearLayout.LayoutParams(0,-2,1));
-        kl.addView(tx("Steps on the lock screen",16,ink,true));kl.addView(tx("A silent card with today's steps and your goal, updated as you walk. Anyone who can see your lock screen can read it."+(android.os.Build.MANUFACTURER.toLowerCase(Locale.US).matches("vivo|iqoo")?" The row of widgets under the clock only accepts apps approved by vivo, so Kadamm isn't listed there.":""),11,muted,false));
+        kl.addView(tx("Steps on the lock screen",16,ink,true));kl.addView(tx("A silent card with today's steps and your goal, only while the phone is locked. Swipe it away to hide it until tomorrow. Anyone who can see your lock screen can read it."+(android.os.Build.MANUFACTURER.toLowerCase(Locale.US).matches("vivo|iqoo")?" The row of widgets under the clock only accepts apps approved by vivo, so Kadamm isn't listed there.":""),11,muted,false));
         android.widget.Switch ks=new android.widget.Switch(this);ks.setChecked(StepWatch.lockCard(this)&&StepWatch.wanted(this));ks.setEnabled(StepWatch.wanted(this));ks.setThumbTintList(switchTint());ks.setContentDescription("Steps on the lock screen");kr.addView(ks);
-        ks.setOnCheckedChangeListener((b,v)->{AutoTrack.s(this).edit().putBoolean("lockSteps",v).apply();StepWatch.sync(this);});
+        ks.setOnCheckedChangeListener((b,v)->{AutoTrack.s(this).edit().putBoolean("lockSteps",v).apply();StepWatch.unhide(this);StepWatch.sync(this);});
         ls.setOnCheckedChangeListener((b,v)->{AutoTrack.s(this).edit().putBoolean("liveCount",v).apply();StepWatch.sync(this);ks.setEnabled(v);});
         LinearLayout f=card();f.addView(tx("Finish automatically",16,ink,true));
         f.addView(tx("Any session, automatic or started by you, closes by itself after this long without steps or movement, paused or not. You can also change it on the live screen.",11,muted,false));
@@ -3728,7 +3732,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
     private void renderStorage(){
         brand("SETTINGS","Storage & backup",null);
         renderGoogleBackup();
-        JSONArray h=history();long histBytes=historyPrefs.getString("sessions","[]").length(),mapBytes=bytesOf(new java.io.File(getCacheDir(),"osm-tile-cache")),shareBytes=bytesOf(new java.io.File(getCacheDir(),"share"));
+        JSONArray h=history();long histBytes=0;for(int i=0;i<h.length();i++)histBytes+=Sessions.bytes(h.optJSONObject(i));long mapBytes=bytesOf(new java.io.File(getCacheDir(),"osm-tile-cache")),shareBytes=bytesOf(new java.io.File(getCacheDir(),"share"));
         LinearLayout u=card();u.addView(tx("ON THIS PHONE",10,muted,true));
         detailRow(u,"SESSIONS",h.length()+" · "+size(histBytes),"SAVED ROUTES",String.valueOf(Insights.routes(this).length()));
         detailRow(u,"MAP CACHE",size(mapBytes),"SHARE IMAGES",size(shareBytes));
@@ -3740,7 +3744,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         exp.setOnClickListener(v->{try{startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE,"kadamm-backup-"+todayKey()+".json"),EXPORT_REQUEST);}catch(Exception e){toast("No file picker available");}});
         imp.setOnClickListener(v->{try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),IMPORT_REQUEST);}catch(Exception e){toast("No file picker available");}});
         java.util.TreeMap<String,int[]> months=new java.util.TreeMap<>(java.util.Collections.reverseOrder());
-        for(int i=0;i<h.length();i++){JSONObject o=h.optJSONObject(i);if(o==null)continue;String d=o.optString("day","");if(d.length()<7)continue;String m=d.substring(0,7);int[] x=months.get(m);if(x==null){x=new int[2];months.put(m,x);}x[0]++;x[1]+=o.toString().length();}
+        for(int i=0;i<h.length();i++){JSONObject o=h.optJSONObject(i);if(o==null)continue;String d=o.optString("day","");if(d.length()<7)continue;String m=d.substring(0,7);int[] x=months.get(m);if(x==null){x=new int[2];months.put(m,x);}x[0]++;x[1]+=Sessions.bytes(o);}
         TextView mt=tx("BY MONTH",10,muted,true);LinearLayout.LayoutParams mtp=lp(-1,-2);mtp.topMargin=dp(18);content.addView(mt,mtp);
         if(months.isEmpty()){LinearLayout e=card();e.addView(tx("No sessions saved yet",13,muted,false));}
         for(java.util.Map.Entry<String,int[]> m:months.entrySet()){
@@ -3762,28 +3766,25 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
     }
     private static final String[][] BACKUP={{"kadamm_history","sessions"},{"kadamm_routes","routes"},{DaySteps.PREFS,"days"},{"kadamm_health","healthDays"}};
     @Override protected void onActivityResult(int request,int result,Intent data){
-        super.onActivityResult(request,result,data);if(request==GOOGLE_ACCOUNT||request==GOOGLE_CONSENT){googleResult(request,result,data);return;}if(result!=RESULT_OK||data==null||data.getData()==null)return;Uri uri=data.getData();
+        super.onActivityResult(request,result,data);if(ShareStudio.result(this,request,result,data))return;if(request==GOOGLE_ACCOUNT||request==GOOGLE_CONSENT){googleResult(request,result,data);return;}if(result!=RESULT_OK||data==null||data.getData()==null)return;Uri uri=data.getData();
         if(request==PHOTO_REQUEST){savePhoto(uri);return;}
         if(request==EXPORT_REQUEST){
-            try{
-                JSONObject root=Snapshot.export(this);
-                try(java.io.OutputStream out=getContentResolver().openOutputStream(uri)){out.write(root.toString().getBytes("UTF-8"));}
-                toast("Backup saved");
-            }catch(Exception e){toast("Couldn't save the backup");}
+            android.content.Context ctx=getApplicationContext();toast("Saving the backup…");
+            new Thread(()->{String m="Backup saved";try(java.io.OutputStream out=ctx.getContentResolver().openOutputStream(uri)){Snapshot.write(ctx,Snapshot.export(ctx),out);}catch(Throwable e){m="Couldn't save the backup";}String fm=m;handler.post(()->toast(fm));}).start();
         }else if(request==IMPORT_REQUEST){
-            try{
-                java.io.ByteArrayOutputStream buf=new java.io.ByteArrayOutputStream();try(java.io.InputStream in=getContentResolver().openInputStream(uri)){byte[] b=new byte[8192];int n;while((n=in.read(b))>0)buf.write(b,0,n);}
-                JSONObject root=new JSONObject(buf.toString("UTF-8"));if(!"Kadamm".equals(root.optString("app")))throw new IllegalArgumentException();
+            toast("Reading the file…");
+            new Thread(()->{java.io.File spool=Snapshot.spool(this);JSONObject read=null;try(java.io.InputStream in=getContentResolver().openInputStream(uri)){read=Snapshot.read(in,spool);}catch(Throwable ignored){}JSONObject root=read;
+                handler.post(()->{if(isDestroyed())return;if(root==null||!"Kadamm".equals(root.optString("app"))){spool.delete();toast("That file isn't a Kadamm backup");return;}
                 if(root.optInt("format")>=2){dialog().setTitle("Restore this backup?").setMessage("Everything in the file is added to what's on this phone. Nothing is deleted, and each day keeps its higher step count.").setNegativeButton("Cancel",null).setPositiveButton("Restore",(d,w)->restoreFile(root)).show();return;}
-                dialog().setTitle("Restore this backup?").setMessage("Sessions and routes from the file are added to what's on this phone (nothing is deleted). Daily steps keep the higher number for each day. Settings come from the file.").setNegativeButton("Cancel",null).setPositiveButton("Restore",(d,w)->{restore(root);toast("Backup restored");renderPageNow();}).show();
-            }catch(Exception e){toast("That file isn't a Kadamm backup");}
+                dialog().setTitle("Restore this backup?").setMessage("Sessions and routes from the file are added to what's on this phone (nothing is deleted). Daily steps keep the higher number for each day. Settings come from the file.").setNegativeButton("Cancel",null).setPositiveButton("Restore",(d,w)->{restore(root);toast("Backup restored");renderPageNow();}).show();});}).start();
         }
     }
     private void restore(JSONObject root){
         try{
             for(String[] b:BACKUP){
                 SharedPreferences p=getSharedPreferences(b[0],MODE_PRIVATE);String in=root.optString(b[0]+"."+b[1],null);if(in==null)continue;
-                if(b[1].equals("sessions")||b[1].equals("routes")){
+                if(b[1].equals("sessions")){JSONArray theirs=new JSONArray(in),fresh=new JSONArray();for(int i=0;i<theirs.length();i++){JSONObject o=theirs.optJSONObject(i);if(o!=null&&Sessions.find(this,o.optLong("id"))==null)fresh.put(o);}Snapshot.updateSessions(this,fresh,true);}
+                else if(b[1].equals("routes")){
                     JSONArray mine=new JSONArray(p.getString(b[1],"[]")),theirs=new JSONArray(in);java.util.Set<Long> ids=new java.util.HashSet<>();for(int i=0;i<mine.length();i++)ids.add(mine.optJSONObject(i).optLong("id"));
                     for(int i=0;i<theirs.length();i++){JSONObject o=theirs.optJSONObject(i);if(o!=null&&ids.add(o.optLong("id")))mine.put(o);}
                     p.edit().putString(b[1],mine.toString()).apply();
@@ -4075,7 +4076,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         double[] t=new double[13];Calendar end=(Calendar)p.end.clone();if(limitDays>0&&limitDays<p.days){end=(Calendar)p.start.clone();end.add(Calendar.DAY_OF_YEAR,limitDays);}
         String from=DaySteps.key(p.start.getTimeInMillis()),to=DaySteps.key(end.getTimeInMillis());
         for(int i=0;i<h.length();i++){JSONObject o=h.optJSONObject(i);if(o==null||Insights.vehicle(o))continue;String d=o.optString("day","");if(d.compareTo(from)<0||d.compareTo(to)>=0)continue;
-            SessionMetrics m=SessionMetrics.of(this,o);long[] z=m.hrZoneS!=null?m.hrZoneS:m.zoneS;for(int k=0;k<5;k++)t[k]+=z[k];t[5]+=m.intensityMin;t[6]+=m.effort;t[7]++;
+            SessionMetrics m=SessionMetrics.brief(this,o);long[] z=m.hrZoneS!=null?m.hrZoneS:m.zoneS;for(int k=0;k<5;k++)t[k]+=z[k];t[5]+=m.intensityMin;t[6]+=m.effort;t[7]++;
             if(m.walkingSpeed()>0&&!m.estimatedDistance){t[8]+=m.walkingSpeed()*m.movingS;t[9]+=m.movingS;}if(m.cadenceAvg>0){t[10]+=m.cadenceAvg*m.movingS;t[11]+=m.movingS;}}
         t[5]=SessionMetrics.intensityMinutes(this,h,from,to);
         return t;
@@ -4212,7 +4213,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
     private void renderReportSessions(Progress.Period per,Progress.Period prevP,JSONArray h,int elapsed){
         java.util.Set<String> days=new java.util.HashSet<>(periodDays(per,0)),pdays=new java.util.HashSet<>(periodDays(prevP,elapsed<per.days?elapsed:0));
         java.util.Map<String,Integer> types=new java.util.LinkedHashMap<>();int n=0;double ef=0,pef=0;int en=0,pen=0;long longest=0;
-        for(int i=0;i<h.length();i++){JSONObject o=h.optJSONObject(i);if(o==null||!DaySummary.counts(o))continue;String d=o.optString("day","");SessionMetrics m=SessionMetrics.of(this,o);
+        for(int i=0;i<h.length();i++){JSONObject o=h.optJSONObject(i);if(o==null||!DaySummary.counts(o))continue;String d=o.optString("day","");SessionMetrics m=SessionMetrics.brief(this,o);
             if(days.contains(d)){n++;Training.Type t=Training.type(this,h,o);if(!t.name.isEmpty()){Integer c=types.get(t.name);types.put(t.name,c==null?1:c+1);}if(m.efficiency>0){ef+=m.efficiency;en++;}longest=Math.max(longest,m.movingS);}
             else if(pdays.contains(d)&&m.efficiency>0){pef+=m.efficiency;pen++;}}
         if(n==0)return;

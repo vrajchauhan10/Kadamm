@@ -118,7 +118,7 @@ final class Trainer {
         if(all>0&&eve/all>.5)st.tips.add("Most of your walking is after 6 pm. A 10-minute walk in the morning or after lunch spreads the benefit through the day.");
         // Cadence
         double cad=0,cs=0;String since=DaySteps.key(System.currentTimeMillis()-14L*86400000L);
-        for(int i=0;i<hist.length();i++){JSONObject o=hist.optJSONObject(i);if(o==null||o.optString("day","").compareTo(since)<0)continue;SessionMetrics m=SessionMetrics.of(c,o);if(m.cadenceAvg>0){cad+=m.cadenceAvg*m.movingS;cs+=m.movingS;}}
+        for(int i=0;i<hist.length();i++){JSONObject o=hist.optJSONObject(i);if(o==null||o.optString("day","").compareTo(since)<0)continue;SessionMetrics m=SessionMetrics.brief(c,o);if(m.cadenceAvg>0){cad+=m.cadenceAvg*m.movingS;cs+=m.movingS;}}
         if(cs>0&&cad/cs<105)st.tips.add(String.format(Locale.US,"Your walking cadence is %d steps a minute. On brisk days aim for 110+; quicker, shorter steps are the easiest way to speed up.",Math.round(cad/cs)));
         if(st.stage<STAGES.length-1){int left=0;for(Check ch:st.next)if(!ch.done)left++;st.tips.add(left==1?"One check left to reach "+STAGES[st.stage+1]+".":left+" checks left to reach "+STAGES[st.stage+1]+".");}
     }

@@ -34,7 +34,7 @@ final class ShareCard {
         cv.drawColor(BG);
         String route=o.optString("route","[]");
         if(route.contains("lat")){
-            RouteView map=new RouteView(c);map.setThemeExact(BG,LINE,RT,dark);map.setRunColor(RUN);map.setLineScale(2.1f);map.setFollowLocation(false);map.setRoute(route);
+            RouteView map=new RouteView(c);map.setThemeExact(BG,LINE,RT,dark);map.setRunColor(RUN);map.setLineScale(2.1f);map.setFollowLocation(false);if("Day".equals(o.optString("type")))map.setOverview(true);map.setRoute(route);
             map.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(mapH,View.MeasureSpec.EXACTLY));
             map.layout(0,0,w,mapH);cv.save();cv.clipRect(0,0,w,mapH);map.draw(cv);cv.restore();
         }else{
@@ -48,7 +48,7 @@ final class ShareCard {
         if(logo!=null){logo.setBounds(64,72,64+96,72+96);logo.draw(cv);}
         p.setColor(TEXT);p.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));p.setTextSize(50);p.setLetterSpacing(.16f);cv.drawText("KADAMM",184,138,p);p.setLetterSpacing(0f);
         // Activity type chip, top right.
-        String type=o.optString("type","Walk");boolean run="Run".equals(type);String chip=(o.optBoolean("auto",false)?"AUTO · ":"")+type.toUpperCase(Locale.US);
+        String type=o.optString("type","Walk");boolean run="Run".equals(type);String chip=(o.optBoolean("auto",false)?"AUTO · ":"")+("Day".equals(type)?"MY DAY":type.toUpperCase(Locale.US));
         p.setTextSize(32);float cw=p.measureText(chip)+56;p.setColor(run?RUN:RT);cv.drawRoundRect(new android.graphics.RectF(w-64-cw,90,w-64,150),30,30,p);p.setColor(Color.WHITE);cv.drawText(chip,w-64-cw+28,132,p);
 
         double walkKm=o.optDouble("walkDistanceKm",0),runKm=o.optDouble("runDistanceKm",0);
@@ -62,7 +62,7 @@ final class ShareCard {
         while(p.measureText(t)>w-128&&t.length()>4)t=t.substring(0,t.length()-2);
         cv.drawText(t.equals(title)?t:t+"…",64,y+60,p);
         p.setTypeface(Typeface.DEFAULT);p.setColor(MUTED);p.setTextSize(30);cv.drawText(o.optString("date","")+"  ·  "+o.optString("time",""),64,y+104,p);
-        double km=o.optDouble("distanceKm",0);long ms=o.optLong("durationMs",0),pace=km>0?Math.round(ms/1000d/km):0;boolean steps=o.optBoolean("stepsAvailable",false);
+        double km=o.optDouble("distanceKm",0);long ms=o.optLong("durationMs",0),pace=km>0?Math.round(("Day".equals(type)?o.optLong("movingMs",ms):ms)/1000d/km):0;boolean steps=o.optBoolean("stepsAvailable",false);
         String[][] stats={{"DISTANCE",String.format(Locale.US,"%.2f",km),"km"},{"TIME",duration(ms),""},{"AVG PACE",km>0?String.format(Locale.US,"%d:%02d",pace/60,pace%60):"—",km>0?"/km":""},
             steps?new String[]{"STEPS",String.format(Locale.US,"%,d",o.optLong("steps")),""}:new String[]{"CALORIES",String.format(Locale.US,"%d",o.optInt("calories",(int)Math.round(km*65))),"kcal"}};
         float colW=(w-128)/4f,top=y+136;

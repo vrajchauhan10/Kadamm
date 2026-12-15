@@ -32,7 +32,27 @@ public class WrapPreview extends BroadcastReceiver {
             android.util.Log.d("KadammPerf", "round " + round + " " + names[k] + " " + (System.nanoTime() - t0) / 1000000 + " ms");
         }
     }
+    /**
+     * Only in the separate "Kadamm TEST" app (tests/stress.sh), as it removes sessions: changes one, deletes three, backs
+     * everything up, empties the history like a new phone, restores, and compares every session with what it was.
+     */
+    private static void store(Context c) throws Exception {
+        java.util.Map<Long, Integer> was = new java.util.HashMap<>(); org.json.JSONArray a = Sessions.all(c); long t = System.nanoTime();
+        org.json.JSONObject one = a.optJSONObject(a.length() / 2); one.put("name", "Renamed \"\u0938\u0948\u0930\" / \\ test"); Sessions.save(one); say("save one", t);
+        t = System.nanoTime(); Snapshot.deleteSessions(c, new java.util.HashSet<>(java.util.Arrays.asList(a.optJSONObject(5).optLong("id"), a.optJSONObject(6).optLong("id"), a.optJSONObject(40).optLong("id")))); say("delete three", t);
+        a = Sessions.all(c); for (int k = 0; k < a.length(); k++) was.put(a.optJSONObject(k).optLong("id"), a.optJSONObject(k).toString().hashCode());
+        java.io.File f = new java.io.File(c.getExternalFilesDir(null), "backup.json.gz"); t = System.nanoTime();
+        try (java.io.OutputStream o = new java.util.zip.GZIPOutputStream(new java.io.FileOutputStream(f))) { Snapshot.write(c, Snapshot.export(c), o); } say("backup of " + a.length() + ", " + f.length() / 1024 + " KB", t);
+        java.util.Set<Long> gone = new java.util.HashSet<>(was.keySet()); int keep = 0; for (java.util.Iterator<Long> it = gone.iterator(); it.hasNext() && keep++ < 100; ) { it.next(); it.remove(); }
+        Sessions.change(java.util.Collections.emptyList(), gone); android.util.Log.d("KadammPerf", "store: emptied to " + Sessions.all(c).length()); t = System.nanoTime();
+        org.json.JSONObject root; try (java.io.InputStream in = new java.util.zip.GZIPInputStream(new java.io.FileInputStream(f))) { root = Snapshot.read(in, Snapshot.spool(c)); }
+        Snapshot.Result r = Snapshot.merge(c, root); say("restore added " + r.sessions, t);
+        a = Sessions.all(c); int same = 0; for (int k = 0; k < a.length(); k++) { Integer h = was.get(a.optJSONObject(k).optLong("id")); if (h != null && h == a.optJSONObject(k).toString().hashCode()) same++; }
+        android.util.Log.d("KadammPerf", "store: DONE before " + was.size() + " after " + a.length() + " identical " + same);
+    }
+    private static void say(String what, long t0) { Runtime r = Runtime.getRuntime(); android.util.Log.d("KadammPerf", "store: " + what + " in " + (System.nanoTime() - t0) / 1000000 + " ms, heap " + (r.totalMemory() - r.freeMemory() >> 20) + " MB"); }
     @Override public void onReceive(Context c, Intent i) {
+        if (i.getBooleanExtra("storeTest", false) && c.getPackageName().endsWith(".stress")) { PendingResult pr = goAsync(); new Thread(() -> { try { store(c.getApplicationContext()); } catch (Throwable e) { android.util.Log.e("KadammPerf", "store: FAILED", e); } finally { pr.finish(); } }).start(); return; }
         if (i.getBooleanExtra("perf", false)) { perf(c); return; }
         if (i.getBooleanExtra("alerts", false)) { for (HealthAlerts.Alert a : HealthAlerts.current(c)) android.util.Log.d("KadammPerf", "alert " + a.key + ": " + a.title); android.util.Log.d("KadammPerf", "alerts checked"); return; }
         if (i.getBooleanExtra("weather", false)) { Weather.fill(c); return; }

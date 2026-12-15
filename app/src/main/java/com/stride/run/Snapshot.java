@@ -64,8 +64,7 @@ final class Snapshot {
     /** Deletes sessions and remembers it. */
     static void deleteSessions(Context c,Set<Long> ids){
         deleted(c,"sessions",ids);
-        synchronized(HISTORY){SharedPreferences h=p(c,"kadamm_history");JSONArray all=arr(h.getString("sessions","[]")),kept=new JSONArray();
-            for(int i=0;i<all.length();i++){JSONObject o=all.optJSONObject(i);if(o!=null&&!ids.contains(o.optLong("id")))kept.put(o);}h.edit().putString("sessions",kept.toString()).apply();}
+        synchronized(HISTORY){Sessions.change(java.util.Collections.emptyList(),ids);}
     }
     private static boolean dead(JSONObject gone,String id){return gone!=null&&gone.optLong(id)>0;}
     /** Takes back a deletion, when the same thing is added again on purpose (an import): kept as a negative time, so it wins over the older one. */
@@ -79,27 +78,44 @@ final class Snapshot {
      */
     static void updateSessions(Context c,JSONArray edited,boolean addNew){
         synchronized(HISTORY){
-            SharedPreferences h=p(c,"kadamm_history");JSONArray now=arr(h.getString("sessions","[]")),out=new JSONArray();Map<Long,JSONObject> ed=new HashMap<>();
-            for(int i=0;i<edited.length();i++){JSONObject o=edited.optJSONObject(i);if(o!=null)ed.put(o.optLong("id"),o);}
-            Set<Long> have=new HashSet<>(),added=new HashSet<>();
-            for(int i=0;i<now.length();i++){JSONObject o=now.optJSONObject(i);if(o==null)continue;long id=o.optLong("id");have.add(id);JSONObject e=ed.get(id);out.put(e==null?o:e);}
-            if(addNew)for(int i=0;i<edited.length();i++){JSONObject o=edited.optJSONObject(i);if(o!=null&&have.add(o.optLong("id"))){out.put(o);added.add(o.optLong("id"));}}
-            if(!added.isEmpty()){undeleted(c,"sessions",added);out=inOrder(out);}
-            h.edit().putString("sessions",out.toString()).apply();
+            Set<Long> have=new HashSet<>(),added=new HashSet<>();JSONArray now=Sessions.all(c);for(int i=0;i<now.length();i++)have.add(now.optJSONObject(i).optLong("id"));
+            java.util.LinkedHashMap<Long,JSONObject> put=new java.util.LinkedHashMap<>();
+            for(int i=0;i<edited.length();i++){JSONObject o=edited.optJSONObject(i);if(o==null)continue;long id=o.optLong("id");if(have.contains(id))put.put(id,o);else if(addNew&&added.add(id))put.put(id,o);}
+            if(!added.isEmpty())undeleted(c,"sessions",added);Sessions.change(put.values(),java.util.Collections.emptySet());
         }
     }
-    private static JSONArray inOrder(JSONArray a){
-        List<JSONObject> l=new java.util.ArrayList<>();for(int i=0;i<a.length();i++)if(a.optJSONObject(i)!=null)l.add(a.optJSONObject(i));
-        l.sort((x,y)->Long.compare(x.optLong("startTimeMs",x.optLong("id")),y.optLong("startTimeMs",y.optLong("id"))));return new JSONArray(l);
-    }
-
     // ---- Writing ----
+    private static final String HERE="@@KADAMM-SESSIONS@@";
+    /** Writes what {@link #export} made, with every session in its place. The file is the same as before 11.4. */
+    static void write(Context c,JSONObject root,java.io.OutputStream out)throws Exception{
+        String t=root.toString();int i=t.indexOf(HERE);java.io.Writer w=new java.io.BufferedWriter(new java.io.OutputStreamWriter(out,"UTF-8"),65536);
+        w.write(t,0,i);Sessions.writeAll(c,w,true);w.write(t,i+HERE.length(),t.length()-i-HERE.length());w.flush();
+    }
+    /** Tells two exports apart without writing them out. */
+    static String print(Context c,JSONObject root){return root.toString()+Sessions.sig(c);}
+    /**
+     * Reads a backup. The sessions, which can be most of it, go to the file {@code spool} and are joined in from there
+     * one at a time; the rest is returned, with the file's path under "sessionsFile".
+     */
+    static JSONObject read(java.io.InputStream in,File spool)throws Exception{
+        java.io.Reader r=new java.io.BufferedReader(new java.io.InputStreamReader(in,"UTF-8"),65536);StringBuilder b=new StringBuilder();String at="\"sessions\":[\"s\",\"";int hit=0,x;boolean found=false;
+        while((x=r.read())>=0){char ch=(char)x;b.append(ch);if(found)continue;hit=ch==at.charAt(hit)?hit+1:ch==at.charAt(0)?1:0;if(hit<at.length())continue;found=true;
+            try(java.io.Writer w=new java.io.BufferedWriter(new java.io.OutputStreamWriter(new java.io.FileOutputStream(spool),"UTF-8"),65536)){
+                while(true){x=r.read();if(x<0)throw new java.io.EOFException("backup cut short");if(x=='"')break;if(x!='\\'){w.write(x);continue;}
+                    x=r.read();switch(x){case 'n':w.write('\n');break;case 't':w.write('\t');break;case 'r':w.write('\r');break;case 'b':w.write('\b');break;case 'f':w.write('\f');break;
+                        case 'u':{int v=0;for(int i=0;i<4;i++)v=v*16+Character.digit(r.read(),16);w.write(v);break;}default:if(x<0)throw new java.io.EOFException("backup cut short");w.write(x);}}}
+            b.append('"');}
+        JSONObject root=new JSONObject(b.toString());if(found)root.put("sessionsFile",spool.getPath());return root;
+    }
+    static File spool(Context c){return new File(c.getCacheDir(),"restore-"+System.nanoTime()+".json");}
     static JSONObject export(Context c)throws Exception{
         archiveVitals(c);
         JSONObject root=new JSONObject().put("app","Kadamm").put("format",FORMAT).put("version",c.getPackageManager().getPackageInfo(c.getPackageName(),0).versionName)
             .put("savedAt",System.currentTimeMillis()).put("device",device(c)).put("model",android.os.Build.MODEL);
         JSONObject prefs=new JSONObject();
         for(String n:WHOLE)prefs.put(n,encode(p(c,n).getAll(),null));
+        // The sessions themselves are put in by write(), one at a time: a long history as one text wouldn't fit in memory.
+        prefs.getJSONObject("kadamm_history").put("sessions",new JSONArray().put("s").put(HERE));
         for(Map.Entry<String,List<String>> e:ONLY.entrySet())prefs.put(e.getKey(),encode(p(c,e.getKey()).getAll(),e.getValue()));
         // Day totals as this phone shows them: another phone can't work them out from its own sensor or Health Connect.
         root.put("prefs",prefs).put("totals",new JSONObject(new TreeMap<>(DaySteps.allDayTotals(c)))).put("deleted",obj(sync(c).getString("deleted","{}")));
@@ -137,7 +153,7 @@ final class Snapshot {
             Result r=new Result();JSONObject prefs=root.getJSONObject("prefs");boolean other=!device(c).equals(root.optString("device"));
             Map<String,Long> before=DaySteps.allDayTotals(c);
             JSONObject gone=joinDeleted(c,root.optJSONObject("deleted"));
-            joinList(c,"kadamm_history","sessions",prefs,gone,"id",r);joinList(c,"kadamm_routes","routes",prefs,gone,"id",r);joinList(c,"kadamm_labs","reports",prefs,gone,"id",r);joinList(c,"kadamm_coach","friends",prefs,gone,"code",r);
+            joinSessions(c,root,gone,r);joinList(c,"kadamm_routes","routes",prefs,gone,"id",r);joinList(c,"kadamm_labs","reports",prefs,gone,"id",r);joinList(c,"kadamm_coach","friends",prefs,gone,"code",r);
             JSONObject days=gone.optJSONObject("days");
             joinSteps(c,prefs.optJSONObject(DaySteps.PREFS),days);
             joinHealth(c,prefs.optJSONObject("kadamm_health"),root.optJSONObject("totals"),days,other);
@@ -147,7 +163,7 @@ final class Snapshot {
             joinProfile(c,root.optJSONObject("profile"));
             for(Map.Entry<String,Long> e:DaySteps.allDayTotals(c).entrySet())if(e.getValue()>0){Long b=before.get(e.getKey());if(b==null||b==0)r.days++;}
             return r;
-        }finally{applying=false;}
+        }finally{applying=false;String f=root.optString("sessionsFile","");if(!f.isEmpty())new File(f).delete();}
     }
     private static String text(JSONObject prefs,String key){JSONArray tv=prefs==null?null:prefs.optJSONArray(key);return tv==null?null:tv.optString(1);}
 
@@ -160,7 +176,7 @@ final class Snapshot {
     }
     /** Lists of things with an id. When both sides changed the same one, this phone's version stays, with any detail only the other has. */
     private static void joinList(Context c,String file,String key,JSONObject prefs,JSONObject gone,String idKey,Result r)throws Exception{
-        JSONArray in=arr(text(prefs.optJSONObject(file),key));JSONObject dead=gone.optJSONObject(key);boolean sessions=key.equals("sessions");
+        JSONArray in=arr(text(prefs.optJSONObject(file),key));JSONObject dead=gone.optJSONObject(key);
         synchronized(HISTORY){
             SharedPreferences p=p(c,file);JSONArray mine=arr(p.getString(key,"[]"));JSONObject base=obj(sync(c).getString("base_"+key,"{}"));
             java.util.LinkedHashMap<String,JSONObject> out=new java.util.LinkedHashMap<>();
@@ -168,19 +184,43 @@ final class Snapshot {
             int added=0;
             for(int i=0;i<in.length();i++){JSONObject o=in.optJSONObject(i);if(o==null)continue;String id=o.optString(idKey);if(dead(dead,id))continue;
                 JSONObject m=out.get(id);
-                if(m==null){if(sessions){String twin=twin(out,o);if(twin!=null){if(o.optBoolean("imported"))continue;out.remove(twin);added--;}}out.put(id,o);added++;continue;}
+                if(m==null){out.put(id,o);added++;continue;}
                 // Unchanged here since the last sync, so the other side's version is the newer one.
                 if(base.has(id)&&base.optInt(id)==m.toString().hashCode()){out.put(id,o);continue;}
                 for(Iterator<String> k=o.keys();k.hasNext();){String f=k.next();if(!m.has(f))m.put(f,o.get(f));}}
-            JSONArray a=new JSONArray(out.values());if(sessions)a=inOrder(a);p.edit().putString(key,a.toString()).apply();
-            added=Math.max(0,added);if(sessions)r.sessions=added;else if(key.equals("routes"))r.routes=added;else if(key.equals("reports"))r.reports=added;
+            p.edit().putString(key,new JSONArray(out.values()).toString()).apply();
+            if(key.equals("routes"))r.routes=added;else if(key.equals("reports"))r.reports=added;
         }
     }
-    /** The same walk already here under another id: one is an import from a health app (a new phone imports before it restores). */
-    private static String twin(Map<String,JSONObject> have,JSONObject o){
+    /** The same for sessions, read one at a time and saved in batches, so any length of history fits in memory. */
+    private static void joinSessions(Context c,JSONObject root,JSONObject gone,Result r)throws Exception{
+        String file=root.optString("sessionsFile",""),text=file.isEmpty()?text(root.getJSONObject("prefs").optJSONObject("kadamm_history"),"sessions"):null;if(file.isEmpty()&&text==null)return;
+        JSONObject dead=gone.optJSONObject("sessions");
+        synchronized(HISTORY){
+            JSONObject base=obj(sync(c).getString("base_sessions","{}"));Map<Long,JSONObject> have=new HashMap<>();TreeMap<Long,List<JSONObject>> when=new TreeMap<>();Set<Long> drop=new HashSet<>();
+            JSONArray mine=Sessions.all(c);for(int i=0;i<mine.length();i++){JSONObject o=mine.optJSONObject(i);long id=o.optLong("id");if(dead(dead,String.valueOf(id))){drop.add(id);continue;}have.put(id,o);note(when,o);}
+            Sessions.change(java.util.Collections.emptyList(),drop);
+            java.util.LinkedHashMap<Long,JSONObject> put=new java.util.LinkedHashMap<>();int[] added={0};
+            try(java.io.Reader in=text!=null?new java.io.StringReader(text):new java.io.BufferedReader(new java.io.InputStreamReader(new FileInputStream(file),"UTF-8"),65536)){
+                Sessions.readAll(in,o->{
+                    long id=o.optLong("id");if(id==0||dead(dead,String.valueOf(id)))return;JSONObject m=have.get(id);
+                    if(m==null){Set<Long> out=new HashSet<>();JSONObject twin=twin(when,o);
+                        // The same walk already here under another id: one is an import from a health app (a new phone imports before it restores).
+                        if(twin!=null){if(o.optBoolean("imported"))return;long t=twin.optLong("id");have.remove(t);put.remove(t);out.add(t);when.get(twin.optLong("startTimeMs")).remove(twin);Sessions.change(java.util.Collections.emptyList(),out);added[0]--;}
+                        // Only its times are needed later, not the whole session.
+                        JSONObject s=new JSONObject().put("id",id).put("startTimeMs",o.optLong("startTimeMs")).put("endTimeMs",o.optLong("endTimeMs")).put("imported",o.optBoolean("imported"));have.put(id,s);note(when,s);put.put(id,o);added[0]++;}
+                    // Unchanged here since the last sync, so the other side's version is the newer one.
+                    else if(m instanceof Sessions.Session&&base.has(String.valueOf(id))&&base.optInt(String.valueOf(id))==((Sessions.Session)m).hash){if(((Sessions.Session)m).hash!=o.toString().hashCode())put.put(id,o);}
+                    else if(m instanceof Sessions.Session){JSONObject w=null;for(Iterator<String> k=o.keys();k.hasNext();){String f=k.next();if(m.has(f))continue;if(w==null)w=((Sessions.Session)m).whole();w.put(f,o.get(f));}if(w!=null)put.put(id,w);}
+                    if(put.size()>=500){Sessions.change(put.values(),java.util.Collections.emptySet());put.clear();}
+                });}
+            Sessions.change(put.values(),java.util.Collections.emptySet());r.sessions=Math.max(0,added[0]);
+        }
+    }
+    private static void note(TreeMap<Long,List<JSONObject>> when,JSONObject o){long s=o.optLong("startTimeMs");List<JSONObject> l=when.get(s);if(l==null)when.put(s,l=new java.util.ArrayList<>());l.add(o);}
+    private static JSONObject twin(TreeMap<Long,List<JSONObject>> when,JSONObject o){
         long s=o.optLong("startTimeMs"),e=o.optLong("endTimeMs");if(s<=0)return null;
-        for(Map.Entry<String,JSONObject> x:have.entrySet()){JSONObject m=x.getValue();if(!m.optBoolean("imported")&&!o.optBoolean("imported"))continue;
-            if(Math.abs(m.optLong("startTimeMs")-s)<120000&&Math.abs(m.optLong("endTimeMs")-e)<120000)return x.getKey();}
+        for(List<JSONObject> l:when.subMap(s-119999,true,s+119999,true).values())for(JSONObject m:l)if((m.optBoolean("imported")||o.optBoolean("imported"))&&Math.abs(m.optLong("endTimeMs")-e)<120000)return m;
         return null;
     }
     /**
@@ -189,8 +229,9 @@ final class Snapshot {
      */
     static SharedPreferences.Editor baseline(Context c){
         SharedPreferences.Editor e=sync(c).edit();
-        try{for(String[] k:new String[][]{{"kadamm_history","sessions"},{"kadamm_routes","routes"},{"kadamm_labs","reports"}}){
+        try{for(String[] k:new String[][]{{"kadamm_routes","routes"},{"kadamm_labs","reports"}}){
             JSONArray a=arr(p(c,k[0]).getString(k[1],"[]"));JSONObject b=new JSONObject();for(int i=0;i<a.length();i++){JSONObject o=a.optJSONObject(i);if(o!=null)b.put(o.optString("id"),o.toString().hashCode());}e.putString("base_"+k[1],b.toString());}
+            JSONArray a=Sessions.all(c);JSONObject b=new JSONObject();for(int i=0;i<a.length();i++){Sessions.Session s=(Sessions.Session)a.opt(i);b.put(s.optString("id"),s.hash);}e.putString("base_sessions",b.toString());
             e.putString("base_settings",encode(p(c,"kadamm_settings").getAll(),null).toString());}catch(Exception ignored){}
         return e;
     }

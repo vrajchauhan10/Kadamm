@@ -59,7 +59,7 @@ final class Trends {
     /** The last 20 walks' pace scores {day index, score}, oldest first. */
     static List<double[]> paceScores(Context c,JSONArray hist){
         List<double[]> out=new ArrayList<>();
-        for(int i=0;i<hist.length()&&out.size()<20;i++){JSONObject o=hist.optJSONObject(i);if(o==null||!DaySummary.counts(o))continue;SessionMetrics m=SessionMetrics.of(c,o);if(m.paceScore<0||m.vehicle)continue;out.add(0,new double[]{o.optLong("id"),m.paceScore});}
+        for(int i=0;i<hist.length()&&out.size()<20;i++){JSONObject o=hist.optJSONObject(i);if(o==null||!DaySummary.counts(o))continue;SessionMetrics m=SessionMetrics.brief(c,o);if(m.paceScore<0||m.vehicle)continue;out.add(0,new double[]{o.optLong("id"),m.paceScore});}
         return out;
     }
 

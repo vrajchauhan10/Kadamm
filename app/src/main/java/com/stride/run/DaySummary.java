@@ -23,13 +23,14 @@ final class DaySummary {
 
     static DaySummary of(Context c,JSONArray hist,String day){
         DaySummary d=new DaySummary();double cadSum=0,cadS=0;long longestS=0;
+        hist=DaySteps.on(c,hist,day);
         for(int i=0;i<hist.length();i++){
             JSONObject o=hist.optJSONObject(i);if(o==null||!day.equals(o.optString("day","")))continue;
             if(!counts(o)){d.skipped++;continue;}
             d.sessions++;if(o.optBoolean("auto",false))d.auto++;
             d.km+=o.optDouble("distanceKm",0);d.kcal+=o.optInt("calories",0);if(o.optBoolean("stepsAvailable",false))d.steps+=o.optLong("steps",0);
             long el=o.optLong("durationMs",0)/1000;d.elapsedS+=el;
-            SessionMetrics m=SessionMetrics.of(c,o);d.movingS+=m.movingS;d.effort+=m.effort;d.intensity+=m.intensityMin;
+            SessionMetrics m=SessionMetrics.brief(c,o);d.movingS+=m.movingS;d.effort+=m.effort;d.intensity+=m.intensityMin;
             if(m.cadenceAvg>0){cadSum+=m.cadenceAvg*m.movingS;cadS+=m.movingS;}
             if(el>longestS){longestS=el;d.longest=o.optString("time","");}
         }
