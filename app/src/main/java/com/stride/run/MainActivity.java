@@ -1163,7 +1163,7 @@ public class MainActivity extends Activity {
     private String appsFor(String key){JSONObject by=Vitals.all(this).optJSONObject("by");JSONArray a=by==null?null:by.optJSONArray(key);java.util.List<String> n=new java.util.ArrayList<>();
         for(int i=0;a!=null&&i<a.length();i++){String l=HealthSync.label(a.optString(i));if(!n.contains(l))n.add(l);}return n.isEmpty()?"phone":android.text.TextUtils.join(", ",n);}
     private int toneColor(String t){return "1".equals(t)?positive:"-1".equals(t)?warning:"-2".equals(t)?muted:ink;}
-    private String ago(long ms){long s=ms/1000;return s<60?s+" s ago":s<3600?(s/60)+" min ago":(s/3600)+" h ago";}
+    private String ago(long ms){long s=ms/1000;return s<60?s+" s ago":s<3600?(s/60)+" min ago":s<172800?(s/3600)+" h ago":(s/86400)+" days ago";}
     /** Latest blood pressure {sys, dia}: your own entry or Health Connect, whichever is newer (last 60 days). */
     private double[] bloodPressure(){
         JSONObject v=Vitals.all(this);java.util.TreeMap<String,Double> s=Vitals.series(v,"bpSys"),d=Vitals.series(v,"bpDia");String day=s.isEmpty()?"":s.lastKey();double[] out=s.isEmpty()?null:new double[]{s.lastEntry().getValue(),d.getOrDefault(day,0d)};
@@ -1871,9 +1871,13 @@ public class MainActivity extends Activity {
     /** Every source with its status and one-tap fix, the order they're trusted in, and what the last syncs did. */
     private void renderSources(){
         brand("YOUR DATA","Data sources","Where your figures come from, and which source counts first.");LinearLayout holder=col();content.addView(holder);String forPage=page;
-        holder.addView(withTop(tx("Reading…",13,muted,false),16));
-        SyncManager.report(this,o->{if(!forPage.equals(page)||holder.getParent()!=content)return;holder.removeAllViews();LinearLayout real=content;content=holder;try{drawSources(o);}finally{content=real;}});
+        // Drawn from the last report first, so a change on the page doesn't empty it and lose your place.
+        java.util.function.Consumer<JSONObject> draw=o->{if(!forPage.equals(page)||holder.getParent()!=content)return;holder.removeAllViews();LinearLayout real=content;content=holder;try{drawSources(o);}finally{content=real;}};
+        if(sourceReport!=null)draw.accept(sourceReport);else holder.addView(withTop(tx("Reading…",13,muted,false),16));
+        SyncManager.report(this,o->{sourceReport=o;draw.accept(o);});
     }
+    private JSONObject sourceReport;
+    private void redrawSources(){if(!"Sources".equals(page)||!resumed)return;int y=scroller.getScrollY();renderPageNow();scroller.post(()->scroller.scrollTo(0,y));}
     private void drawSources(JSONObject o){
         SharedPreferences hp=getSharedPreferences("kadamm_health",MODE_PRIVATE);JSONObject apps=o.optJSONObject("apps");if(apps==null)apps=new JSONObject();long now=System.currentTimeMillis();
         LinearLayout top=card();long at=hp.getLong("healthSyncedAt",0);String err=hp.getString("syncError",null),newest=null;long newestAt=0;
@@ -1881,7 +1885,7 @@ public class MainActivity extends Activity {
         top.addView(tx(err!=null?"The last sync didn't finish":at>0?"Synced "+ago(now-at):"Not synced yet",16,err!=null?warning:ink,true));
         top.addView(withTop(tx(err!=null?err+". Kadamm tries again by itself.":newest!=null?"Newest data: "+HealthSync.label(newest)+", "+ago(now-newestAt)+".":"No app has shared anything in the last 30 days.",12,muted,false),4));
         if(o.optInt("conflicts")>0)top.addView(withTop(tx(String.format(Locale.US,"Today %d times two or more sources reported the same 15 minutes; one was used each time.",o.optInt("conflicts")),12,muted,false),4));
-        Button sync=button("Sync now",lime,accentOn);LinearLayout.LayoutParams sp=lp(-1,46);sp.topMargin=dp(12);top.addView(sync,sp);sync.setOnClickListener(v->{sync.setText("Syncing…");sync.setEnabled(false);HealthSync.refresh(this,()->{if("Sources".equals(page)&&resumed)renderPageNow();});});
+        Button sync=button("Sync now",lime,accentOn);LinearLayout.LayoutParams sp=lp(-1,46);sp.topMargin=dp(12);top.addView(sync,sp);sync.setOnClickListener(v->{sync.setText("Syncing…");sync.setEnabled(false);HealthSync.refresh(this,this::redrawSources);});
         // One card per source: apps on this phone, then any other that shares.
         java.util.LinkedHashSet<String> list=new java.util.LinkedHashSet<>();for(String[] a:SOURCE_APPS)if(installed(a[0])||a[0].equals(SourceOrder.ZEPP)||apps.has(a[0]))list.add(a[0]);
         for(Pro.App a:Pro.healthApps(this))if(Pro.watchApp(a))list.add(a.pkg);for(java.util.Iterator<String> it=apps.keys();it.hasNext();)list.add(it.next());list.add(SourceOrder.PHONE);list.remove(getPackageName());
@@ -1898,12 +1902,12 @@ public class MainActivity extends Activity {
         Button hc=button("Open Health Connect",raised,ink);LinearLayout.LayoutParams hcp=lp(-1,46);hcp.topMargin=dp(12);g.addView(hc,hcp);hc.setOnClickListener(v->{if(!Pro.openAppPermissions(this,""))startActivity(new Intent(this,HealthConnectActivity.class));});
         JSONArray more=o.optJSONArray("more");if(more!=null&&more.length()>0){LinearLayout m=card();m.addView(tx("Also recorded",16,ink,true));for(int i=0;i<more.length();i++){JSONArray x=more.optJSONArray(i);double v=x.optDouble(1);breakdownRow(m,x.optString(0),String.format(Locale.US,v<100?"%.1f %s":"%,.0f %s",v,x.optString(2)),false,x.optString(3)+" · "+x.optString(4));}}
         // What the syncs did, for finding out why something is missing.
-        LinearLayout dc=card();TextView dt=tx(sourceDetails?"Sync details  ⌃":"Sync details  ⌄",14,lime,true);dt.setGravity(Gravity.CENTER_VERTICAL);dc.addView(dt,lp(-1,40));dt.setOnClickListener(v->{sourceDetails=!sourceDetails;renderPageNow();});
+        LinearLayout dc=card();TextView dt=tx(sourceDetails?"Sync details  ⌃":"Sync details  ⌄",14,lime,true);dt.setGravity(Gravity.CENTER_VERTICAL);dc.addView(dt,lp(-1,40));dt.setOnClickListener(v->{sourceDetails=!sourceDetails;redrawSources();});
         if(sourceDetails){SimpleDateFormat f=new SimpleDateFormat("d MMM, h:mm a",Locale.getDefault());JSONArray cu=o.optJSONArray("cursors"),lg=o.optJSONArray("log");
             for(int i=0;cu!=null&&i<cu.length();i++){JSONObject x=cu.optJSONObject(i);breakdownRow(dc,x.optString("metric")+(x.optString("source").equals("phone_sensor")?" (phone)":""),x.optString("state"),false,(x.optLong("at")>0?"Last read "+f.format(new Date(x.optLong("at"))):"Never read")+(x.optString("error").isEmpty()?"":" · "+x.optString("error")));}
             dc.addView(withTop(tx("LOG",10,muted,true),14));for(int i=0;lg!=null&&i<lg.length();i++){JSONArray x=lg.optJSONArray(i);dc.addView(withTop(tx(f.format(new Date(x.optLong(0)))+"  "+x.optString(2),11,"E".equals(x.optString(1))?warning:muted,false),4));}}
     }
-    private void saveOrder(String v){getSharedPreferences("kadamm_settings",MODE_PRIVATE).edit().putString("sourceOrder",v).apply();renderPageNow();HealthSync.refresh(this,()->{forgetTabs();if("Sources".equals(page)&&resumed)renderPageNow();});}
+    private void saveOrder(String v){getSharedPreferences("kadamm_settings",MODE_PRIVATE).edit().putString("sourceOrder",v).apply();redrawSources();HealthSync.refresh(this,()->{forgetTabs();redrawSources();});}
     private void sourceCard(String pkg,JSONObject got,long now){
         boolean phone=pkg.equals(SourceOrder.PHONE),here=phone?DaySteps.sensorPresent(this):installed(pkg);String name=HealthSync.label(pkg);Pro.App app=null;for(Pro.App a:Pro.healthApps(this))if(a.pkg.equals(pkg))app=a;
         if(pkg.equals(SourceOrder.ZEPP))name="Zepp (Amazfit watch)";if(app!=null&&name.equals(pkg.substring(pkg.lastIndexOf('.')+1)))name=app.label;
@@ -1914,6 +1918,7 @@ public class MainActivity extends Activity {
         else if(!getSharedPreferences("kadamm_health",MODE_PRIVATE).getBoolean("healthConnected",false)){state="Kadamm can't read Health Connect";col=warning;fix="Allow Kadamm";go=()->startActivity(new Intent(this,HealthConnectActivity.class));}
         else if(got==null){state="Allowed, nothing shared in 30 days";col=warning;Intent l=getPackageManager().getLaunchIntentForPackage(pkg);if(l!=null){fix="Open "+HealthSync.label(pkg);go=()->startActivity(l);}}
         else if(app!=null&&app.partly()){state="Sharing some measures";fix="Allow the rest";go=()->Pro.openAppPermissions(this,pkg);}
+        else if(!phone&&now-last>172800000L){state="Allowed, but nothing new";col=warning;Intent l=getPackageManager().getLaunchIntentForPackage(pkg);if(l!=null){fix="Open "+HealthSync.label(pkg)+" to sync it";go=()->startActivity(l);}}
         else state="Sharing";
         LinearLayout c=card();c.addView(tx(name,16,ink,true));c.addView(withTop(tx((col==muted?"○  ":"●  ")+state+(last>0&&!phone?" · newest "+ago(now-last):""),13,col,true),4));
         if(got!=null&&!phone){JSONArray m=got.optJSONArray("m");java.util.List<String> x=new java.util.ArrayList<>();for(int i=0;i<m.length();i++)x.add(m.optJSONArray(i).optString(0)+String.format(Locale.US," %,d",m.optJSONArray(i).optInt(1)));c.addView(withTop(tx("Records in 30 days: "+String.join(" · ",x),12,muted,false),6));}
