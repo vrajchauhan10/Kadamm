@@ -11,6 +11,10 @@ Glass redesign in Jetpack Compose.
 - New Home: steps in one big ring, the week as small rings, calories and distance, and today's goals, with your own sections below. The arrow after the week opens the new Week page, a chart with arrows to earlier weeks.
 - New Sleep page (menu, Home's Sleep tile and Body): a score in a ring, arrows and a calendar for other nights, one tip you can vote on, the stages through the night (touch to read a moment), what made the score, seven nights, and tonight's need. The score uses only what was measured: without stages or enough nights, those parts are left out.
 - Sleep times can be added for any night, not only the last one.
+- New Settings page (menu and Profile): theme, map colours, a "Reduce blur" switch that makes menus and pop-ups solid, and every other setting in one place.
+- Data sources redesigned: a card per app with its state and one-tap fix, opened for details, and the order changed by dragging a handle.
+- Permissions shows what's missing first, with a count, and now includes Nearby devices. Notifications, Auto-tracking, Step sources and the Health Connect screen use the same glass rows.
+- Choices in settings apply at once, without a "Confirm" question; switches that change what is counted still ask.
 - Older phones: fixed crashes when recording on Android 8 to 11, at start-up tasks on Android 8, and when making a replay video on Android 8 and 9.
 
 ## 12.0.0 (versionCode 86)

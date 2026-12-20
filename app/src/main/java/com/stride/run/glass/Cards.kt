@@ -125,9 +125,9 @@ fun Modifier.glassClick(label: String? = null, role: Role = Role.Button, enabled
             Image(painterResource(icon), null, Modifier.size(16.dp), colorFilter = ColorFilter.tint(p.metric(Tone.Steps))); Spacer(Modifier.width(6.dp)); GlassText(text, style = Type.small, maxLines = 1) } } }
 
 /** A settings capsule. The whole row is the button; [trailing] shows its state (a [UnitChip], a [GlassSwitch], a value). */
-@Composable fun GlassSettingsRow(@DrawableRes icon: Int, title: String, modifier: Modifier = Modifier, subtitle: String? = null, tone: Tone = Tone.Neutral, onClick: (() -> Unit)? = null, trailing: @Composable () -> Unit = {}) {
+@Composable fun GlassSettingsRow(@DrawableRes icon: Int, title: String, modifier: Modifier = Modifier, subtitle: String? = null, tone: Tone = Tone.Neutral, onClick: (() -> Unit)? = null, role: Role = Role.Button, trailing: @Composable () -> Unit = {}) {
     val p = LocalPalette.current
-    Row(modifier.fillMaxWidth().then(if (onClick != null) Modifier.glassClick(radius = Radius.row, onClick = onClick) else Modifier).cheapGlass(p, p.metric(tone), Radius.row).heightIn(min = 60.dp).padding(horizontal = Space.m, vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().then(if (onClick != null) Modifier.glassClick(role = role, radius = Radius.row, onClick = onClick) else Modifier).cheapGlass(p, p.metric(tone), Radius.row).heightIn(min = 60.dp).padding(horizontal = Space.m, vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
         MetricIcon(icon, tone); Column(Modifier.weight(1f).padding(horizontal = Space.m)) { GlassText(title, style = Type.label); if (subtitle != null) GlassText(subtitle, style = Type.small, color = p.textMuted) }; trailing()
     }
 }

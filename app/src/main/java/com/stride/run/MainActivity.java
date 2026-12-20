@@ -18,7 +18,16 @@ import com.stride.run.glass.ScoreLine;
 import com.stride.run.glass.SleepActions;
 import com.stride.run.glass.SleepDay;
 import com.stride.run.glass.SleepNight;
+import com.stride.run.glass.ReduceBlur;
+import com.stride.run.glass.SettingsForm;
+import com.stride.run.glass.SettingsPage;
 import com.stride.run.glass.SleepPage;
+import com.stride.run.glass.SourceFact;
+import com.stride.run.glass.SourceItem;
+import com.stride.run.glass.SourceLevel;
+import com.stride.run.glass.SourcesActions;
+import com.stride.run.glass.SourcesData;
+import com.stride.run.glass.SourcesPage;
 import com.stride.run.glass.Stage;
 import com.stride.run.glass.StageSpan;
 import com.stride.run.glass.SyncLook;
@@ -134,8 +143,8 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private boolean pullReady,pulling;
     /** At the top of a page with synced figures, dragging down syncs. Returns true while it has the gesture. */
     private boolean pullToSync(MotionEvent ev,int a,float dx,float dy){
-        if(a==MotionEvent.ACTION_DOWN){pulling=false;pullReady=PULL_PAGES.contains(page)&&scroller.getScrollY()==0&&authLayer==null&&(!glass.getMenuOpen())&&(liveLayer==null||liveLayer.getVisibility()!=View.VISIBLE)&&(mapLayer==null||mapLayer.getVisibility()!=View.VISIBLE);return false;}
-        if(!pullReady)return false;if(RouteView.gestureActive||ev.getPointerCount()>1){pullReady=false;return false;}
+        if(a==MotionEvent.ACTION_DOWN){pulling=false;SourcesPage.dragging=false;pullReady=PULL_PAGES.contains(page)&&scroller.getScrollY()==0&&authLayer==null&&(!glass.getMenuOpen())&&(liveLayer==null||liveLayer.getVisibility()!=View.VISIBLE)&&(mapLayer==null||mapLayer.getVisibility()!=View.VISIBLE);return false;}
+        if(!pullReady)return false;if(RouteView.gestureActive||SourcesPage.dragging||ev.getPointerCount()>1){pullReady=false;return false;}
         if(a==MotionEvent.ACTION_MOVE&&!pulling){
             if(dy<-dp(8)||Math.abs(dx)>dp(20)||scroller.getScrollY()>0){pullReady=false;return false;}
             if(dy<dp(24))return false;pulling=true;MotionEvent cancel=MotionEvent.obtain(ev);cancel.setAction(MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();
@@ -290,7 +299,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         drawerSection("DATA & DEVICES");
         drawerAction("Step sources & health","＋","Health",!DaySteps.hcSteps(this)?"Phone only":getSharedPreferences("kadamm_health",MODE_PRIVATE).getBoolean("healthConnected",false)?"Connected":"Set up");drawerAction("Connect your watch","watch","WatchSetup",watchData()?"Connected":null);drawerAction("Data sources","storage","Sources",getSharedPreferences("kadamm_health",MODE_PRIVATE).contains("syncError")?"Check":null);drawerAction("Import history","download","Import",null);drawerAction("Storage","storage","Storage",null);
         drawerSection("APP SETTINGS");
-        drawerAction("Permissions","gear","Permissions",null);drawerAction("Notifications","bell","Notifications",notificationsAllowed()?"On":"Off");drawerAction("Auto","run","Auto",AutoTrack.enabled(this)?"On":"Off");drawerAction("Share Kadamm","share","ShareApp","Send the app");
+        drawerAction("Settings","gear","Settings",null);drawerAction("Permissions","gear","Permissions",null);drawerAction("Notifications","bell","Notifications",notificationsAllowed()?"On":"Off");drawerAction("Auto","run","Auto",AutoTrack.enabled(this)?"On":"Off");drawerAction("Share Kadamm","share","ShareApp","Send the app");
         drawerSection("APPEARANCE");
         LinearLayout modes=row();drawerList.addView(modes,lp(-1,40));String selectedMode=getSharedPreferences("kadamm_settings",MODE_PRIVATE).getString("themeMode","system");
         for(String m:new String[]{"Light","Dark","System"}){boolean on=m.equalsIgnoreCase(selectedMode);Button b=button(m,on?lime:veil(),on?accentOn:ink);b.setTextSize(12);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-1,1);if(modes.getChildCount()>0)bp.leftMargin=dp(6);modes.addView(b,bp);
@@ -387,7 +396,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     }
     private void goBack(){String to=backStack.isEmpty()?("Detail".equals(page)?"History":"Today"):backStack.pop();Integer y=scrollMemory.get(to);restoreScroll=y==null?-1:y;goingBack=true;page=to;closeDrawer();renderPage();}
     private String backLabel(){String to=backStack.isEmpty()?("Detail".equals(page)?"History":"Today"):backStack.peek();return "DaySummary".equals(to)?"Day summary":"Import".equals(to)?"Import":"Sources".equals(to)?"Data sources":"Detail".equals(to)?"Session":"Auto".equals(to)?"Auto tracking":"Body".equals(to)?"Body":"Labs".equals(to)?"Lab results":"WatchSetup".equals(to)?"Watch":"LabEdit".equals(to)?"Lab result":"Today".equals(to)?"Home":"Week".equals(to)?"Your week":to;}
-    private void renderPageInner(){trackBack();if(!"Sleep".equals(page))sleepFrom=null;if(!"Sessions".equals(page)&&!"Detail".equals(page)&&!"DaySummary".equals(page))recentDays=7;if(replayAnim!=null){replayAnim.cancel();replayAnim=null;}if(!page.equals(renderedPage)&&scroller!=null)scroller.scrollTo(0,0);renderedPage=page;content.removeAllViews();showDock();if(page.equals("Today"))renderToday();else if(page.equals("History"))renderHistory();else if(page.equals("Profile"))renderProfile();else if(page.equals("Goals"))renderGoals();else if(page.equals("Health"))renderHealth();else if(page.equals("Routes"))renderRoutes();else if(page.equals("Notifications"))renderNotifications();else if(page.equals("Reports"))renderReports();else if(page.equals("Achievements"))renderAchievements();else if(page.equals("Permissions"))renderPermissions();else if(page.equals("Auto"))renderAutoTracking();else if(page.equals("Storage"))renderStorage();else if(page.equals("Places"))renderPlaces();else if(page.equals("Sessions"))renderSessions();else if(page.equals("DaySummary"))renderDaySummary();else if(page.equals("Trainer"))renderTrainer();else if(page.equals("Import"))renderImport();else if(page.equals("Body"))renderBody();else if(page.equals("Labs"))renderLabs();else if(page.equals("WatchSetup"))renderWatchSetup();else if(page.equals("Sources"))renderSources();else if(page.equals("LabEdit"))renderLabEdit();else if(page.equals("Wraps"))renderWraps();else if(page.equals("Week"))renderWeek();else if(page.equals("Sleep"))renderSleep();else renderDetail(lastSession);if(content.getChildCount()>0)signatureAtEnd();}
+    private void renderPageInner(){trackBack();if(!"Sleep".equals(page))sleepFrom=null;if(!"Sessions".equals(page)&&!"Detail".equals(page)&&!"DaySummary".equals(page))recentDays=7;if(replayAnim!=null){replayAnim.cancel();replayAnim=null;}if(!page.equals(renderedPage)&&scroller!=null)scroller.scrollTo(0,0);renderedPage=page;content.removeAllViews();showDock();if(page.equals("Today"))renderToday();else if(page.equals("History"))renderHistory();else if(page.equals("Profile"))renderProfile();else if(page.equals("Goals"))renderGoals();else if(page.equals("Health"))renderHealth();else if(page.equals("Routes"))renderRoutes();else if(page.equals("Notifications"))renderForm("SETTINGS","Notifications");else if(page.equals("Reports"))renderReports();else if(page.equals("Achievements"))renderAchievements();else if(page.equals("Permissions"))renderForm("SETTINGS","Permissions");else if(page.equals("Settings"))renderForm("KADAMM","Settings");else if(page.equals("Auto"))renderForm("SETTINGS","Auto-tracking");else if(page.equals("Storage"))renderStorage();else if(page.equals("Places"))renderPlaces();else if(page.equals("Sessions"))renderSessions();else if(page.equals("DaySummary"))renderDaySummary();else if(page.equals("Trainer"))renderTrainer();else if(page.equals("Import"))renderImport();else if(page.equals("Body"))renderBody();else if(page.equals("Labs"))renderLabs();else if(page.equals("WatchSetup"))renderWatchSetup();else if(page.equals("Sources"))renderSources();else if(page.equals("LabEdit"))renderLabEdit();else if(page.equals("Wraps"))renderWraps();else if(page.equals("Week"))renderWeek();else if(page.equals("Sleep"))renderSleep();else renderDetail(lastSession);if(content.getChildCount()>0)signatureAtEnd();}
     private void brand(String eyebrow,String headline,String sub){LinearLayout brand=row();content.addView(brand,lp(-1,48));LinearLayout.LayoutParams bbp=lp(-2,48);bbp.leftMargin=-dp(8);brand.addView(brandButton(),bbp);if(tabIndex(page)<0){brand.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));boolean narrowBack=getResources().getConfiguration().screenWidthDp<400;TextView bk=tx(narrowBack?"‹":"‹  "+backLabel(),narrowBack?20:13,ink,true);bk.setGravity(Gravity.CENTER);bk.setPadding(narrowBack?0:dp(14),0,narrowBack?0:dp(16),narrowBack?dp(2):0);bk.setBackground(rippleOn(raised,18));bk.setContentDescription("Back to "+backLabel());bk.setOnClickListener(v->goBack());brand.addView(bk,narrowBack?lp(40,40):lp(-2,36));}TextView e=tx(eyebrow.toUpperCase(Locale.US),10,muted,true);LinearLayout.LayoutParams ep=lp(-1,25);ep.topMargin=dp(8);content.addView(e,ep);TextView h=tx(headline,29,ink,true);content.addView(h);if(sub!=null){TextView s=tx(sub,13,muted,false);LinearLayout.LayoutParams sp=lp(-1,-2);sp.topMargin=dp(5);sp.bottomMargin=dp(16);content.addView(s,sp);}else content.addView(new View(this),lp(-1,8));}
     private LinearLayout card(){LinearLayout c=col();c.setPadding(dp(16),dp(16),dp(16),dp(16));c.setBackground(panelShape(16));LinearLayout.LayoutParams p=lp(-1,-2);p.topMargin=dp(12);content.addView(c,p);return c;}
     private GlassDrawable glass(int radius,Tone t){return new GlassDrawable(darkTheme,dp(radius+8),getResources().getDisplayMetrics().density,t);}
@@ -641,44 +650,31 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private long durationByType(JSONArray h,String day,String type){long n=0;String key=type.toLowerCase(Locale.US)+"DurationMs";for(int i=0;i<h.length();i++){JSONObject s=h.optJSONObject(i);if(s!=null&&dateKey(s).equals(day)){if(s.has(key))n+=s.optLong(key);else if(type.equals(s.optString("type","Walk")))n+=s.optLong("durationMs");}}if(day.equals(todayKey())&&prefs.getBoolean("active",false))n+=prefs.getLong(key,0);return n;}
     private long durationOn(JSONArray h,String day){long n=0;for(int i=0;i<h.length();i++){JSONObject s=h.optJSONObject(i);if(s!=null&&dateKey(s).equals(day))n+=s.optLong("durationMs",0);}return n;}
     private void showSessionCountPopup(View anchor,Calendar date,int count){LinearLayout bubble=col();bubble.setPadding(dp(14),dp(10),dp(14),dp(10));bubble.setBackground(panelShape(14));String label=isSameDate(date,Calendar.getInstance())?"TODAY'S SESSIONS":new SimpleDateFormat("EEE, d MMM",Locale.getDefault()).format(date.getTime()).toUpperCase(Locale.getDefault());bubble.addView(tx(label,9,muted,true));TextView amount=tx(count+" "+(count==1?"session":"sessions"),16,ink,true);LinearLayout.LayoutParams ap=lp(-1,26);ap.topMargin=dp(2);bubble.addView(amount,ap);PopupWindow popup=new PopupWindow(bubble,dp(160),dp(62),true);popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));popup.setElevation(dp(10));popup.setOutsideTouchable(true);popup.showAsDropDown(anchor,0,-dp(70),Gravity.CENTER_HORIZONTAL);}
-    private void renderHealth(){
-        brand("STEP SOURCES","Your daily steps","Kadamm counts with this phone on its own. Health Connect is an optional extra.");
-        boolean present=DaySteps.sensorPresent(this),allowed=DaySteps.permitted(this);long since=DaySteps.startedAt(this);
-        LinearLayout ph=card();ph.addView(tx("Phone step sensor",16,ink,true));
-        TextView state=tx(!present?"○  Not available on this phone":allowed?"●  Counting all day":"○  Permission needed",14,present&&allowed?positive:warning,true);LinearLayout.LayoutParams sp=lp(-1,-2);sp.topMargin=dp(6);ph.addView(state,sp);
-        if(present&&allowed){
-            String from=since<=0?"":" · counting since "+new SimpleDateFormat(DaySteps.key(since).equals(todayKey())?"h:mm a":"d MMM",Locale.getDefault()).format(new Date(since));
-            ph.addView(tx(String.format(Locale.US,"%,d steps today",DaySteps.phoneOn(this,todayKey()))+from,12,muted,false));
-                    }else if(present){
-            ph.addView(tx("Android needs your permission for Physical activity before Kadamm can read the step sensor.",12,muted,false));
-            Button allow=button("Allow step counting",lime,accentOn);LinearLayout.LayoutParams ap=lp(-1,46);ap.topMargin=dp(12);ph.addView(allow,ap);allow.setOnClickListener(v->requestStepPermission());
-        }else ph.addView(tx("This phone has no hardware step counter. Connect Health Connect below, or record sessions to count steps.",12,muted,false));
-
-        SharedPreferences hp=getSharedPreferences("kadamm_health",MODE_PRIVATE);boolean connected=hp.getBoolean("healthConnected",false);long imported=DaySteps.healthImportedToday(this);
-        String sync=hp.getLong("healthSyncedAt",0)>0?new SimpleDateFormat("d MMM, h:mm a",Locale.getDefault()).format(new Date(hp.getLong("healthSyncedAt",0))):"Never";
-        StringBuilder srcB=new StringBuilder();for(String pkg:hp.getString("healthSources","").split(",")){if(pkg.trim().isEmpty())continue;String l=HealthSync.label(pkg.trim());if(srcB.indexOf(l)<0){if(srcB.length()>0)srcB.append(", ");srcB.append(l);}}String sources=srcB.toString();
-        LinearLayout c=card();c.addView(tx("Health Connect",16,ink,true));
-        TextView hs=tx(connected?"●  Connected":"○  Not connected",14,connected?positive:muted,true);LinearLayout.LayoutParams hsp=lp(-1,-2);hsp.topMargin=dp(6);c.addView(hs,hsp);
-        if(connected){
-            c.addView(tx(!DaySteps.hcSteps(this)?"Steps from Health Connect are off: today uses this phone and your sessions. Heart rate, sleep and the rest still come in.":imported>0?String.format(Locale.US,"%,d steps shared today",imported)+(sources.isEmpty()?"":" · from "+sources):"No steps shared today yet",12,muted,false));
-            c.addView(tx("Last sync: "+sync,12,muted,false));
-            if(imported==0)c.addView(tx("No steps shared yet. In your watch's or health app, turn on sharing to Health Connect.",11,warning,false));
-        }else c.addView(tx("Adds data from your watch's app, Google Fit and other health apps, and fills in 30 past days.",12,muted,false));
-        settingSwitch(c,"Use Health Connect steps","Adds steps from your watch and health apps. Turn off to count with this phone only; useful when another app counts steps while you ride.","hcSteps",true,
-            "Stop using Health Connect steps?","Kadamm will count only with this phone's step sensor and your sessions. Steps from other apps, including any counted in a vehicle, won't be added, and minute-by-minute charts will use Kadamm's own data. You can turn it back on any time.",
-            "Use Health Connect steps?","Kadamm will add steps from your watch and health apps, each 15 minutes from one source, so nothing is counted twice.",()->refreshHealth(true));
-        settingSwitch(ph,"Leave out steps in vehicles","Steps the phone counts from road vibration in a car, bus, train or on a bike are left out of your day. Walking still counts, even during a trip.","skipVehicleSteps",true,
+    private SettingsForm healthForm(){
+        SettingsForm f=new SettingsForm("Health");boolean present=DaySteps.sensorPresent(this),allowed=DaySteps.permitted(this);long since=DaySteps.startedAt(this);SharedPreferences hp=getSharedPreferences("kadamm_health",MODE_PRIVATE);boolean connected=hp.getBoolean("healthConnected",false);long imported=DaySteps.healthImportedToday(this),at=hp.getLong("healthSyncedAt",0);
+        f.section("This phone");
+        if(!present)f.fact(R.drawable.ic_walk,Tone.Neutral,"Phone step sensor","This phone has no step counter. Connect Health Connect below, or record sessions to count steps.","None",false);
+        else if(!allowed)f.need(R.drawable.ic_walk,Tone.Steps,"Phone step sensor","Android needs your permission for Physical activity before Kadamm can read it.","Allow step counting",this::requestStepPermission);
+        else f.fact(R.drawable.ic_walk,Tone.Steps,"Phone step sensor",String.format(Locale.US,"%,d steps today",DaySteps.phoneOn(this,todayKey()))+(since<=0?"":" · counting since "+new SimpleDateFormat(DaySteps.key(since).equals(todayKey())?"h:mm a":"d MMM",Locale.getDefault()).format(new Date(since))),"Counting",true);
+        asked(f,R.drawable.ic_run,Tone.Steps,"Leave out steps in vehicles","Steps counted from road vibration in a car, bus, train or on a bike. Walking still counts, even during a trip.","skipVehicleSteps",
             "Count steps in vehicles?","Steps the phone counts while you ride will count toward your goal again.","Leave out steps in vehicles?","Steps counted while Android sees you in a vehicle or on a bike, slower than walking pace, are left out.",()->{VehicleSteps.recompute(this);forgetTabs();});
-        settingSwitch(c,"Heart rate from a watch","Reads heart rate a watch writes to Health Connect for each session: zones and a more exact effort.","hcHeart",true,
-            "Stop reading heart rate?","New sessions won't get heart rate from your watch. Heart rate already saved stays.",
-            "Read heart rate?","Kadamm will read heart rate for your sessions from Health Connect, about 30 minutes after each one ends.",null);
-        Button open=button(connected?"Health Connect permissions":"Connect Health Connect",connected?raised:lime,connected?ink:accentOn);LinearLayout.LayoutParams bp=lp(-1,46);bp.topMargin=dp(12);c.addView(open,bp);
-        Button imp=button("Import past walks and steps",raised,ink);LinearLayout.LayoutParams ip=lp(-1,46);ip.topMargin=dp(8);c.addView(imp,ip);imp.setOnClickListener(v->navigate("Import"));
-        open.setOnClickListener(v->{try{startActivity(new Intent(this,HealthConnectActivity.class));}catch(Exception e){toast("Health Connect could not be opened");}});
-
-        Button srcs=button("Data sources and their order",raised,ink);LinearLayout.LayoutParams srp=lp(-1,46);srp.topMargin=dp(8);c.addView(srcs,srp);srcs.setOnClickListener(v->navigate("Sources"));
-        LinearLayout n=card();n.addView(tx("How today's total is worked out",15,ink,true));stepBreakdown(n);
+        f.section("Health Connect","Optional: your watch's app, Google Fit and other health apps share their data through it.");Runnable open=()->{try{startActivity(new Intent(this,HealthConnectActivity.class));}catch(Exception e){toast("Health Connect could not be opened");}};
+        if(connected){String names=String.join(", ",new java.util.LinkedHashSet<>(sourceNames(hp)));
+            f.go(R.drawable.ic_heart,Tone.Heart,"Health Connect",(!DaySteps.hcSteps(this)?"Steps are off; heart rate, sleep and the rest still come in":imported>0?String.format(Locale.US,"%,d steps shared today",imported)+(names.isEmpty()?"":" · "+names):"No steps shared today yet")+(at>0?" · synced "+new SimpleDateFormat("d MMM, h:mm a",Locale.getDefault()).format(new Date(at)):""),"Connected",open);
+            if(imported==0&&DaySteps.hcSteps(this))f.note("In your watch's or health app, turn on sharing to Health Connect.",true);
+        }else f.need(R.drawable.ic_heart,Tone.Heart,"Health Connect","Adds data from your watch and health apps, and fills in 30 past days.","Connect Health Connect",open);
+        f.toggle(R.drawable.ic_walk,Tone.Goals,"Steps from other apps","Turn off to count with this phone only; useful when another app counts steps while you ride.",DaySteps.hcSteps(this),v->useOtherSteps(v,()->{if("Health".equals(page))renderPageNow();}));
+        asked(f,R.drawable.ic_heart,Tone.Heart,"Heart rate from a watch","Read for each session: zones and a more exact effort.","hcHeart",
+            "Stop reading heart rate?","New sessions won't get heart rate from your watch. Heart rate already saved stays.","Read heart rate?","Kadamm will read heart rate for your sessions from Health Connect, about 30 minutes after each one ends.",null);
+        return f.go(R.drawable.ic_layers,Tone.Steps,"Data sources","Each app's status, and which counts first",null,()->navigate("Sources")).go(R.drawable.ic_download,Tone.Water,"Import history","Past walks and steps",null,()->navigate("Import")).section("How today's total is worked out");
     }
+    private java.util.List<String> sourceNames(SharedPreferences hp){java.util.List<String> x=new java.util.ArrayList<>();for(String p:hp.getString("healthSources","").split(","))if(!p.trim().isEmpty())x.add(HealthSync.label(p.trim()));return x;}
+    /** A switch that explains what changes before it does. */
+    private void asked(SettingsForm f,int icon,Tone tone,String title,String sub,String key,String offTitle,String offMsg,String onTitle,String onMsg,Runnable after){
+        SharedPreferences s=getSharedPreferences("kadamm_settings",MODE_PRIVATE);
+        f.toggle(icon,tone,title,sub,s.getBoolean(key,true),v->confirmChange(v?onTitle:offTitle,v?onMsg:offMsg,()->{s.edit().putBoolean(key,v).apply();if(after!=null)after.run();renderPageNow();},null));
+    }
+    private void renderHealth(){renderForm("YOUR STEPS","Step sources");LinearLayout n=card();stepBreakdown(n);}
     private void renderGoals(){
         brand("PERSONALISE","Goals & targets","Past days keep the results they earned.");
         SharedPreferences st=getSharedPreferences("kadamm_settings",MODE_PRIVATE);JSONArray h=history();
@@ -726,16 +722,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     }
     private void paintPending(Button[] buttons,int[] presets,int now,int color){for(int i=0;i<presets.length;i++){if(buttons[i]==null)continue;boolean on=presets[i]==now;buttons[i].setTextColor(on?(accentOn):ink);buttons[i].setBackground(ripple(shape(on?color:raised,18)));}}
     /** A labelled switch for an on/off setting; flipping it asks to confirm and puts it back if you cancel. */
-    private void settingSwitch(LinearLayout parent,String title,String sub,String key,boolean def,String offTitle,String offMsg,String onTitle,String onMsg,Runnable after){
-        SharedPreferences st=getSharedPreferences("kadamm_settings",MODE_PRIVATE);
-        View div=new View(this);div.setBackgroundColor(line);LinearLayout.LayoutParams dp1=lp(-1,1);dp1.topMargin=dp(12);parent.addView(div,dp1);
-        LinearLayout r=row();r.setPadding(0,dp(10),0,0);parent.addView(r,lp(-1,-2));LinearLayout l=col();r.addView(l,new LinearLayout.LayoutParams(0,-2,1));
-        l.addView(tx(title,14,ink,true));l.addView(tx(sub,11,muted,false));
-        android.widget.Switch sw=new android.widget.Switch(this);sw.setChecked(st.getBoolean(key,def));sw.setThumbTintList(switchTint());LinearLayout.LayoutParams swp=lp(-2,-2);swp.leftMargin=dp(10);r.addView(sw,swp);
-        boolean[] quiet={false};
-        sw.setOnCheckedChangeListener((b,v)->{if(quiet[0])return;
-            confirmChange(v?onTitle:offTitle,v?onMsg:offMsg,()->{st.edit().putBoolean(key,v).apply();if(after!=null)after.run();renderPageNow();},()->{quiet[0]=true;sw.setChecked(!v);quiet[0]=false;});});
-    }
     private void showHealthConnectInfo(){navigate("Health");}
     /** Every settings change is confirmed first, the way system settings do; Cancel leaves everything as it was. */
     private void confirmChange(String title,String message,Runnable apply,Runnable cancel){
@@ -789,7 +775,8 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         profileLink(g3,"Step sources & health",!DaySteps.hcSteps(this)?"Phone sensor only":hcOn?"Health Connect connected":"Health Connect not set up",R.drawable.ic_heart,green(),()->navigate("Health"));
         profileLink(g3,"Connect your watch",watchData()?"Watch data arriving":"Step by step",R.drawable.ic_timer,teal(),()->navigate("WatchSetup"));
         LinearLayout g4=linkGroup("APP SETTINGS");
-        profileLink(g4,"Permissions","Location, steps, battery",R.drawable.ic_settings,indigo(),()->navigate("Permissions"));
+        profileLink(g4,"Settings","Theme, blur and everything else",R.drawable.ic_settings,indigo(),()->navigate("Settings"));
+        profileLink(g4,"Permissions","Location, steps, battery",R.drawable.ic_shield,indigo(),()->navigate("Permissions"));
         profileLink(g4,"Notifications",notificationsAllowed()?"On":"Off",R.drawable.ic_bell,flame(),()->navigate("Notifications"));
         profileLink(g4,"Auto-tracking",AutoTrack.enabled(this)?"On":"Off",R.drawable.ic_run,green(),()->navigate("Auto"));
         profileLink(g4,"Share Kadamm","Send the app to a friend",R.drawable.ic_share,lime,this::shareApp);
@@ -1927,65 +1914,63 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     }
     // ---- Data sources ----
     private static final String[][] SOURCE_APPS={{SourceOrder.ZEPP,"Zepp (Amazfit)"},{SourceOrder.VIVO,"Vivo Health"},{"com.sec.android.app.shealth","Samsung Health"},{SourceOrder.FIT,"Google Fit"}};
-    private boolean sourceDetails;
     /** Every source with its status and one-tap fix, the order they're trusted in, and what the last syncs did. */
     private void renderSources(){
-        brand("YOUR DATA","Data sources","Where your figures come from, and which source counts first.");LinearLayout holder=col();content.addView(holder);String forPage=page;
-        // Drawn from the last report first, so a change on the page doesn't empty it and lose your place.
-        java.util.function.Consumer<JSONObject> draw=o->{if(!forPage.equals(page)||holder.getParent()!=content)return;holder.removeAllViews();LinearLayout real=content;content=holder;try{drawSources(o);}finally{content=real;}};
-        if(sourceReport!=null)draw.accept(sourceReport);else holder.addView(withTop(tx("Reading…",13,muted,false),16));
-        SyncManager.report(this,o->{sourceReport=o;draw.accept(o);});
+        if(sourcesPage==null)sourcesPage=new SourcesPage(this,new SourcesActions(){
+            @Override public void sync(){sourcesPage.setSyncing(true);syncAsked();HealthSync.refresh(MainActivity.this,()->{sourcesPage.setSyncing(false);syncEnded();showSources();});}
+            @Override public void order(java.util.List<String> packages){saveOrder(String.join(",",packages));}
+            @Override public void resetOrder(){saveOrder("");}
+            @Override public void otherSteps(boolean on){useOtherSteps(on,MainActivity.this::showSources);}
+            @Override public void healthConnect(){if(!Pro.openAppPermissions(MainActivity.this,""))startActivity(new Intent(MainActivity.this,HealthConnectActivity.class));}
+        });
+        // Shown from the last report first, so coming back doesn't start empty.
+        brand("YOUR DATA","Data sources",null);sourcesPage.setDark(darkTheme);if(sourceReport!=null)sourcesPage.show(sourcesData(sourceReport));addGlass(sourcesPage.getView());showSources();
+    }
+    private SourcesPage sourcesPage;
+    /** Steps from Health Connect on or off, after explaining what changes. */
+    private void useOtherSteps(boolean on,Runnable shown){
+        confirmChange(on?"Use steps from other apps?":"Stop using steps from other apps?",on?"Kadamm will add steps from your watch and health apps, each 15 minutes from one source, so nothing is counted twice."
+            :"Kadamm will count only with this phone's step sensor and your sessions. Steps from other apps, including any counted in a vehicle, won't be added, and minute-by-minute charts will use Kadamm's own data. You can turn it back on any time.",
+            ()->{getSharedPreferences("kadamm_settings",MODE_PRIVATE).edit().putBoolean("hcSteps",on).apply();shown.run();HealthSync.refresh(this,()->{forgetTabs();shown.run();});},null);
     }
     private JSONObject sourceReport;
-    private void redrawSources(){if(!"Sources".equals(page)||!resumed)return;int y=scroller.getScrollY();renderPageNow();scroller.post(()->scroller.scrollTo(0,y));}
-    private void drawSources(JSONObject o){
-        SharedPreferences hp=getSharedPreferences("kadamm_health",MODE_PRIVATE);JSONObject apps=o.optJSONObject("apps");if(apps==null)apps=new JSONObject();long now=System.currentTimeMillis();
-        LinearLayout top=card();long at=hp.getLong("healthSyncedAt",0);String err=hp.getString("syncError",null),newest=null;long newestAt=0;
+    private void showSources(){SyncManager.report(this,o->{sourceReport=o;if("Sources".equals(page)&&sourcesPage!=null)sourcesPage.show(sourcesData(o));});}
+    private SourcesData sourcesData(JSONObject o){
+        SharedPreferences hp=getSharedPreferences("kadamm_health",MODE_PRIVATE),st=getSharedPreferences("kadamm_settings",MODE_PRIVATE);JSONObject apps=o.optJSONObject("apps");if(apps==null)apps=new JSONObject();long now=System.currentTimeMillis();
+        long at=hp.getLong("healthSyncedAt",0);String err=hp.getString("syncError",null),newest=null;long newestAt=0;
         for(java.util.Iterator<String> it=apps.keys();it.hasNext();){String k=it.next();long l=Math.min(now,apps.optJSONObject(k).optLong("last"));if(!k.equals(SourceOrder.PHONE)&&l>newestAt){newestAt=l;newest=k;}}
-        top.addView(tx(err!=null?"The last sync didn't finish":at>0?"Synced "+ago(now-at):"Not synced yet",16,err!=null?warning:ink,true));
-        top.addView(withTop(tx(err!=null?err+". Kadamm tries again by itself.":newest!=null?"Newest data: "+HealthSync.label(newest)+", "+ago(now-newestAt)+".":"No app has shared anything in the last 30 days.",12,muted,false),4));
-        if(o.optInt("conflicts")>0)top.addView(withTop(tx(String.format(Locale.US,"Today %d times two or more sources reported the same 15 minutes; one was used each time.",o.optInt("conflicts")),12,muted,false),4));
-        Button sync=button("Sync now",lime,accentOn);LinearLayout.LayoutParams sp=lp(-1,46);sp.topMargin=dp(12);top.addView(sync,sp);sync.setOnClickListener(v->{sync.setText("Syncing…");sync.setEnabled(false);syncAsked();HealthSync.refresh(this,()->{syncEnded();redrawSources();});});
-        // One card per source: apps on this phone, then any other that shares.
+        java.util.List<String> text=new java.util.ArrayList<>();text.add(err!=null?err+". Kadamm tries again by itself.":newest!=null?"Newest data: "+HealthSync.label(newest)+", "+ago(now-newestAt)+".":"No app has shared anything in the last 30 days.");
+        if(o.optInt("conflicts")>0)text.add(String.format(Locale.US,"Today %d times two or more sources reported the same 15 minutes; one was used each time.",o.optInt("conflicts")));
+        // Apps on this phone first, then any other that shares.
         java.util.LinkedHashSet<String> list=new java.util.LinkedHashSet<>();for(String[] a:SOURCE_APPS)if(installed(a[0])||a[0].equals(SourceOrder.ZEPP)||apps.has(a[0]))list.add(a[0]);
         for(Pro.App a:Pro.healthApps(this))if(Pro.watchApp(a))list.add(a.pkg);for(java.util.Iterator<String> it=apps.keys();it.hasNext();)list.add(it.next());list.add(SourceOrder.PHONE);list.remove(getPackageName());
-        for(String pkg:list)sourceCard(pkg,apps.optJSONObject(pkg),now);
-        // Order
-        LinearLayout oc=card();oc.addView(tx("Which source counts first",16,ink,true));oc.addView(withTop(tx("When two sources report the same time, the higher one is used. Lower ones fill the times it has nothing for. By default a watch comes first and Google Fit, which repeats other apps, last.",12,muted,false),4));
-        if(!DaySteps.hcSteps(this)){oc.addView(withTop(tx("Steps from other apps are off, so steps use only this phone's sensor. The order still applies to everything else.",12,warning,false),8));
-            Button on=button("Use steps from other apps too",raised,ink);LinearLayout.LayoutParams op=lp(-1,44);op.topMargin=dp(10);oc.addView(on,op);on.setOnClickListener(v->{getSharedPreferences("kadamm_settings",MODE_PRIVATE).edit().putBoolean("hcSteps",true).apply();redrawSources();HealthSync.refresh(this,()->{forgetTabs();redrawSources();});});}
-        SharedPreferences st=getSharedPreferences("kadamm_settings",MODE_PRIVATE);String chosen=st.getString("sourceOrder","");SourceOrder order=SyncEngine.Companion.order(chosen);java.util.List<String> sorted=new java.util.ArrayList<>(list);sorted.sort((x,y)->Integer.compare(order.rank(x),order.rank(y)));
-        for(int i=0;i<sorted.size();i++){final int at0=i;String name=HealthSync.label(sorted.get(i));LinearLayout r=row();LinearLayout.LayoutParams rp=lp(-1,48);rp.topMargin=dp(6);oc.addView(r,rp);r.addView(tx((i+1)+".  "+name,14,ink,false),new LinearLayout.LayoutParams(0,-2,1));
-            for(int d=-1;d<=1;d+=2){final int to=i+d;Button b=button(d<0?"↑":"↓",raised,to<0||to>=sorted.size()?muted:ink);b.setContentDescription("Move "+name+(d<0?" up":" down"));b.setEnabled(to>=0&&to<sorted.size());LinearLayout.LayoutParams bp=lp(48,44);bp.leftMargin=dp(6);r.addView(b,bp);
-                b.setOnClickListener(v->{java.util.Collections.swap(sorted,at0,to);saveOrder(String.join(",",sorted));});}}
-        if(!chosen.isEmpty()){TextView reset=tx("Back to the default order",13,lime,true);reset.setGravity(Gravity.CENTER_VERTICAL);oc.addView(reset,lp(-1,44));reset.setOnClickListener(v->saveOrder(""));}
-        // Guide
-        LinearLayout g=card();g.addView(tx("Turn on sharing",16,ink,true));g.addView(withTop(tx("Amazfit: in Zepp, open Profile › 3rd-party account linking (or Add accounts) › Health Connect and allow everything you want here. Open Zepp near the watch so it syncs.\n\nVivo Health: in Health Connect, open App permissions › Vivo Health (shown as Origin Health on some phones) and choose Allow all.\n\nGoogle Fit isn't needed: it repeats what these apps already share.",12,ink,false),6));
-        Button hc=button("Open Health Connect",raised,ink);LinearLayout.LayoutParams hcp=lp(-1,46);hcp.topMargin=dp(12);g.addView(hc,hcp);hc.setOnClickListener(v->{if(!Pro.openAppPermissions(this,""))startActivity(new Intent(this,HealthConnectActivity.class));});
-        JSONArray more=o.optJSONArray("more");if(more!=null&&more.length()>0){LinearLayout m=card();m.addView(tx("Also recorded",16,ink,true));for(int i=0;i<more.length();i++){JSONArray x=more.optJSONArray(i);double v=x.optDouble(1);breakdownRow(m,x.optString(0),String.format(Locale.US,v<100?"%.1f %s":"%,.0f %s",v,x.optString(2)),false,x.optString(3)+" · "+x.optString(4));}}
-        // What the syncs did, for finding out why something is missing.
-        LinearLayout dc=card();TextView dt=tx(sourceDetails?"Sync details  ⌃":"Sync details  ⌄",14,lime,true);dt.setGravity(Gravity.CENTER_VERTICAL);dc.addView(dt,lp(-1,40));dt.setOnClickListener(v->{sourceDetails=!sourceDetails;redrawSources();});
-        if(sourceDetails){SimpleDateFormat f=new SimpleDateFormat("d MMM, h:mm a",Locale.getDefault());JSONArray cu=o.optJSONArray("cursors"),lg=o.optJSONArray("log");
-            for(int i=0;cu!=null&&i<cu.length();i++){JSONObject x=cu.optJSONObject(i);breakdownRow(dc,x.optString("metric")+(x.optString("source").equals("phone_sensor")?" (phone)":""),x.optString("state"),false,(x.optLong("at")>0?"Last read "+f.format(new Date(x.optLong("at"))):"Never read")+(x.optString("error").isEmpty()?"":" · "+x.optString("error")));}
-            dc.addView(withTop(tx("LOG",10,muted,true),14));for(int i=0;lg!=null&&i<lg.length();i++){JSONArray x=lg.optJSONArray(i);dc.addView(withTop(tx(f.format(new Date(x.optLong(0)))+"  "+x.optString(2),11,"E".equals(x.optString(1))?warning:muted,false),4));}}
+        java.util.List<SourceItem> items=new java.util.ArrayList<>();for(String pkg:list)items.add(sourceItem(pkg,apps.optJSONObject(pkg),now));
+        String chosen=st.getString("sourceOrder","");SourceOrder order=SyncEngine.Companion.order(chosen);java.util.List<String> sorted=new java.util.ArrayList<>(list);sorted.sort((x,y)->Integer.compare(order.rank(x),order.rank(y)));
+        java.util.List<kotlin.Pair<String,String>> names=new java.util.ArrayList<>();for(String p:sorted)names.add(new kotlin.Pair<>(p,HealthSync.label(p)));
+        java.util.List<SourceFact> more=new java.util.ArrayList<>(),cursors=new java.util.ArrayList<>();java.util.List<kotlin.Pair<String,Boolean>> log=new java.util.ArrayList<>();JSONArray mo=o.optJSONArray("more"),cu=o.optJSONArray("cursors"),lg=o.optJSONArray("log");SimpleDateFormat f=new SimpleDateFormat("d MMM, h:mm a",Locale.getDefault());
+        for(int i=0;mo!=null&&i<mo.length();i++){JSONArray x=mo.optJSONArray(i);double v=x.optDouble(1);more.add(new SourceFact(x.optString(0),String.format(Locale.US,v<100?"%.1f %s":"%,.0f %s",v,x.optString(2)),x.optString(3)+" · "+x.optString(4)));}
+        for(int i=0;cu!=null&&i<cu.length();i++){JSONObject x=cu.optJSONObject(i);cursors.add(new SourceFact(x.optString("metric")+(x.optString("source").equals("phone_sensor")?" (phone)":""),x.optString("state"),(x.optLong("at")>0?"Last read "+f.format(new Date(x.optLong("at"))):"Never read")+(x.optString("error").isEmpty()?"":" · "+x.optString("error"))));}
+        for(int i=0;lg!=null&&i<lg.length();i++){JSONArray x=lg.optJSONArray(i);log.add(new kotlin.Pair<>(f.format(new Date(x.optLong(0)))+"  "+x.optString(2),"E".equals(x.optString(1))));}
+        return new SourcesData(err!=null?"The last sync didn't finish":at>0?"Synced "+ago(now-at):"Not synced yet",text,err!=null,items,names,!chosen.isEmpty(),DaySteps.hcSteps(this),more,cursors,log);
     }
-    private void saveOrder(String v){getSharedPreferences("kadamm_settings",MODE_PRIVATE).edit().putString("sourceOrder",v).apply();redrawSources();HealthSync.refresh(this,()->{forgetTabs();redrawSources();});}
-    private void sourceCard(String pkg,JSONObject got,long now){
+    private void saveOrder(String v){getSharedPreferences("kadamm_settings",MODE_PRIVATE).edit().putString("sourceOrder",v).apply();showSources();HealthSync.refresh(this,()->{forgetTabs();showSources();});}
+    private SourceItem sourceItem(String pkg,JSONObject got,long now){
         boolean phone=pkg.equals(SourceOrder.PHONE),here=phone?DaySteps.sensorPresent(this):installed(pkg);String name=HealthSync.label(pkg);Pro.App app=null;for(Pro.App a:Pro.healthApps(this))if(a.pkg.equals(pkg))app=a;
         if(pkg.equals(SourceOrder.ZEPP))name="Zepp (Amazfit watch)";if(app!=null&&name.equals(pkg.substring(pkg.lastIndexOf('.')+1)))name=app.label;
-        String state,fix=null;int col=positive;Runnable go=null;long last=got==null?0:Math.min(now,got.optLong("last"));
-        if(phone){boolean ok=DaySteps.ready(this);state=!here?"No step sensor on this phone":ok?"Counting":"Not allowed";col=ok?positive:warning;if(here&&!ok){fix="Allow step counting";go=this::requestStepPermission;}}
-        else if(!here&&got==null){state="Not installed on this phone";col=muted;fix="Get "+HealthSync.label(pkg);go=()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("market://details?id="+pkg)));}catch(Exception e){toast("Couldn't open the Play Store");}};}
-        else if(app!=null&&app.blocked()){state="Not allowed to share";col=warning;fix="Allow sharing";final String n=app.label;go=()->{if(Pro.openAppPermissions(this,pkg))toast("Find "+n+" and turn on Allow all");};}
-        else if(!getSharedPreferences("kadamm_health",MODE_PRIVATE).getBoolean("healthConnected",false)){state="Kadamm can't read Health Connect";col=warning;fix="Allow Kadamm";go=()->startActivity(new Intent(this,HealthConnectActivity.class));}
-        else if(got==null){state="Allowed, nothing shared in 30 days";col=warning;Intent l=getPackageManager().getLaunchIntentForPackage(pkg);if(l!=null){fix="Open "+HealthSync.label(pkg);go=()->startActivity(l);}}
+        String state,fix=null;SourceLevel level=SourceLevel.Good;Runnable go=null;long last=got==null?0:Math.min(now,got.optLong("last"));
+        if(phone){boolean ok=DaySteps.ready(this);state=!here?"No step sensor on this phone":ok?"Counting":"Not allowed";level=ok?SourceLevel.Good:SourceLevel.Warn;if(here&&!ok){fix="Allow step counting";go=this::requestStepPermission;}}
+        else if(!here&&got==null){state="Not installed on this phone";level=SourceLevel.Off;fix="Get "+HealthSync.label(pkg);go=()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("market://details?id="+pkg)));}catch(Exception e){toast("Couldn't open the Play Store");}};}
+        else if(app!=null&&app.blocked()){state="Not allowed to share";level=SourceLevel.Warn;fix="Allow sharing";final String n=app.label;go=()->{if(Pro.openAppPermissions(this,pkg))toast("Find "+n+" and turn on Allow all");};}
+        else if(!getSharedPreferences("kadamm_health",MODE_PRIVATE).getBoolean("healthConnected",false)){state="Kadamm can't read Health Connect";level=SourceLevel.Warn;fix="Allow Kadamm";go=()->startActivity(new Intent(this,HealthConnectActivity.class));}
+        else if(got==null){state="Allowed, nothing shared in 30 days";level=SourceLevel.Warn;Intent l=getPackageManager().getLaunchIntentForPackage(pkg);if(l!=null){fix="Open "+HealthSync.label(pkg);go=()->startActivity(l);}}
         else if(app!=null&&app.partly()){state="Sharing some measures";fix="Allow the rest";go=()->Pro.openAppPermissions(this,pkg);}
-        else if(!phone&&now-last>172800000L){state="Allowed, but nothing new";col=warning;Intent l=getPackageManager().getLaunchIntentForPackage(pkg);if(l!=null){fix="Open "+HealthSync.label(pkg)+" to sync it";go=()->startActivity(l);}}
+        else if(now-last>172800000L){state="Allowed, but nothing new";level=SourceLevel.Warn;Intent l=getPackageManager().getLaunchIntentForPackage(pkg);if(l!=null){fix="Open "+HealthSync.label(pkg)+" to sync it";go=()->startActivity(l);}}
         else state="Sharing";
-        LinearLayout c=card();c.addView(tx(name,16,ink,true));c.addView(withTop(tx((col==muted?"○  ":"●  ")+state+(last>0&&!phone?" · newest "+ago(now-last):""),13,col,true),4));
-        if(got!=null&&!phone){JSONArray m=got.optJSONArray("m");java.util.List<String> x=new java.util.ArrayList<>();for(int i=0;i<m.length();i++)x.add(m.optJSONArray(i).optString(0)+String.format(Locale.US," %,d",m.optJSONArray(i).optInt(1)));c.addView(withTop(tx("Records in 30 days: "+String.join(" · ",x),12,muted,false),6));}
-        if(app!=null&&!app.allowed.isEmpty()){java.util.List<String> no=new java.util.ArrayList<>();for(String[] r:Pro.READS)if(!app.wants.contains(r[0]))no.add(r[1]);if(!no.isEmpty())c.addView(withTop(tx("This app doesn't offer: "+String.join(", ",no)+".",12,muted,false),4));}
-        if(fix!=null){final Runnable g=go;Button b=button(fix,raised,ink);LinearLayout.LayoutParams bp=lp(-1,44);bp.topMargin=dp(12);c.addView(b,bp);b.setOnClickListener(v->g.run());}
+        if(last>0&&!phone)state+=" · newest "+ago(now-last);
+        java.util.List<String> more=new java.util.ArrayList<>();
+        if(got!=null&&!phone){JSONArray m=got.optJSONArray("m");java.util.List<String> x=new java.util.ArrayList<>();for(int i=0;i<m.length();i++)x.add(m.optJSONArray(i).optString(0)+String.format(Locale.US," %,d",m.optJSONArray(i).optInt(1)));if(!x.isEmpty())more.add("Records in 30 days: "+String.join(" · ",x));}
+        if(app!=null&&!app.allowed.isEmpty()){java.util.List<String> no=new java.util.ArrayList<>();for(String[] r:Pro.READS)if(!app.wants.contains(r[0]))no.add(r[1]);if(!no.isEmpty())more.add("This app doesn't offer: "+String.join(", ",no)+".");}
+        return new SourceItem(pkg,name,phone?R.drawable.ic_walk:app!=null&&Pro.watchApp(app)?R.drawable.ic_timer:R.drawable.ic_heart,level,state,more,fix,go);
     }
     private void sourceRow(LinearLayout parent,String name,String state,boolean ok,String how){
         LinearLayout r=col();r.setPadding(0,dp(10),0,dp(2));parent.addView(r);LinearLayout top=row();r.addView(top,lp(-1,-2));
@@ -2393,7 +2378,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));
     /** Vector icon for each symbol used across the app. */
     private int iconRes(String g){
         switch(g){
-            case "Goals":return R.drawable.ic_flag;case "Routes":return R.drawable.ic_place;case "Notifications":return R.drawable.ic_bell;case "Permissions":return R.drawable.ic_settings;case "Auto":return R.drawable.ic_run;case "Storage":return R.drawable.ic_storage;case "Reports":return R.drawable.ic_chart;case "Body":return R.drawable.ic_heart;case "Labs":return R.drawable.ic_lab;case "Achievements":return R.drawable.ic_trophy;case "Health":return R.drawable.ic_heart;case "Sources":return R.drawable.ic_storage;case "ShareApp":case "Wraps":return R.drawable.ic_share;case "sleep":case "Sleep":return R.drawable.ic_moon;case "Places":return R.drawable.ic_my_location;case "Trainer":return R.drawable.ic_bolt;case "Import":return R.drawable.ic_download;case "WatchSetup":return R.drawable.ic_timer;
+            case "Goals":return R.drawable.ic_flag;case "Routes":return R.drawable.ic_place;case "Notifications":return R.drawable.ic_bell;case "Permissions":return R.drawable.ic_shield;case "Settings":return R.drawable.ic_settings;case "Auto":return R.drawable.ic_run;case "Storage":return R.drawable.ic_storage;case "Reports":return R.drawable.ic_chart;case "Body":return R.drawable.ic_heart;case "Labs":return R.drawable.ic_lab;case "Achievements":return R.drawable.ic_trophy;case "Health":return R.drawable.ic_heart;case "Sources":return R.drawable.ic_layers;case "ShareApp":case "Wraps":return R.drawable.ic_share;case "sleep":case "Sleep":return R.drawable.ic_moon;case "Places":return R.drawable.ic_my_location;case "Trainer":return R.drawable.ic_bolt;case "Import":return R.drawable.ic_download;case "WatchSetup":return R.drawable.ic_timer;
             case "Today":case "◷home":return R.drawable.ic_home;case "History":case "▦":return R.drawable.ic_calendar;case "Profile":case "◉p":return R.drawable.ic_person;
             case "↗":return R.drawable.ic_place;case "⚡\uFE0E":return R.drawable.ic_flame;case "◷":return R.drawable.ic_timer;case "▶":return R.drawable.ic_walk;case "◉":return R.drawable.ic_walk;
             case "»":return R.drawable.ic_run;case "★":return R.drawable.ic_bolt;case "≈":return R.drawable.ic_chart;case "◎":return R.drawable.ic_flag;case "＋":return R.drawable.ic_heart;case "⇅":return R.drawable.ic_ruler;
@@ -2522,7 +2507,8 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));
         // Back from another app: rebuild only when something you may have changed there (a permission, battery, Health
         // Connect access) actually changed; otherwise the page is shown as it was, with no wait.
         String perms=permissionPrint();boolean permsChanged=lastPerms!=null&&!perms.equals(lastPerms);lastPerms=perms;
-        if(content!=null&&permsChanged&&(accessShown||stepSetupShown||"Health".equals(page)||"Notifications".equals(page)||"Permissions".equals(page)||"Auto".equals(page)||"Storage".equals(page)||"WatchSetup".equals(page)))renderPageNow();
+        if(content!=null&&permsChanged&&(accessShown||stepSetupShown||"Health".equals(page)||"Settings".equals(page)||"Notifications".equals(page)||"Permissions".equals(page)||"Auto".equals(page)||"Storage".equals(page)||"WatchSetup".equals(page)))renderPageNow();
+        if("Sources".equals(page)&&sourcesPage!=null)showSources();
     }
     /** After an error in a tap or a redraw (any phone): back to a freshly built Home, with the report kept. */
     private void recoverFromError(){
@@ -3711,62 +3697,82 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));
         return (Build.VERSION.SDK_INT<33||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)&&(nm==null||nm.areNotificationsEnabled());
     }
     private void openAppNotificationSettings(){try{startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));}catch(Exception e){toast("Open Settings > Apps > Kadamm > Notifications");}}
-    private void renderNotifications(){
-        brand("SETTINGS","Notifications",null);
-        boolean on=notificationsAllowed();
-        LinearLayout st=card();LinearLayout h=row();st.addView(h);
-        android.widget.ImageView ic=icon(R.drawable.ic_bell,accentOn,9);ic.setBackground(shape(on?positive:warning,14));h.addView(ic,lp(40,40));
-        LinearLayout w=col();LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(0,-2,1);wp.leftMargin=dp(12);h.addView(w,wp);
-        w.addView(tx(on?"Notifications are on":"Notifications are off",16,on?positive:warning,true));
-        w.addView(tx(on?"Kadamm can show your live session and the reminders you choose below.":"Without them you won't see the live session card, goal alerts or reminders. Tracking still works.",11,muted,false));
-        if(!on){Button allow=button("Allow notifications",lime,accentOn);allow.setTextSize(15);LinearLayout.LayoutParams ap=lp(-1,48);ap.topMargin=dp(12);st.addView(allow,ap);
-            allow.setOnClickListener(v->{SharedPreferences s0=getSharedPreferences("kadamm_settings",MODE_PRIVATE);
-                if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED&&(!s0.getBoolean("notifyAsked",false)||shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))){s0.edit().putBoolean("notifyAsked",true).apply();requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},NOTIFY_PERMISSION);}
-                else openAppNotificationSettings();});}
-        LinearLayout ses=card();ses.addView(tx("DURING A SESSION",10,muted,true));
-        LinearLayout live=row();live.setPadding(0,dp(10),0,0);ses.addView(live,lp(-1,-2));LinearLayout ll=col();live.addView(ll,new LinearLayout.LayoutParams(0,-2,1));
-        ll.addView(tx("Live session card",14,ink,true));ll.addView(tx("Time, distance, pace and Pause/Finish. Android requires it while recording.",11,muted,false));live.addView(tx("Always",11,positive,true));
-        reminderSwitch(ses,"Show details on the lock screen","Off: the lock screen shows only that a session is running","notifyLockPublic");
-        LinearLayout goals=card();goals.addView(tx("GOALS",10,muted,true));
-        reminderSwitch(goals,"Daily goal reached","Once a day, when you hit your step goal","notifyGoal");reminderSwitch(goals,"Health alerts","When a watch measure moves well outside your normal, with what to do (at most 3 a day, never at night)","bodyAlerts");reminderSwitch(goals,"Lab result updates","When you save a report, how its tests compare with the last one; and once a week, the clear changes in your measures since your latest report","labNotes");
-        reminderSwitch(goals,"You're making progress","Once a day, at 60% of your goal","notifyProgress");
-        reminderSwitch(goals,"Weekly report","Monday morning: last week's steps, goal days and sessions","notifyWeekly");
-        int sumAt=Reminders.get(this,"sumAt",21*60);
-        reminderSwitch(goals,"Daily summary","A short summary of your day at "+clock12(sumAt),"notifySummary");
-        if(getSharedPreferences("kadamm_settings",MODE_PRIVATE).getBoolean("notifySummary",true)){LinearLayout sr=row();LinearLayout.LayoutParams srp=lp(-1,40);srp.topMargin=dp(8);goals.addView(sr,srp);timeChip(sr,"At "+clock12(sumAt)+" · change","sumAt",sumAt);choiceChips(goals,"Quick pick",new int[]{19*60,20*60,21*60,22*60},sumAt,"sumAt",this::clock12);}
-        int sesAt=Reminders.get(this,"sesAt",23*60);
-        reminderSwitch(goals,"Session summary","Your day's sessions added up at "+clock12(sesAt)+", with Share, on days you record any","notifySessions");
-        if(getSharedPreferences("kadamm_settings",MODE_PRIVATE).getBoolean("notifySessions",true)){LinearLayout sr2=row();LinearLayout.LayoutParams srp2=lp(-1,40);srp2.topMargin=dp(8);goals.addView(sr2,srp2);timeChip(sr2,"At "+clock12(sesAt)+" · change","sesAt",sesAt);choiceChips(goals,"Quick pick",new int[]{21*60,22*60,23*60,23*60+30},sesAt,"sesAt",this::clock12);}
-        TextView once=tx("Each notification's wording is used at most once a day, so you never get the same message twice in a day. \"Time to move\" comes at most 3 times a day.",11,muted,false);LinearLayout.LayoutParams onp=lp(-1,-2);onp.topMargin=dp(10);goals.addView(once,onp);
-        LinearLayout rem=card();rem.addView(tx("REMINDERS",10,muted,true));
-        boolean auto=Reminders.automatic(this);
-        LinearLayout modeRow=row();modeRow.setPadding(0,dp(10),0,dp(2));rem.addView(modeRow,lp(-1,-2));
-        modeRow.addView(tx(auto?"Automatic times":"Your own times",13,auto?positive:lime,true),new LinearLayout.LayoutParams(0,-2,1));
-        if(!auto){TextView reset=tx("Reset to automatic",12,lime,true);reset.setPadding(dp(8),dp(6),dp(8),dp(6));reset.setBackground(rippleOn(Color.TRANSPARENT,10));modeRow.addView(reset);reset.setOnClickListener(v->{Reminders.resetToAutomatic(this);renderPageNow();});}
+    private void allowNotifications(){SharedPreferences s=getSharedPreferences("kadamm_settings",MODE_PRIVATE);
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED&&(!s.getBoolean("notifyAsked",false)||shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))){s.edit().putBoolean("notifyAsked",true).apply();requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},NOTIFY_PERMISSION);}
+        else openAppNotificationSettings();}
+    private SettingsForm notificationsForm(){
+        SettingsForm f=new SettingsForm("Notifications");boolean on=notificationsAllowed();
+        if(on)f.fact(R.drawable.ic_bell,Tone.Goals,"Notifications are on","Kadamm can show your live session and the reminders you choose below.","Allowed",true);
+        else f.need(R.drawable.ic_bell,Tone.Calories,"Notifications are off","You won't see the live session card, goal alerts or reminders. Tracking still works.","Allow notifications",this::allowNotifications);
+        f.section("During a session").fact(R.drawable.ic_play,Tone.Steps,"Live session card","Time, distance, pace and Pause/Finish. Android requires it while recording.","Always",true);
+        flag(f,R.drawable.ic_shield,Tone.Steps,"Details on the lock screen","Off: it shows only that a session is running","notifyLockPublic");
+        f.section("Goals and health","Each wording is used at most once a day, so you never get the same message twice.");
+        flag(f,R.drawable.ic_flag,Tone.Goals,"Daily goal reached","Once a day, when you hit your step goal","notifyGoal");
+        flag(f,R.drawable.ic_walk,Tone.Goals,"You're making progress","Once a day, at 60% of your goal","notifyProgress");
+        flag(f,R.drawable.ic_heart,Tone.Heart,"Health alerts","When a watch measure moves well outside your normal, with what to do. At most 3 a day, never at night","bodyAlerts");
+        flag(f,R.drawable.ic_lab,Tone.Water,"Lab result updates","How a new report compares with the last one, and once a week the clear changes since your latest","labNotes");
+        f.section("Summaries");
+        int sumAt=Reminders.get(this,"sumAt",21*60),sesAt=Reminders.get(this,"sesAt",23*60);
+        if(flag(f,R.drawable.ic_chart,Tone.Steps,"Daily summary","A short summary of your day","notifySummary"))time(f,"Daily summary at",null,"sumAt",sumAt);
+        if(flag(f,R.drawable.ic_run,Tone.Steps,"Session summary","Your day's sessions added up, with Share, on days you record any","notifySessions"))time(f,"Session summary at",null,"sesAt",sesAt);
+        flag(f,R.drawable.ic_calendar,Tone.Steps,"Weekly report","Monday morning: last week's steps, goal days and sessions","notifyWeekly");
+        f.section("Reminders","Gentle nudges, never during a session.");
         int start=Reminders.get(this,"remStart",Reminders.DEF_START),end=Reminders.get(this,"remEnd",Reminders.DEF_END),after=Reminders.get(this,"remAfter",Reminders.DEF_AFTER),evening=Reminders.get(this,"remEvening",Reminders.DEF_EVENING),left=Reminders.get(this,"remLeft",Reminders.DEF_LEFT);
-        reminderSwitch(rem,"Time to move",String.format(Locale.US,"After %d min without steps, %s to %s",after,clock12(start),clock12(end)),"remindInactive");
-        if(getSharedPreferences("kadamm_settings",MODE_PRIVATE).getBoolean("remindInactive",true)){
-            LinearLayout hours=row();LinearLayout.LayoutParams hp=lp(-1,40);hp.topMargin=dp(8);rem.addView(hours,hp);
-            timeChip(hours,"From "+clock12(start),"remStart",start);timeChip(hours,"Until "+clock12(end),"remEnd",end);
-            choiceChips(rem,"Remind after",new int[]{30,45,60,90,120},after,"remAfter",v->v>=60&&v%60==0?(v/60)+" h":v+" min");
-        }
-        reminderSwitch(rem,"Close to your goal (evening)",String.format(Locale.US,"From %s, if you are within %,d steps of your daily goal, a nudge to finish it",clock12(evening),left),"remindEvening");
-        if(getSharedPreferences("kadamm_settings",MODE_PRIVATE).getBoolean("remindEvening",true)){
-            LinearLayout ev=row();LinearLayout.LayoutParams evp=lp(-1,40);evp.topMargin=dp(8);rem.addView(ev,evp);
-            timeChip(ev,"At "+clock12(evening),"remEvening",evening);ev.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
-            choiceChips(rem,"When steps left are",new int[]{1000,2000,3000,5000},left,"remLeft",v->String.format(Locale.US,"%,d",v));
-        }
-        Button preview=button("Preview notifications",raised,ink);LinearLayout.LayoutParams pvp=lp(-1,48);pvp.topMargin=dp(14);content.addView(preview,pvp);
-        TextView pvn=tx("Sends one sample of each, marked \"Preview\", so you can see how they look. Swipe them away when done.",11,muted,false);content.addView(pvn,lp(-1,-2));
-        preview.setOnClickListener(v->{if(!notificationsAllowed()){toast("Allow notifications first");return;}Reminders.preview(this);toast("Previews sent. Pull down the notification shade to see them.");});
-        TextView more=tx("Sounds and vibration in Android settings  →",13,lime,true);more.setGravity(Gravity.CENTER_VERTICAL);more.setFocusable(true);more.setBackground(rippleOn(Color.TRANSPARENT,10));LinearLayout.LayoutParams mp=lp(-1,48);mp.topMargin=dp(10);content.addView(more,mp);more.setOnClickListener(v->openAppNotificationSettings());
+        if(flag(f,R.drawable.ic_timer,Tone.Water,"Time to move","After a while without steps, at most 3 times a day","remindInactive")){
+            pick(f,R.drawable.ic_timer,Tone.Water,"Remind after",null,new int[]{30,45,60,90,120},after,"remAfter",v->v>=60&&v%60==0?(v/60)+" h":v+" min");
+            time(f,"From",null,"remStart",start);time(f,"Until",null,"remEnd",end);}
+        if(flag(f,R.drawable.ic_moon,Tone.Sleep,"Close to your goal","In the evening, a nudge when only a few steps are left","remindEvening")){
+            pick(f,R.drawable.ic_walk,Tone.Sleep,"When steps left are",null,new int[]{1000,2000,3000,5000},left,"remLeft",v->String.format(Locale.US,"%,d",v));time(f,"Evening nudge from",null,"remEvening",evening);}
+        if(!Reminders.automatic(this))f.button("Reset times to automatic",()->{Reminders.resetToAutomatic(this);showForm();});
+        f.section("Try them").go(R.drawable.ic_bell,Tone.Neutral,"Preview notifications","Sends one sample of each, marked \"Preview\"",null,()->{if(!notificationsAllowed()){toast("Allow notifications first");return;}Reminders.preview(this);toast("Previews sent. Pull down the notification shade to see them.");});
+        return f.go(R.drawable.ic_settings,Tone.Neutral,"Sound and vibration","In Android's settings",null,this::openAppNotificationSettings);
+    }
+    // ---- Pages made of settings ----
+    private SettingsPage settingsPage;
+    private void renderForm(String eyebrow,String title){
+        if(settingsPage==null)settingsPage=new SettingsPage(this);
+        brand(eyebrow,title,null);settingsPage.setDark(darkTheme);showForm();addGlass(settingsPage.getView());
+    }
+    /** Builds the open settings page again; only what changed moves. */
+    private void showForm(){
+        SettingsForm f="Settings".equals(page)?settingsForm():"Notifications".equals(page)?notificationsForm():"Auto".equals(page)?autoForm():"Permissions".equals(page)?permissionsForm():"Health".equals(page)?healthForm():null;
+        if(f!=null)settingsPage.show(f);
+    }
+    /** A switch saved under {@code key}, on unless turned off. Returns its state. */
+    private boolean flag(SettingsForm f,int icon,Tone tone,String title,String sub,String key){
+        SharedPreferences s=getSharedPreferences("kadamm_settings",MODE_PRIVATE);boolean on=s.getBoolean(key,true);
+        f.toggle(icon,tone,title,sub,on,v->{s.edit().putBoolean(key,v).apply();showForm();});return on;
+    }
+    /** A time of day, saved as minutes under {@code key}. */
+    private void time(SettingsForm f,String title,String sub,String key,int minutes){
+        f.go(R.drawable.ic_timer,Tone.Neutral,title,sub,clock12(minutes),()->picker(new android.app.TimePickerDialog(this,GlassPopup.theme(darkTheme),(tp,h,m)->{getSharedPreferences("kadamm_settings",MODE_PRIVATE).edit().putInt(key,h*60+m).apply();showForm();},minutes/60,minutes%60,android.text.format.DateFormat.is24HourFormat(this))));
+    }
+    /** One of a few numbers, saved under {@code key}. */
+    private void pick(SettingsForm f,int icon,Tone tone,String title,String sub,int[] values,int now,String key,java.util.function.IntFunction<String> fmt){
+        String[] names=new String[values.length];int at=-1;for(int i=0;i<values.length;i++){names[i]=fmt.apply(values[i]);if(values[i]==now)at=i;}
+        f.choice(icon,tone,title,sub,names,at,i->{getSharedPreferences("kadamm_settings",MODE_PRIVATE).edit().putInt(key,values[i]).apply();showForm();});
+    }
+    private SettingsForm settingsForm(){
+        SettingsForm f=new SettingsForm("Settings");SharedPreferences s=getSharedPreferences("kadamm_settings",MODE_PRIVATE);String[] modes={"light","dark","system"},maps={"auto","light","dark"};
+        f.section("Look").choice(R.drawable.ic_moon,Tone.Sleep,"Theme",null,new String[]{"Light","Dark","System"},java.util.Arrays.asList(modes).indexOf(s.getString("themeMode","system")),i->{s.edit().putString("themeMode",modes[i]).apply();applyTheme();renderPageNow();});
+        f.toggle(R.drawable.ic_layers,Tone.Water,"Reduce blur",Build.VERSION.SDK_INT<31?"This Android version always shows solid glass":"Solid glass behind menus and pop-ups: easier to read, and lighter on the battery",Build.VERSION.SDK_INT<31||ReduceBlur.get(this),v->{ReduceBlur.set(this,v);showForm();},Build.VERSION.SDK_INT>=31);
+        f.choice(R.drawable.ic_place,Tone.Distance,"Map colours","Auto follows the theme",new String[]{"Auto","Light","Dark"},java.util.Arrays.asList(maps).indexOf(s.getString("mapStyle","auto")),i->{s.edit().putString("mapStyle",maps[i]).apply();if(route!=null)route.setTheme(bg,raised,lime,darkTheme);showForm();});
+        int[] need=permissionCount();
+        f.section("Tracking").go(R.drawable.ic_flag,Tone.Goals,"Goals and targets",null,String.format(Locale.US,"%,d steps",dailyGoal()),()->navigate("Goals"))
+            .go(R.drawable.ic_run,Tone.Goals,"Auto-tracking","Records walks and runs by itself",AutoTrack.enabled(this)?"On":"Off",()->navigate("Auto"))
+            .go(R.drawable.ic_bell,Tone.Water,"Notifications","Goals, summaries and reminders",notificationsAllowed()?"On":"Off",()->navigate("Notifications"),!notificationsAllowed())
+            .go(R.drawable.ic_shield,Tone.Steps,"Permissions","What Kadamm may use",need[0]==need[1]?"All set":(need[1]-need[0])+" missing",()->navigate("Permissions"),need[0]<need[1]);
+        boolean failed=getSharedPreferences("kadamm_health",MODE_PRIVATE).contains("syncError"),hc=getSharedPreferences("kadamm_health",MODE_PRIVATE).getBoolean("healthConnected",false);
+        f.section("Your data").go(R.drawable.ic_layers,Tone.Steps,"Data sources","Which apps share, and which counts first",failed?"Check":null,()->navigate("Sources"),failed)
+            .go(R.drawable.ic_heart,Tone.Heart,"Step sources and health",null,!DaySteps.hcSteps(this)?"Phone only":hc?"Connected":"Set up",()->navigate("Health"))
+            .go(R.drawable.ic_download,Tone.Water,"Import history","Past walks from other apps",null,()->navigate("Import"))
+            .go(R.drawable.ic_storage,Tone.Distance,"Storage and backup",!DriveSync.linked(this)?"Your data is only on this phone":!DriveSync.lastError(this).isEmpty()?"The last backup didn't finish":"Backed up "+backupAge(),DriveSync.linked(this)?"On":"Off",()->navigate("Storage"),DriveSync.linked(this)&&!DriveSync.lastError(this).isEmpty());
+        return f.section("About").go(R.drawable.ic_shield,Tone.Neutral,"Privacy policy","What stays on your phone, and what doesn't",null,this::showPrivacy)
+            .go(R.drawable.ic_share,Tone.Neutral,"Share Kadamm","Send the app to a friend",null,this::shareApp)
+            .go(R.drawable.ic_download,Tone.Neutral,"Version",AppUpdate.known(this)!=null?"An update is ready":null,APP_VERSION,this::openUpdates,AppUpdate.known(this)!=null);
     }
     private String clock12(int minutes){int h=minutes/60%24,m=minutes%60;return String.format(Locale.US,"%d:%02d %s",h%12==0?12:h%12,m,h<12?"am":"pm");}
     /** A chip that opens a time picker and saves minutes-of-day under {@code key}. */
-    private void timeChip(LinearLayout parent,String label,String key,int minutes){
-        Button b=button(label,raised,ink);b.setTextSize(13);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);if(parent.getChildCount()>0)p.leftMargin=dp(8);parent.addView(b,p);
-        b.setOnClickListener(v->picker(new android.app.TimePickerDialog(this,GlassPopup.theme(darkTheme),(tp,h,m)->{getSharedPreferences("kadamm_settings",MODE_PRIVATE).edit().putInt(key,h*60+m).apply();renderPageNow();},minutes/60,minutes%60,android.text.format.DateFormat.is24HourFormat(this))));
-    }
     /** A labelled row of preset choices saved as an int under {@code key}. */
     private void choiceChips(LinearLayout parent,String label,int[] values,int current,String key,java.util.function.IntFunction<String> fmt){
         TextView l=tx(label,11,muted,false);LinearLayout.LayoutParams lpp=lp(-1,-2);lpp.topMargin=dp(8);parent.addView(l,lpp);
@@ -3775,19 +3781,6 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));
             b.setOnClickListener(x->{if(v==current)return;confirmChange("Change "+label.toLowerCase(Locale.getDefault())+"?","From "+fmt.apply(current)+" to "+fmt.apply(v)+".",()->{getSharedPreferences("kadamm_settings",MODE_PRIVATE).edit().putInt(key,v).apply();renderPageNow();},null);});}
     }
     // ---- Reminders ----
-    private void renderReminderSettings(){
-        LinearLayout c=card();LinearLayout h=row();c.addView(h);
-        android.widget.ImageView ic=icon(R.drawable.ic_timer,accentOn,9);ic.setBackground(shape(teal(),14));h.addView(ic,lp(40,40));
-        LinearLayout w=col();LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(0,-2,1);wp.leftMargin=dp(12);h.addView(w,wp);w.addView(tx("Reminders",16,ink,true));w.addView(tx("Gentle nudges, never during a session.",11,muted,false));
-        reminderSwitch(c,"Inactive for an hour","Between 8 am and 9 pm, at most every 2 hours","remindInactive");
-        reminderSwitch(c,"Evening: almost there","After 7 pm when 2,000 steps or fewer are left","remindEvening");
-    }
-    private void reminderSwitch(LinearLayout c,String title,String sub,String key){
-        LinearLayout r=row();r.setPadding(0,dp(10),0,0);c.addView(r,lp(-1,-2));LinearLayout l=col();r.addView(l,new LinearLayout.LayoutParams(0,-2,1));l.addView(tx(title,14,ink,true));l.addView(tx(sub,11,muted,false));
-        android.widget.Switch sw=new android.widget.Switch(this);sw.setChecked(getSharedPreferences("kadamm_settings",MODE_PRIVATE).getBoolean(key,true));
-        sw.setThumbTintList(switchTint());sw.setContentDescription(title);r.addView(sw);
-        sw.setOnCheckedChangeListener((b,on)->{getSharedPreferences("kadamm_settings",MODE_PRIVATE).edit().putBoolean(key,on).apply();if(key.startsWith("remind")||key.equals("notifySummary")){int y=scroller.getScrollY();renderPageNow();scroller.post(()->scroller.scrollTo(0,y));}});
-    }
     /** Rotation no longer recreates the screen; only refit what depends on the width. */
     @Override public void onConfigurationChanged(android.content.res.Configuration config){
         super.onConfigurationChanged(config);
@@ -3819,30 +3812,17 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));
     private void cycleMapStyle(){SharedPreferences st=getSharedPreferences("kadamm_settings",MODE_PRIVATE);String cur=st.getString("mapStyle","auto");st.edit().putString("mapStyle","auto".equals(cur)?"light":"light".equals(cur)?"dark":"auto").apply();}
     // ---- Auto-tracking ----
     private static final int BG_LOCATION_PERMISSION=104;
-    private void renderAutoTracking(){
-        brand("SETTINGS","Auto-tracking","Kadamm notices when you start walking or running and records it for you.");
-        boolean on=AutoTrack.enabled(this),bgLoc=AutoTrack.backgroundLocation(this);
-        LinearLayout c=card();LinearLayout r=row();c.addView(r);LinearLayout l=col();r.addView(l,new LinearLayout.LayoutParams(0,-2,1));
-        l.addView(tx("Auto-record walks and runs",16,ink,true));l.addView(tx("Starts a session with the map after about "+StepWatch.WALK_STEPS+" steps in a row, even with Kadamm closed. Those first steps are included.",11,muted,false));
-        android.widget.Switch sw=new android.widget.Switch(this);sw.setChecked(on);sw.setThumbTintList(switchTint());r.addView(sw);
-        sw.setOnCheckedChangeListener((b,v)->{AutoTrack.s(this).edit().putBoolean("autoTrack",v).apply();AutoTrack.sync(this);StepWatch.sync(this);
-            if(v&&!AutoTrack.backgroundLocation(this))dialog().setTitle("Allow location all the time").setMessage("To draw the route of a walk Kadamm starts by itself, Android needs location set to \"Allow all the time\". On the next screen choose that option.").setNegativeButton("Not now",null).setPositiveButton("Continue",(d,w)->requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION},BG_LOCATION_PERMISSION)).show();
-            renderPageNow();});
-        if(on&&!bgLoc){TextView warn=tx("Location is not set to \"Allow all the time\", so automatic sessions count steps and time but may miss the route.",11,warning,false);LinearLayout.LayoutParams wp=lp(-1,-2);wp.topMargin=dp(8);c.addView(warn,wp);
-            Button fix=button("Allow location all the time",lime,accentOn);LinearLayout.LayoutParams fp=lp(-1,44);fp.topMargin=dp(8);c.addView(fix,fp);fix.setOnClickListener(v->requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION},BG_LOCATION_PERMISSION));}
-        LinearLayout lc=card();LinearLayout lr=row();lc.addView(lr);LinearLayout ll=col();lr.addView(ll,new LinearLayout.LayoutParams(0,-2,1));
-        ll.addView(tx("Count steps with Kadamm closed",16,ink,true));ll.addView(tx(on?"Always on with auto-recording. Android shows a small silent notification for it.":"Keeps today's count and the widgets moving. Android shows a small silent notification for it.",11,muted,false));
-        android.widget.Switch ls=new android.widget.Switch(this);ls.setChecked(StepWatch.wanted(this));ls.setEnabled(!on&&DaySteps.ready(this));ls.setThumbTintList(switchTint());ls.setContentDescription("Count steps with Kadamm closed");lr.addView(ls);
-        LinearLayout kc=card();LinearLayout kr=row();kc.addView(kr);LinearLayout kl=col();kr.addView(kl,new LinearLayout.LayoutParams(0,-2,1));
-        kl.addView(tx("Steps on the lock screen",16,ink,true));kl.addView(tx("A silent card with today's steps and your goal, only while the phone is locked. Swipe it away to hide it until tomorrow. Anyone who can see your lock screen can read it."+(android.os.Build.MANUFACTURER.toLowerCase(Locale.US).matches("vivo|iqoo")?" The row of widgets under the clock only accepts apps approved by vivo, so Kadamm isn't listed there.":""),11,muted,false));
-        android.widget.Switch ks=new android.widget.Switch(this);ks.setChecked(StepWatch.lockCard(this)&&StepWatch.wanted(this));ks.setEnabled(StepWatch.wanted(this));ks.setThumbTintList(switchTint());ks.setContentDescription("Steps on the lock screen");kr.addView(ks);
-        ks.setOnCheckedChangeListener((b,v)->{AutoTrack.s(this).edit().putBoolean("lockSteps",v).apply();StepWatch.unhide(this);StepWatch.sync(this);});
-        ls.setOnCheckedChangeListener((b,v)->{AutoTrack.s(this).edit().putBoolean("liveCount",v).apply();StepWatch.sync(this);ks.setEnabled(v);});
-        LinearLayout f=card();f.addView(tx("Finish automatically",16,ink,true));
-        f.addView(tx("Any session, automatic or started by you, closes by itself after this long without steps or movement, paused or not. You can also change it on the live screen.",11,muted,false));
-        choiceChips(f,"After no movement for",new int[]{2,3,5,10,0},AutoTrack.stopAfterMin(this),"autoStopMin",v->v==0?"Off":v+" min");
-        LinearLayout i=card();i.addView(tx("Good to know",14,ink,true));
-        i.addView(tx("• A session needs at least "+SessionRules.MIN_STEPS+" steps to be saved. Shorter ones still add their steps to the day.\n• Rides are left out: an automatic session with no steps after two minutes is dropped, getting into a vehicle closes it, and stretches at 15 km/h or faster with almost no steps are cut from any session.\n• Stepping without going anywhere (a treadmill, a shop) is counted as indoor walking from your stride; a session that is mostly that becomes an indoor session.\n• Automatic sessions are marked \"Auto\" in History.\n• Keep unrestricted battery on (Permissions) so Android lets Kadamm start sessions in the background.",12,muted,false));
+    private SettingsForm autoForm(){
+        SettingsForm f=new SettingsForm("Auto");boolean on=AutoTrack.enabled(this),closed=StepWatch.wanted(this);Runnable background=()->requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION},BG_LOCATION_PERMISSION);
+        f.toggle(R.drawable.ic_run,Tone.Goals,"Record walks and runs by itself","Starts a session with the map after about "+StepWatch.WALK_STEPS+" steps in a row, even with Kadamm closed. Those first steps are included.",on,v->{
+            AutoTrack.s(this).edit().putBoolean("autoTrack",v).apply();AutoTrack.sync(this);StepWatch.sync(this);showForm();
+            if(v&&!AutoTrack.backgroundLocation(this))dialog().setTitle("Allow location all the time").setMessage("To draw the route of a walk Kadamm starts by itself, Android needs location set to \"Allow all the time\". On the next screen choose that option.").setNegativeButton("Not now",null).setPositiveButton("Continue",(d,w)->background.run()).show();});
+        if(on&&!AutoTrack.backgroundLocation(this))f.need(R.drawable.ic_place,Tone.Calories,"Location isn't allowed all the time","Automatic sessions count steps and time, but may miss the route.","Allow all the time",background);
+        pick(f,R.drawable.ic_timer,Tone.Water,"Finish after no movement","Any session closes by itself after this long without steps, paused or not",new int[]{2,3,5,10,0},AutoTrack.stopAfterMin(this),"autoStopMin",v->v==0?"Off":v+" min");
+        f.section("With Kadamm closed").toggle(R.drawable.ic_walk,Tone.Steps,"Count steps with Kadamm closed",on?"Always on with automatic recording. Android shows a small silent notification for it.":"Keeps today's count and the widgets moving. Android shows a small silent notification for it.",closed,v->{AutoTrack.s(this).edit().putBoolean("liveCount",v).apply();StepWatch.sync(this);showForm();},!on&&DaySteps.ready(this));
+        f.toggle(R.drawable.ic_shield,Tone.Steps,"Steps on the lock screen","A silent card with today's steps and your goal, only while the phone is locked. Swipe it away to hide it until tomorrow. Anyone who can see your lock screen can read it."+(Build.MANUFACTURER.toLowerCase(Locale.US).matches("vivo|iqoo")?" The row of widgets under the clock only accepts apps approved by vivo, so Kadamm isn't listed there.":""),closed&&StepWatch.lockCard(this),v->{AutoTrack.s(this).edit().putBoolean("lockSteps",v).apply();StepWatch.unhide(this);StepWatch.sync(this);showForm();},closed);
+        return f.section("Good to know").note("A session needs at least "+SessionRules.MIN_STEPS+" steps to be saved. Shorter ones still add their steps to the day.").note("Rides are left out: an automatic session with no steps after two minutes is dropped, getting into a vehicle closes it, and stretches at 15 km/h or faster with almost no steps are cut from any session.")
+            .note("Stepping without going anywhere (a treadmill, a shop) is counted as indoor walking from your stride; a session that is mostly that becomes an indoor session.").note("Automatic sessions are marked \"Auto\" in History.").note("Keep unrestricted battery on (Permissions) so Android lets Kadamm start sessions in the background.");
     }
     // ---- Storage and backup ----
     private static final int EXPORT_REQUEST=201,IMPORT_REQUEST=202;
@@ -3921,7 +3901,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));
             runOnUiThread(()->{if(isDestroyed())return;if(fe!=null){sheet.failed("Couldn't restore the backup",fe,null,null);return;}afterRestore();sheet.done(fr.any()?"Your data is back":"Already up to date",fr.any()?"Added "+restored(fr)+". Nothing on this phone was replaced.":"This phone already had everything in the file.",backupRows(false));});}).start();
     }
     /** Restored settings change the theme, counting and auto-tracking too. */
-    private void afterRestore(){AutoTrack.sync(this);StepWatch.sync(this);StepsWidget.refresh(this);dayTotals=null;applyTheme();forgetTabs();renderPageNow();DriveSync.soon(this);}
+    private void afterRestore(){AutoTrack.sync(this);StepWatch.sync(this);StepsWidget.refresh(this);dayTotals=null;ReduceBlur.reread(this);applyTheme();forgetTabs();renderPageNow();DriveSync.soon(this);}
     private String restored(Snapshot.Result r){
         if(r==null||!r.any())return "nothing new, this phone already had it all";
         java.util.List<String> l=new ArrayList<>();if(r.sessions>0)l.add(r.sessions+(r.sessions==1?" session":" sessions"));if(r.days>0)l.add(r.days+(r.days==1?" day of steps":" days of steps"));if(r.routes>0)l.add(r.routes+(r.routes==1?" route":" routes"));if(r.reports>0)l.add(r.reports+(r.reports==1?" lab report":" lab reports"));return android.text.TextUtils.join(", ",l);
@@ -4034,22 +4014,32 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));
     }
     // ---- Permissions ----
     private static final int LOCATION_PERMISSION=103;
-    private void renderPermissions(){
-        brand("SETTINGS","Permissions",null);
-        boolean loc=checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;
-        android.os.PowerManager pm=(android.os.PowerManager)getSystemService(POWER_SERVICE);boolean battery=pm!=null&&pm.isIgnoringBatteryOptimizations(getPackageName());
-        boolean hc=getSharedPreferences("kadamm_health",MODE_PRIVATE).getBoolean("healthConnected",false);
-        permissionRow(R.drawable.ic_bolt,"Unrestricted battery","Without it, the battery saver can pause a session and stop syncing.","Sessions keep recording and syncing with the screen off.",battery,"Allow",()->{
-            try{startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,Uri.parse("package:"+getPackageName())));}catch(Exception e){openAppSettings();}});
-        if(!battery){TextView tip=tx("samsung".equalsIgnoreCase(Build.MANUFACTURER)?"On Samsung, also open Battery settings > Kadamm > Unrestricted, and keep Kadamm out of \"Sleeping apps\".":"Also allow background activity for Kadamm in your phone's own battery settings.",11,muted,false);LinearLayout.LayoutParams tpp=lp(-1,-2);tpp.topMargin=dp(6);content.addView(tip,tpp);
-            TextView open=tx("Open Kadamm's battery settings  →",13,lime,true);open.setGravity(Gravity.CENTER_VERTICAL);open.setFocusable(true);open.setBackground(rippleOn(Color.TRANSPARENT,10));content.addView(open,lp(-1,44));open.setOnClickListener(v->openAppSettings());}
-        permissionRow(R.drawable.ic_place,"Precise location","For your route and outdoor distance, only while recording.","Routes and outdoor distance are recorded during sessions.",loc,"Allow",()->{
-            if(shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)||!getSharedPreferences("kadamm_settings",MODE_PRIVATE).getBoolean("locAsked",false)){getSharedPreferences("kadamm_settings",MODE_PRIVATE).edit().putBoolean("locAsked",true).apply();requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},LOCATION_PERMISSION);}else openAppSettings();});
-        permissionRow(R.drawable.ic_run,"Location all the time","Only for Auto-tracking. Choose \"Allow all the time\".",AutoTrack.enabled(this)?"Walks Kadamm starts by itself get their route.":"Not needed while Auto-tracking is off.",AutoTrack.backgroundLocation(this)||!AutoTrack.enabled(this),"Allow",()->requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION},BG_LOCATION_PERMISSION));
-        permissionRow(R.drawable.ic_walk,"Physical activity","Counts your steps all day with the phone's step sensor.",String.format(Locale.US,"Counting: %,d steps on this phone today.",DaySteps.phoneOn(this,todayKey())),DaySteps.permitted(this),"Allow",this::requestStepPermission);
-        permissionRow(R.drawable.ic_bell,"Notifications","For the live session card, goals and reminders.","Live session card, goal alerts and reminders are shown. Choose which in Notifications.",notificationsAllowed(),"Allow",()->navigate("Notifications"));
-        permissionRow(R.drawable.ic_heart,"Health Connect","Optional: brings in your watch's and health apps' data.",hcDoneText(),hc,"Connect",()->navigate("Health"));
+    private boolean granted(String p){return checkSelfPermission(p)==PackageManager.PERMISSION_GRANTED;}
+    private boolean batteryFree(){android.os.PowerManager pm=(android.os.PowerManager)getSystemService(POWER_SERVICE);return pm!=null&&pm.isIgnoringBatteryOptimizations(getPackageName());}
+    /** {allowed, wanted}. Location all the time counts only with Auto-tracking on, the one thing that needs it. */
+    private int[] permissionCount(){
+        boolean[] all={batteryFree(),granted(Manifest.permission.ACCESS_FINE_LOCATION),DaySteps.permitted(this),notificationsAllowed(),Build.VERSION.SDK_INT<31||granted(Manifest.permission.BLUETOOTH_CONNECT),getSharedPreferences("kadamm_health",MODE_PRIVATE).getBoolean("healthConnected",false),AutoTrack.backgroundLocation(this)||!AutoTrack.enabled(this)};
+        int ok=0,n=0;for(int i=0;i<all.length;i++){if(i==4&&Build.VERSION.SDK_INT<31||i==6&&!AutoTrack.enabled(this))continue;n++;if(all[i])ok++;}return new int[]{ok,n};
     }
+    private SettingsForm permissionsForm(){
+        SettingsForm f=new SettingsForm("Permissions"),done=new SettingsForm("");int[] n=permissionCount();SharedPreferences s=getSharedPreferences("kadamm_settings",MODE_PRIVATE);
+        f.ring(n[0],n[1],n[0]==n[1]?"Everything is allowed":n[1]-n[0]==1?"One thing is missing":(n[1]-n[0])+" things are missing","Kadamm works without any of them, with less to show.");
+        if(n[0]<n[1])f.section("Needs your OK");done.section("Allowed");
+        permission(f,done,R.drawable.ic_bolt,Tone.Calories,"Unrestricted battery",batteryFree(),"The battery saver can pause a session and stop syncing.","Sessions keep recording and syncing with the screen off.","Allow",()->{try{startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,Uri.parse("package:"+getPackageName())));}catch(Exception e){openAppSettings();}});
+        if(!batteryFree())f.note("samsung".equalsIgnoreCase(Build.MANUFACTURER)?"On Samsung, also open Battery settings > Kadamm > Unrestricted, and keep Kadamm out of \"Sleeping apps\".":"Also allow background activity for Kadamm in your phone's own battery settings.").button("Open Kadamm's battery settings",this::openAppSettings);
+        permission(f,done,R.drawable.ic_walk,Tone.Steps,"Physical activity",DaySteps.permitted(this),"Counts your steps all day with the phone's step sensor.",String.format(Locale.US,"%,d steps counted on this phone today.",DaySteps.phoneOn(this,todayKey())),"Allow",this::requestStepPermission);
+        permission(f,done,R.drawable.ic_place,Tone.Distance,"Precise location",granted(Manifest.permission.ACCESS_FINE_LOCATION),"For your route and outdoor distance, only while recording.","Routes and outdoor distance, only during sessions.","Allow",()->{
+            if(shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)||!s.getBoolean("locAsked",false)){s.edit().putBoolean("locAsked",true).apply();requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},LOCATION_PERMISSION);}else openAppSettings();});
+        if(AutoTrack.enabled(this))permission(f,done,R.drawable.ic_run,Tone.Goals,"Location all the time",AutoTrack.backgroundLocation(this),"For Auto-tracking. Choose \"Allow all the time\".","Walks Kadamm starts by itself get their route.","Allow",()->requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION},BG_LOCATION_PERMISSION));
+        permission(f,done,R.drawable.ic_bell,Tone.Water,"Notifications",notificationsAllowed(),"For the live session card, goals and reminders.","Live session card, goal alerts and reminders.","Allow",this::allowNotifications);
+        if(Build.VERSION.SDK_INT>=31)permission(f,done,R.drawable.ic_timer,Tone.Sleep,"Nearby devices",granted(Manifest.permission.BLUETOOTH_CONNECT),"Shows which watch is paired and connected.","Kadamm can see which watch is paired and connected.","Allow",()->{
+            if(shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_CONNECT)||!s.getBoolean("btAsked",false)){s.edit().putBoolean("btAsked",true).apply();requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT},BT_PERMISSION);}else openAppSettings();});
+        permission(f,done,R.drawable.ic_heart,Tone.Heart,"Health Connect",getSharedPreferences("kadamm_health",MODE_PRIVATE).getBoolean("healthConnected",false),"Brings in your watch's and health apps' data.",hcDoneText(),"Connect",()->startActivity(new Intent(this,HealthConnectActivity.class)));
+        if(n[0]>0)f.addAll(done);
+        if(!AutoTrack.enabled(this))f.note("Location all the time isn't needed: only Auto-tracking uses it, and that's off.");
+        return f.go(R.drawable.ic_settings,Tone.Neutral,"All of Kadamm's permissions","In Android's settings, where you can also take one back",null,this::openAppSettings);
+    }
+    private void permission(SettingsForm missing,SettingsForm done,int icon,Tone tone,String title,boolean ok,String why,String now,String action,Runnable fix){if(ok)done.fact(icon,tone,title,now,"Allowed",true);else missing.need(icon,tone,title,why,action,fix);}
     /**
      * "Set up access": one card at the top of Home and Body listing only what's still missing, each with the one tap
      * that fixes it, in the order that matters for getting data in. Hidden once everything is allowed.
@@ -4160,14 +4150,6 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));
     private String hcDoneText(){SharedPreferences h=getSharedPreferences("kadamm_health",MODE_PRIVATE);long at=h.getLong("healthSyncedAt",0);String o=h.getString("healthOrigin","");
         return (DaySteps.hcSteps(this)?(o.isEmpty()?"Reading your health apps":"Reading steps from "+HealthSync.label(o)):"Reading heart rate, sleep and more (steps are off)")+(at>0?" · synced "+new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(at)):"")+".";}
     private void openAppSettings(){try{startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.fromParts("package",getPackageName(),null)));}catch(Exception ignored){}}
-    private void permissionRow(int res,String title,String why,String done,boolean ok,String action,Runnable fix){
-        LinearLayout c=card();LinearLayout h=row();c.addView(h);
-        android.widget.ImageView ic=icon(res,accentOn,8);ic.setBackground(shape(ok?positive:warning,12));h.addView(ic,lp(38,38));
-        LinearLayout t=col();LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,-2,1);tp.leftMargin=dp(12);h.addView(t,tp);t.addView(tx(title,15,ink,true));
-        TextView pill=tx(ok?"Allowed":"Needed",10,ok?positive:warning,true);pill.setPadding(dp(8),dp(3),dp(8),dp(3));pill.setBackground(shape(blend(panel,ok?positive:warning,.15f),10));h.addView(pill);
-        TextView w=tx(ok?done:why,12,ok?ink:muted,false);LinearLayout.LayoutParams wp=lp(-1,-2);wp.topMargin=dp(8);c.addView(w,wp);
-        if(!ok){Button b=button(action,lime,accentOn);LinearLayout.LayoutParams bp=lp(-1,44);bp.topMargin=dp(10);c.addView(b,bp);b.setOnClickListener(v->fix.run());}
-    }
     // ---- Daily summary card ----
     private void renderCoach(){
         Coach.Summary sum=Coach.today(this);LinearLayout c=card();LinearLayout h=row();c.addView(h);

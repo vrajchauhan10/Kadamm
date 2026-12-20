@@ -73,11 +73,19 @@ object Springs {
 
 const val SETTINGS = "kadamm_settings"
 const val REDUCE_BLUR = "reduceBlur"
+/** The "Reduce blur" setting; every blurred surface follows a change at once. */
+object ReduceBlur {
+    internal var on by mutableStateOf<Boolean?>(null)
+    @JvmStatic fun get(c: Context) = c.getSharedPreferences(SETTINGS, Context.MODE_PRIVATE).getBoolean(REDUCE_BLUR, false)
+    @JvmStatic fun set(c: Context, v: Boolean) { c.getSharedPreferences(SETTINGS, Context.MODE_PRIVATE).edit().putBoolean(REDUCE_BLUR, v).apply(); on = v }
+    /** After a backup was restored. */
+    @JvmStatic fun reread(c: Context) { on = get(c) }
+}
 
 @Composable fun GlassTheme(dark: Boolean? = null, blur: Boolean? = null, content: @Composable () -> Unit) {
     val context = LocalContext.current; val system = isSystemInDarkTheme(); val settings = remember { context.getSharedPreferences(SETTINGS, Context.MODE_PRIVATE) }
     val isDark = dark ?: when (settings.getString("themeMode", "system")) { "dark" -> true; "light" -> false; else -> system }
-    val blurOn = android.os.Build.VERSION.SDK_INT >= 31 && (blur ?: !settings.getBoolean(REDUCE_BLUR, false))
+    val blurOn = android.os.Build.VERSION.SDK_INT >= 31 && (blur ?: !(ReduceBlur.on ?: settings.getBoolean(REDUCE_BLUR, false)))
     CompositionLocalProvider(LocalPalette provides paletteFor(isDark), LocalReducedMotion provides rememberReducedMotion(), LocalBlur provides blurOn, content = content)
 }
 
