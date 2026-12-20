@@ -102,7 +102,7 @@ public class RouteView extends View {
         }
         if(labels!=null)for(Object[] l:labels){
             float x=(float)((tileX((double)l[1],z)*TILE-cx)*scale+w/2),y=(float)((tileY((double)l[0],z)*TILE-cy)*scale+h/2);String t=(String)l[2];
-            android.graphics.Paint tp=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);tp.setTextSize(dp(10.5f));tp.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
+            android.graphics.Paint tp=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);tp.setTextSize(dp(10.5f));tp.setTypeface(Fonts.bold());
             float tw=tp.measureText(t)+dp(12),bx=Math.max(dp(2),Math.min(w-tw-dp(2),x-tw/2)),by=Math.max(dp(2),y-dp(30));
             paint.setStyle(Paint.Style.FILL);paint.setColor(Color.argb(70,0,0,0));c.drawRoundRect(new RectF(bx,by+dp(1.5f),bx+tw,by+dp(21.5f)),dp(6),dp(6),paint);
             paint.setColor(Color.WHITE);c.drawRoundRect(new RectF(bx,by,bx+tw,by+dp(20)),dp(6),dp(6),paint);c.drawLine(x,by+dp(20),x,y,paint);
@@ -114,7 +114,7 @@ public class RouteView extends View {
         if(total<1)return;int rows=Math.min(total,8);boolean more=total>8;float s=Math.min(lineScale,1.1f),rowH=dp(17)*s,pad=dp(8)*s,pw=dp(78)*s,ph=pad*2+rowH*(rows+1)+(more?rowH:0);
         float x=w-pw-dp(10)*s,y=dp(10)*s;paint.setStyle(Paint.Style.FILL);paint.setColor(darkMode?Color.argb(235,22,22,26):Color.argb(240,255,255,255));c.drawRoundRect(new RectF(x,y,x+pw,y+ph),dp(10)*s,dp(10)*s,paint);
         android.graphics.Paint tp=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);tp.setTextSize(dp(10)*s);tp.setColor(darkMode?Color.rgb(154,160,166):Color.rgb(95,99,104));c.drawText("Kilometres",x+pad,y+pad+rowH*.7f,tp);
-        tp.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
+        tp.setTypeface(Fonts.bold());
         for(int k=1;k<=rows;k++){float ry=y+pad+rowH*k+rowH*.5f;int a=k<=reached?255:90;paint.setColor(kmColor(k));paint.setAlpha(a);c.drawCircle(x+pad+dp(4)*s,ry,dp(4.5f)*s,paint);paint.setAlpha(255);
             tp.setColor(darkMode?Color.rgb(245,245,247):Color.rgb(11,11,13));tp.setAlpha(a);c.drawText("km "+k,x+pad+dp(14)*s,ry+tp.getTextSize()*.36f,tp);}
         if(more){tp.setAlpha(170);c.drawText("+ "+(total-8)+" more",x+pad,y+pad+rowH*(rows+1)+rowH*.7f,tp);}

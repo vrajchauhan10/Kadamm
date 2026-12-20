@@ -1,5 +1,11 @@
 package com.stride.run.glass
 
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.derivedStateOf
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
@@ -34,6 +40,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -65,6 +72,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.ExperimentalHazeApi
+import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -76,11 +85,13 @@ import kotlin.math.abs
  * Tier A glass: really blurs what's behind it, which costs far more than [cheapGlass]. Only for the dock, sheets and
  * dialogs. [haze]: the state given to the content behind (Modifier.hazeSource).
  */
-@Composable private fun Modifier.blurGlass(haze: HazeState, shape: Shape): Modifier {
-    val p = LocalPalette.current; val base = if (LocalBlur.current) Modifier.clip(shape).hazeEffect(haze, HazeStyle(backgroundColor = p.background.last(), tints = listOf(HazeTint(p.blurTint)), blurRadius = 22.dp, noiseFactor = 0f, fallbackTint = HazeTint(p.blurFallback))) else Modifier.clip(shape).background(p.blurFallback)
+@OptIn(ExperimentalHazeApi::class) @Composable private fun Modifier.blurGlass(haze: HazeState, shape: Shape): Modifier {
+    val p = LocalPalette.current; val base = if (LocalBlur.current) Modifier.clip(shape).hazeEffect(haze, HazeStyle(backgroundColor = p.background.last(), tints = listOf(HazeTint(p.blurTint)), blurRadius = 22.dp, noiseFactor = 0f, fallbackTint = HazeTint(p.blurFallback))) { inputScale = HazeInputScale.Auto } else Modifier.clip(shape).background(p.blurFallback)
     return this.then(base).border(1.dp, Brush.verticalGradient(listOf(p.borderTop, p.borderBottom)), shape)
 }
 
+/** [GlassDockBlur] with this as selected shows three equal circles: the page isn't one of the tabs. */
+const val NO_TAB = -1
 class DockTab(val label: String, @DrawableRes val icon: Int)
 
 /**
@@ -91,13 +102,14 @@ class DockTab(val label: String, @DrawableRes val icon: Int)
     val p = LocalPalette.current
     BoxWithConstraints(modifier.navigationBarsPadding().padding(horizontal = Space.xl, vertical = Space.m).widthIn(max = 460.dp).fillMaxWidth().height(68.dp).blurGlass(haze, CircleShape).padding(7.dp)) {
         // The selected tab gets the room for its label; the others share the rest.
-        val small = maxOf(54.dp, maxWidth * (.78f / tabs.size)); val wide = maxWidth - small * (tabs.size - 1); val at = remember { Animatable(selected.toFloat()) }; val spec = motion<Float>(Springs.lively())
-        LaunchedEffect(selected) { at.animateTo(selected.toFloat(), spec) }
-        Box(Modifier.size(wide, 54.dp).graphicsLayer { translationX = small.toPx() * at.value; scaleX = 1f + (abs(at.velocity) * .018f).coerceAtMost(.16f); scaleY = 1f - (abs(at.velocity) * .006f).coerceAtMost(.06f) }.background(p.pill, CircleShape))
+        val small = maxOf(54.dp, maxWidth * (.78f / tabs.size)); val wide = maxWidth - small * (tabs.size - 1); val at = remember { Animatable(selected.coerceAtLeast(0).toFloat()) }; val spec = motion<Float>(Springs.lively())
+        val none by animateFloatAsState(if (selected == NO_TAB) 1f else 0f, motion(Springs.settle()), label = "no tab"); val even = maxWidth / tabs.size
+        LaunchedEffect(selected) { if (selected != NO_TAB) { if (none > .9f) at.snapTo(selected.toFloat()) else at.animateTo(selected.toFloat(), spec) } }
+        Box(Modifier.size(wide, 54.dp).graphicsLayer { alpha = 1f - none; translationX = small.toPx() * at.value; scaleX = 1f + (abs(at.velocity) * .018f).coerceAtMost(.16f); scaleY = 1f - (abs(at.velocity) * .006f).coerceAtMost(.06f) }.background(p.pill, CircleShape))
         Row(Modifier.fillMaxSize().selectableGroup()) { tabs.forEachIndexed { i, t -> val on = i == selected
             val open by animateFloatAsState(if (on) 1f else 0f, motion(Springs.settle()), label = "tab"); val bounce = remember { Animatable(1f) }; val bounceSpec = motion<Float>(Springs.press())
             LaunchedEffect(on) { if (on && at.value != i.toFloat()) { bounce.snapTo(.72f); bounce.animateTo(1f, bounceSpec) } }
-            Box(Modifier.height(54.dp).then(Modifier.widthIn(min = small + (wide - small) * open, max = small + (wide - small) * open)).semantics(mergeDescendants = true) { contentDescription = t.label; this.selected = on }.glassClick(role = Role.Tab, radius = Radius.row) { onSelect(i) }, Alignment.Center) {
+            val own = small + (wide - small) * open; Box(Modifier.height(54.dp).width(own + (even - own) * none).semantics(mergeDescendants = true) { contentDescription = t.label; this.selected = on }.glassClick(role = Role.Tab, radius = Radius.row) { onSelect(i) }, Alignment.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (open > .3f) GlassText(t.label, Modifier.padding(start = Space.l).graphicsLayer { alpha = ((open - .3f) / .7f).coerceIn(0f, 1f) }.clearAndSetSemantics {}, Type.label, p.onPill, maxLines = 1)
                     Box(Modifier.size(44.dp).then(if (open < .5f) Modifier.border(1.dp, p.borderTop, CircleShape) else Modifier), Alignment.Center) {
@@ -146,4 +158,14 @@ class DockTab(val label: String, @DrawableRes val icon: Int)
     val p = LocalPalette.current
     Box(modifier.heightIn(min = 50.dp).glassClick(radius = Radius.row, onClick = onClick).then(if (main) Modifier.background(p.pill, CircleShape) else Modifier.background(p.well, CircleShape).border(1.dp, p.borderTop.copy(alpha = .3f), CircleShape)).padding(horizontal = Space.l, vertical = Space.m), Alignment.Center) {
         GlassText(text, style = Type.label, color = if (!main) p.text else if (danger) (if (p.dark) DeepOcean.Light else DeepOcean.Dark).bad else p.onPill, maxLines = 1) }
+}
+
+/** The side menu: a blurred sheet of glass that slides in from the left over the dimmed page. Tapping beside it or dragging it left closes it. */
+@Composable fun BoxScope.GlassMenu(open: Boolean, haze: HazeState, onClose: () -> Unit, content: @Composable () -> Unit) {
+    val p = LocalPalette.current; val at by animateFloatAsState(if (open) 1f else 0f, motion(Springs.settle()), label = "menu"); val showing by remember { derivedStateOf { at > .004f } }
+    if (!open && !showing) return
+    val shape = RoundedCornerShape(topEnd = Radius.sheet, bottomEnd = Radius.sheet); val close by rememberUpdatedState(onClose)
+    Box(Modifier.matchParentSize().graphicsLayer { alpha = at.coerceIn(0f, 1f) }.background(p.background[0].copy(alpha = if (p.dark) .45f else .28f)).then(if (open) Modifier.pointerInput(Unit) { detectTapGestures { close() } } else Modifier))
+    Box(Modifier.fillMaxHeight().padding(end = 48.dp).widthIn(max = 340.dp).fillMaxWidth().offset { IntOffset((-(1f - at.coerceIn(0f, 1f)) * 340.dp.toPx()).roundToInt(), 0) }
+        .pointerInput(Unit) { var moved = 0f; detectHorizontalDragGestures(onDragStart = { moved = 0f }, onDragEnd = { if (moved < -48.dp.toPx()) close() }) { _, d -> moved += d } }.blurGlass(haze, shape)) { content() }
 }

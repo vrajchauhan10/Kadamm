@@ -16,7 +16,7 @@ import java.util.Random;
  */
 final class ConfettiView extends View {
     private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG),ribbon=new Paint(Paint.ANTI_ALIAS_FLAG);private final float[][] bits;private float progress=0;private final long duration;
-    private static final int[] COLORS={Color.rgb(26,115,232),Color.rgb(52,168,83),Color.rgb(251,188,4),Color.rgb(234,67,53),Color.rgb(147,52,230),Color.rgb(77,144,254),Color.rgb(255,139,203)};
+    private static final int[] COLORS={Color.rgb(26,115,232),Color.rgb(52,168,83),Color.rgb(251,188,4),Color.rgb(234,67,53),Color.rgb(29,78,216),Color.rgb(77,144,254),Color.rgb(255,139,203)};
 
     ConfettiView(Context c){this(c,70,1800,false);}
     /** The goal shower: 220 pieces over 3.6 seconds. */

@@ -2,7 +2,13 @@
 
 ## 13.0.0 (versionCode 87, in progress)
 Glass redesign in Jetpack Compose.
-- Design system: one palette file ("Deep Ocean", dark and light), the Outfit font and the shared glass components. No screen uses them yet.
+- Design system: one palette file ("Deep Ocean", dark and light), the Outfit font and the shared glass components.
+- A moving background behind every page, and a floating glass dock whose pill slides between Home, History and Profile. The pages themselves have the new colours, font and glass cards; their new layouts follow.
+- Glass side menu with every row clickable, also the KADAMM heading.
+- Confirmations, warnings, lists, date and time pickers and bottom sheets are glass over a blurred page. A button that deletes or discards is red.
+- Syncing shows: a circle fills as you pull down, spins until the sync has ended, then says how it went.
+- New sign-in pages on the same background.
+- Older phones: fixed crashes when recording on Android 8 to 11, at start-up tasks on Android 8, and when making a replay video on Android 8 and 9.
 
 ## 12.0.0 (versionCode 86)
 New sync. Every reading is stored on the phone and every screen shows the same figures made from it.

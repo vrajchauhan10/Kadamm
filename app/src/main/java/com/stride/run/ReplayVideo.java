@@ -49,11 +49,10 @@ final class ReplayVideo {
                 Bitmap warm=Bitmap.createBitmap(W,MAP_H,Bitmap.Config.ARGB_8888);map.setReplay(1f);map.draw(new Canvas(warm));map.setReplay(-1);map.draw(new Canvas(warm));
                 for(int i=0;i<50&&RouteView.pendingTiles()>0;i++)Thread.sleep(100);warm.recycle();
 
-                MediaFormat f=MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC,W,H);
-                f.setInteger(MediaFormat.KEY_COLOR_FORMAT,MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);f.setInteger(MediaFormat.KEY_BIT_RATE,6_000_000);f.setInteger(MediaFormat.KEY_FRAME_RATE,FPS);f.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL,1);
+                MediaFormat f=format();
                 f.setInteger(MediaFormat.KEY_PROFILE,MediaCodecInfo.CodecProfileLevel.AVCProfileBaseline);f.setInteger(MediaFormat.KEY_LEVEL,MediaCodecInfo.CodecProfileLevel.AVCLevel31);
                 enc=MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
-                try{enc.configure(f,null,null,MediaCodec.CONFIGURE_FLAG_ENCODE);}catch(Exception e){f.removeKey(MediaFormat.KEY_PROFILE);f.removeKey(MediaFormat.KEY_LEVEL);enc.reset();enc.configure(f,null,null,MediaCodec.CONFIGURE_FLAG_ENCODE);}
+                try{enc.configure(f,null,null,MediaCodec.CONFIGURE_FLAG_ENCODE);}catch(Exception e){enc.reset();enc.configure(format(),null,null,MediaCodec.CONFIGURE_FLAG_ENCODE);}
                 surface=enc.createInputSurface();enc.start();
                 mux=new MediaMuxer(out.getPath(),MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
                 int[] track={-1};long[] written={0};int total=PLAY+HOLD;
@@ -101,7 +100,7 @@ final class ReplayVideo {
         p.setShader(new LinearGradient(0,MAP_H-120,0,MAP_H,Color.argb(0,Color.red(BG),Color.green(BG),Color.blue(BG)),BG,Shader.TileMode.CLAMP));cv.drawRect(0,MAP_H-120,W,MAP_H,p);
         p.setShader(new LinearGradient(0,0,0,170,dark?Color.argb(190,0,0,0):Color.argb(215,255,255,255),Color.argb(0,Color.red(BG),Color.green(BG),Color.blue(BG)),Shader.TileMode.CLAMP));cv.drawRect(0,0,W,170,p);p.setShader(null);
         Drawable logo=c.getDrawable(dark?R.drawable.ic_kadamm_logo_dark:R.drawable.ic_kadamm_logo);if(logo!=null){logo.setBounds(40,46,40+64,46+64);logo.draw(cv);}
-        p.setColor(TEXT);p.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));p.setTextSize(34);p.setLetterSpacing(.16f);cv.drawText("KADAMM",120,90,p);p.setLetterSpacing(0f);
+        p.setColor(TEXT);p.setTypeface(Fonts.bold());p.setTextSize(34);p.setLetterSpacing(.16f);cv.drawText("KADAMM",120,90,p);p.setLetterSpacing(0f);
         double[] st=map.replayState();boolean done=fr>=1,run=st[1]>0&&!done;
         String chip=done?"FINISHED":run?"RUNNING":"WALKING";p.setTextSize(22);float cw=p.measureText(chip)+40;p.setColor(done?Color.rgb(52,168,83):run?ShareCard.RUN:RT);
         cv.drawRoundRect(new RectF(40,MAP_H-70,40+cw,MAP_H-28),21,21,p);p.setColor(Color.WHITE);cv.drawText(chip,60,MAP_H-41,p);
@@ -112,9 +111,11 @@ final class ReplayVideo {
         String[][] stats={{"DISTANCE",String.format(Locale.US,"%.2f",km),"km"},{"TIME",sec>=3600?String.format(Locale.US,"%d:%02d:%02d",sec/3600,(sec/60)%60,sec%60):String.format(Locale.US,"%d:%02d",sec/60,sec%60),""},{"AVG PACE",pace>0?String.format(Locale.US,"%d:%02d",pace/60,pace%60):"—",pace>0?"/km":""}};
         float colW=(W-80)/3f;
         for(int i=0;i<3;i++){float x=40+i*colW;p.setTypeface(Typeface.DEFAULT);p.setColor(MUTED);p.setTextSize(17);p.setLetterSpacing(.1f);cv.drawText(stats[i][0],x,y+112,p);p.setLetterSpacing(0f);
-            p.setColor(i==0?RT:TEXT);p.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));p.setTextSize(44);cv.drawText(stats[i][1],x,y+158,p);float vw=p.measureText(stats[i][1]);p.setColor(MUTED);p.setTypeface(Typeface.DEFAULT);p.setTextSize(20);cv.drawText(stats[i][2],x+vw+6,y+158,p);}
+            p.setColor(i==0?RT:TEXT);p.setTypeface(Fonts.bold());p.setTextSize(44);cv.drawText(stats[i][1],x,y+158,p);float vw=p.measureText(stats[i][1]);p.setColor(MUTED);p.setTypeface(Typeface.DEFAULT);p.setTextSize(20);cv.drawText(stats[i][2],x+vw+6,y+158,p);}
         float py=y+180;p.setColor(LINE);cv.drawRoundRect(new RectF(40,py,W-40,py+8),4,4,p);p.setColor(done?Color.rgb(52,168,83):RT);cv.drawRoundRect(new RectF(40,py,40+(W-80)*fr,py+8),4,4,p);
         p.setColor(MUTED);p.setTextSize(19);p.setTypeface(Typeface.DEFAULT);cv.drawText("Tracked with Kadamm  ·  Every step counts",40,H-26,p);
         ShareCard.signature(c,cv,W-40,H-24,MUTED,.6f);
     }
+    /** Without a profile: not every encoder takes one. */
+    private static MediaFormat format(){MediaFormat f=MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC,W,H);f.setInteger(MediaFormat.KEY_COLOR_FORMAT,MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);f.setInteger(MediaFormat.KEY_BIT_RATE,6_000_000);f.setInteger(MediaFormat.KEY_FRAME_RATE,FPS);f.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL,1);return f;}
 }

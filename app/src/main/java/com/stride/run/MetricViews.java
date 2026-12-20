@@ -20,7 +20,7 @@ import java.util.Locale;
 final class MetricViews {
     private MetricViews() {}
     /** Zone palette, light to vigorous: violet, blue, green, amber, red. */
-    static final int[] ZONE_COLORS={Color.rgb(147,112,219),Color.rgb(66,133,244),Color.rgb(52,168,83),Color.rgb(251,168,4),Color.rgb(234,67,53)};
+    static final int[] ZONE_COLORS={Color.rgb(96,165,250),Color.rgb(66,133,244),Color.rgb(52,168,83),Color.rgb(251,168,4),Color.rgb(234,67,53)};
     static int alpha(int c,int a){return Color.argb(a,Color.red(c),Color.green(c),Color.blue(c));}
     static String mmss(double sec){long s=Math.round(sec);return s>=3600?String.format(Locale.US,"%d:%02d:%02d",s/3600,(s/60)%60,s%60):String.format(Locale.US,"%02d:%02d",s/60,s%60);}
 
@@ -75,8 +75,8 @@ final class MetricViews {
         private final double ratio;private final int accent;
         Bands(Context c,KadammTheme t,double ratio,int accent){super(c,t);this.ratio=ratio;this.accent=accent;}
         @Override protected void onDraw(Canvas c){
-            float w=getWidth(),h=getHeight(),bh=h/3f;String[] names={"Higher than usual","Your 3-week average","Lower than usual"};int[] cs={Color.rgb(211,47,47),Color.rgb(123,31,162),Color.rgb(149,88,214)};
-            p.setTextSize(dp(12));p.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+            float w=getWidth(),h=getHeight(),bh=h/3f;String[] names={"Higher than usual","Your 3-week average","Lower than usual"};int[] cs={Color.rgb(211,47,47),Color.rgb(30,64,175),Color.rgb(59,130,246)};
+            p.setTextSize(dp(12));p.setTypeface(Fonts.bold());
             for(int i=0;i<3;i++){p.setColor(cs[i]);c.drawRect(0,i*bh,w,(i+1)*bh,p);p.setColor(Color.WHITE);c.drawText(names[i],dp(14),i*bh+bh/2+dp(4),p);}
             // 0.7× sits at the bottom of the middle band, 1.3× at its top; beyond that the marker moves into the outer bands.
             double r=Math.max(.2,Math.min(2,ratio));float y;
@@ -97,7 +97,7 @@ final class MetricViews {
             double total=0;for(double x:v)total+=x;p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(st);p.setStrokeCap(Paint.Cap.BUTT);
             if(total<=0){p.setColor(t.surfaceRaised);c.drawOval(o,p);}
             float a=-90;for(int i=0;i<v.length;i++){if(v[i]<=0)continue;float sw=(float)(v[i]/total*360);p.setColor(cs[i]);c.drawArc(o,a+.8f,Math.max(.5f,sw-1.6f),false,p);a+=sw;}
-            p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);p.setColor(t.text);p.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));p.setTextSize(dp(18));c.drawText(center,cx,cy+(sub==null?dp(6):dp(2)),p);
+            p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);p.setColor(t.text);p.setTypeface(Fonts.bold());p.setTextSize(dp(18));c.drawText(center,cx,cy+(sub==null?dp(6):dp(2)),p);
             if(sub!=null){p.setTypeface(null);p.setTextSize(dp(10));p.setColor(t.textMuted);c.drawText(sub,cx,cy+dp(16),p);}
             p.setTextAlign(Paint.Align.LEFT);p.setTypeface(null);
         }
@@ -126,7 +126,7 @@ final class MetricViews {
             p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(st);p.setStrokeCap(Paint.Cap.ROUND);p.setColor(alpha(color,45));c.drawOval(o,p);
             p.setColor(color);c.drawArc(o,-90,360*Math.min(1,f),false,p);
             if(f>1){p.setColor(blendC(color,Color.WHITE,.45f));c.drawArc(o,-90,360*Math.min(1,f-1),false,p);}
-            p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);p.setColor(t.text);p.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));p.setTextSize(s*.22f);float inner=s-4*st;if(p.measureText(big)>inner*.86f)p.setTextSize(s*.22f*inner*.86f/p.measureText(big));c.drawText(big,cx,cy+s*.06f,p);
+            p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);p.setColor(t.text);p.setTypeface(Fonts.bold());p.setTextSize(s*.22f);float inner=s-4*st;if(p.measureText(big)>inner*.86f)p.setTextSize(s*.22f*inner*.86f/p.measureText(big));c.drawText(big,cx,cy+s*.06f,p);
             p.setTypeface(null);p.setTextSize(Math.max(dp(9),s*.085f));p.setColor(t.textMuted);c.drawText(small,cx,cy+s*.2f,p);p.setTextAlign(Paint.Align.LEFT);
         }
     }
@@ -206,7 +206,7 @@ final class MetricViews {
             boolean lit=days>0;p.setColor(Color.BLACK);p.setShader(new LinearGradient(0,0,0,h,lit?Color.rgb(255,196,0):t.surfaceRaised,lit?Color.rgb(244,81,30):t.border,Shader.TileMode.CLAMP));c.drawPath(o,p);p.setShader(null);
             Path in=new Path();in.moveTo(w*.5f,h*.36f);in.cubicTo(w*.62f,h*.52f,w*.76f,h*.6f,w*.72f,h*.76f);in.cubicTo(w*.68f,h*.93f,w*.32f,h*.93f,w*.28f,h*.76f);in.cubicTo(w*.26f,h*.62f,w*.42f,h*.56f,w*.5f,h*.36f);in.close();
             p.setColor(lit?Color.rgb(255,236,170):t.surface);c.drawPath(in,p);
-            p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));p.setTextSize(h*.22f);p.setColor(lit?Color.rgb(160,50,0):t.textMuted);c.drawText(String.valueOf(days),w*.5f,h*.84f,p);p.setTypeface(null);p.setTextAlign(Paint.Align.LEFT);
+            p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Fonts.bold());p.setTextSize(h*.22f);p.setColor(lit?Color.rgb(160,50,0):t.textMuted);c.drawText(String.valueOf(days),w*.5f,h*.84f,p);p.setTypeface(null);p.setTextAlign(Paint.Align.LEFT);
         }
     }
 
@@ -245,7 +245,7 @@ final class MetricViews {
             p.setTextSize(dp(9.5f));p.setColor(t.textMuted);p.setTextAlign(Paint.Align.CENTER);String[] l={"12a","6a","12p","6p","12a"};for(int i=0;i<5;i++)c.drawText(l[i],dp(2)+slot*(i*6)+(i==4?-slot/2:slot/2),hgt-dp(3),p);
             int show=picked>=0?picked:h[peak]>0?peak:-1;
             if(show>=0){String txt=(picked>=0?"":"Peak ")+hourName(show)+" · "+String.format(Locale.US,"%,d",Math.round(h[show]))+" steps";
-                p.setTextSize(dp(11));p.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));float tw=p.measureText(txt)+dp(16);float cx=dp(2)+slot*show+slot/2,bx=Math.max(0,Math.min(w-tw,cx-tw/2));
+                p.setTextSize(dp(11));p.setTypeface(Fonts.bold());float tw=p.measureText(txt)+dp(16);float cx=dp(2)+slot*show+slot/2,bx=Math.max(0,Math.min(w-tw,cx-tw/2));
                 p.setColor(picked>=0?t.text:ZONE_COLORS[3]);c.drawRoundRect(new RectF(bx,dp(2),bx+tw,dp(24)),dp(12),dp(12),p);p.setColor(picked>=0?t.background:Color.rgb(60,36,0));p.setTextAlign(Paint.Align.LEFT);c.drawText(txt,bx+dp(8),dp(17),p);p.setTypeface(null);}
             p.setTextAlign(Paint.Align.LEFT);
         }
@@ -273,7 +273,7 @@ final class MetricViews {
             p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2.5f));p.setStrokeCap(Paint.Cap.ROUND);p.setColor(t.text);c.drawPath(ridge,p);p.setStyle(Paint.Style.FILL);
             String[] names={"↗ Uphill","→ Flat","↘ Downhill"};long[] v={up,flat,down};float[] cx={wu/2,wu+wf/2,wu+wf+wd/2};
             cx[0]=Math.max(dp(36),Math.min(cx[0],cx[1]-dp(76)));cx[2]=Math.min(w-dp(40),Math.max(cx[2],cx[1]+dp(76)));
-            for(int i=0;i<3;i++){p.setTextAlign(Paint.Align.CENTER);p.setTextSize(dp(11));p.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));p.setColor(cs[i]);c.drawText(names[i]+"  "+Math.round(v[i]*100/tot)+"%",cx[i],base+dp(20),p);
+            for(int i=0;i<3;i++){p.setTextAlign(Paint.Align.CENTER);p.setTextSize(dp(11));p.setTypeface(Fonts.bold());p.setColor(cs[i]);c.drawText(names[i]+"  "+Math.round(v[i]*100/tot)+"%",cx[i],base+dp(20),p);
                 p.setTypeface(null);p.setTextSize(dp(10));p.setColor(t.textMuted);c.drawText(mmss(v[i]),cx[i],base+dp(36),p);}
             p.setTextAlign(Paint.Align.LEFT);
         }
@@ -315,7 +315,7 @@ final class MetricViews {
                 }
                 c.restore();
             }
-            p.setShader(null);p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);p.setColor(t.text);p.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));p.setTextSize(s*.105f);c.drawText(big,cx,cy+s*.025f,p);
+            p.setShader(null);p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);p.setColor(t.text);p.setTypeface(Fonts.bold());p.setTextSize(s*.105f);c.drawText(big,cx,cy+s*.025f,p);
             p.setTypeface(null);p.setTextSize(s*.06f);p.setColor(t.textMuted);c.drawText(small,cx,cy+s*.11f,p);p.setTextAlign(Paint.Align.LEFT);
         }
     }
@@ -411,7 +411,7 @@ final class MetricViews {
         private final org.json.JSONArray st;private final int total;private final long start;
         Hypno(Context c,KadammTheme t,org.json.JSONArray stages,int totalMin,long startMs){super(c,t);st=stages;total=Math.max(1,totalMin);start=startMs;setContentDescription("Sleep stages through the night");}
         static int row(int stage){switch(stage){case 1:case 3:case 7:return 0;case 6:return 1;case 5:return 3;default:return 2;}}
-        static final int[] COLORS={Color.rgb(242,139,130),Color.rgb(130,177,255),Color.rgb(66,133,244),Color.rgb(98,42,190)};
+        static final int[] COLORS={Color.rgb(242,139,130),Color.rgb(130,177,255),Color.rgb(66,133,244),Color.rgb(29,78,216)};
         @Override protected void onDraw(Canvas c){
             float w=getWidth(),h=getHeight(),left=dp(44),bottom=h-dp(16),rowH=(bottom-dp(4))/4f;String[] names={"Awake","REM","Light","Deep"};
             p.setTextSize(dp(10));p.setTextAlign(Paint.Align.RIGHT);
@@ -424,7 +424,7 @@ final class MetricViews {
     }
 
     /** Tier colours for badges: bronze (easy), silver (medium), gold (hard), amethyst (extreme). */
-    static final int[][] TIER={{Color.rgb(214,140,86),Color.rgb(140,78,40)},{Color.rgb(214,222,232),Color.rgb(120,132,148)},{Color.rgb(255,214,92),Color.rgb(196,128,8)},{Color.rgb(196,140,255),Color.rgb(98,42,190)}};
+    static final int[][] TIER={{Color.rgb(214,140,86),Color.rgb(140,78,40)},{Color.rgb(214,222,232),Color.rgb(120,132,148)},{Color.rgb(255,214,92),Color.rgb(196,128,8)},{Color.rgb(147,197,253),Color.rgb(29,78,216)}};
     static final String[] TIER_NAMES={"Easy","Medium","Hard","Extreme"};
 
     /** A badge as a medal: a tier-coloured hexagon with the icon, or a grey one with a progress arc while locked. */

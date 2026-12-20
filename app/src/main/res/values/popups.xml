@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pop-ups (confirmations, lists, pickers). GlassPopup draws the glass; these colours are for the parts Android draws
+     itself (ticks, dials, calendar) and repeat glass/Tokens.kt: steps accent and text. Light or dark follows the app's own setting. -->
+<resources>
+    <style name="KadammPopup.Dark" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#FF22D3EE</item>
+        <item name="android:textColorPrimary">#F2FFFFFF</item>
+        <item name="android:textColorSecondary">#BDFFFFFF</item>
+        <item name="android:textColorAlertDialogListItem">#F2FFFFFF</item>
+    </style>
+    <style name="KadammPopup.Light" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#FF0E7490</item>
+        <item name="android:textColorPrimary">#FF041B2D</item>
+        <item name="android:textColorSecondary">#B8041B2D</item>
+        <item name="android:textColorAlertDialogListItem">#FF041B2D</item>
+    </style>
+    <style name="KadammPopup" />
+</resources>

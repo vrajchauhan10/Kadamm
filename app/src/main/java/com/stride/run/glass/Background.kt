@@ -55,13 +55,15 @@ enum class Form { Capsule, Bead, Lap }
 @Composable fun BoxScope.FloatingShape(form: Form, size: Dp, x: Dp, y: Dp, time: FloatState, phase: Float, tilt: Float, depth: Float, scroll: () -> Float = { 0f }) {
     val p = LocalPalette.current; val light = if (p.dark) .30f else .85f; val glow = p.glows[if (form == Form.Lap) 0 else 1]
     Box(Modifier.offset(x, y).size(size).graphicsLayer {
-        val t = time.floatValue * .35f + phase; translationY = 9.dp.toPx() * sin(t) - scroll() * depth; translationX = 5.dp.toPx() * cos(t * .7f); rotationZ = tilt + 5f * sin(t * .6f); alpha = if (p.dark) .75f else .9f
+        val t = time.floatValue * .35f + phase; translationY = 9.dp.toPx() * sin(t) - scroll() * depth; translationX = 5.dp.toPx() * cos(t * .7f); rotationZ = tilt + 5f * sin(t * .6f)
     }.drawWithCache {
-        val s = this.size; val fill = Brush.linearGradient(listOf(Color.White.copy(alpha = light), glow.copy(alpha = .46f), glow.copy(alpha = .14f)), Offset.Zero, Offset(s.width, s.height))
-        val edge = Brush.linearGradient(listOf(Color.White.copy(alpha = .55f), Color.White.copy(alpha = .04f)), Offset.Zero, Offset(s.width, s.height)); val line = 1.dp.toPx()
+        // Faded in the colours, not with a see-through layer, which would need a drawing pass of its own.
+        val see = if (p.dark) .75f else .9f
+        val s = this.size; val fill = Brush.linearGradient(listOf(Color.White.copy(alpha = (light) * see), glow.copy(alpha = (.46f) * see), glow.copy(alpha = (.14f) * see)), Offset.Zero, Offset(s.width, s.height))
+        val edge = Brush.linearGradient(listOf(Color.White.copy(alpha = (.55f) * see), Color.White.copy(alpha = (.04f) * see)), Offset.Zero, Offset(s.width, s.height)); val line = 1.dp.toPx()
         onDrawBehind {
             when (form) {
-                Form.Bead -> { drawCircle(fill); drawCircle(edge, style = Stroke(line), radius = s.minDimension / 2 - line); drawCircle(Color.White.copy(alpha = light), s.minDimension * .09f, Offset(s.width * .34f, s.height * .30f)) }
+                Form.Bead -> { drawCircle(fill); drawCircle(edge, style = Stroke(line), radius = s.minDimension / 2 - line); drawCircle(Color.White.copy(alpha = light * see), s.minDimension * .09f, Offset(s.width * .34f, s.height * .30f)) }
                 Form.Lap -> { val t = s.minDimension * .2f; drawCircle(fill, s.minDimension / 2 - t / 2, style = Stroke(t)); drawCircle(edge, s.minDimension / 2 - line, style = Stroke(line)) }
                 Form.Capsule -> { val t = s.width * .15f; val box = Size(s.width - t, s.width * .5f - t); val at = Offset(t / 2, t / 2); val r = CornerRadius(box.height / 2)
                     drawRoundRect(fill, at, box, r, style = Stroke(t)); drawRoundRect(edge, Offset(line, line), Size(s.width - 2 * line, s.width * .5f - 2 * line), CornerRadius(s.width * .25f), style = Stroke(line)) }

@@ -315,7 +315,8 @@ public class RecorderService extends Service implements LocationListener, Sensor
             .setContentText(detail).setSubText(status).setStyle(new Notification.BigTextStyle().bigText(detail+"\n"+String.format(Locale.US,"Today %,d of %,d steps",today,goal)))
             .setContentIntent(pi).setDeleteIntent(hiddenPi()).setOngoing(true).setOnlyAlertOnce(true).setCategory("workout")
             .setVisibility(getSharedPreferences("kadamm_settings",MODE_PRIVATE).getBoolean("notifyLockPublic",true)?Notification.VISIBILITY_PUBLIC:Notification.VISIBILITY_PRIVATE)
-            .setProgress(1000,(int)Math.min(1000,today*1000L/Math.max(1,goal)),false).setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
+            .setProgress(1000,(int)Math.min(1000,today*1000L/Math.max(1,goal)),false);
+        if(Build.VERSION.SDK_INT>=31)b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         if(!paused){b.setUsesChronometer(true).setShowWhen(true).setWhen(System.currentTimeMillis()-ms);}else b.setShowWhen(false);
         android.os.Bundle extras=new android.os.Bundle();
         extras.putBoolean("android.requestPromotedOngoing",true);

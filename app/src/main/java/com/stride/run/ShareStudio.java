@@ -209,7 +209,7 @@ final class ShareStudio extends Dialog {
     private void say(String s){Toast.makeText(a,s,Toast.LENGTH_SHORT).show();}
     private LinearLayout col(){LinearLayout l=new LinearLayout(a);l.setOrientation(LinearLayout.VERTICAL);return l;}
     private LinearLayout row(){LinearLayout l=new LinearLayout(a);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
-    private TextView tx(String s,int sp,int color,boolean bold){TextView t=new TextView(a);t.setText(s);t.setTextSize(sp);t.setTextColor(color);if(bold)t.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));return t;}
+    private TextView tx(String s,int sp,int color,boolean bold){TextView t=new TextView(a);t.setText(s);t.setTextSize(sp);t.setTextColor(color);if(bold)t.setTypeface(Fonts.bold());return t;}
     private Drawable round(int color,float r){GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(r*d);return new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.argb(60,255,255,255)),g,null);}
     private TextView chip(String s){TextView t=tx(s,13,WHITE,true);t.setGravity(Gravity.CENTER);t.setFocusable(true);t.setPadding(dp(14),0,dp(14),0);paint(t,false);return t;}
     private void paint(TextView t,boolean on){t.setBackground(round(on?ACCENT:PANEL,20));t.setTextColor(on?Color.WHITE:WHITE);t.setSelected(on);}
@@ -257,7 +257,7 @@ final class ShareStudio extends Dialog {
 
             Piece stats=new Piece("Numbers",.5f,.82f,true){@Override void draw(Canvas cv,Paint q,int ink){
                 float l=-w/2,t=-h/2;logo.setTint(ink);logo.setBounds(Math.round(l),Math.round(t),Math.round(l+72),Math.round(t+72));logo.draw(cv);q.setColor(ink);q.setTypeface(Typeface.create("sans-serif-black",Typeface.NORMAL));q.setTextSize(48);q.setLetterSpacing(.1f);cv.drawText("KADAMM",l+90,t+53,q);q.setLetterSpacing(0);
-                for(int i=0;i<n.size();i++){float x=l+i%3*w/3,y=t+i/3*112+128;q.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));q.setTextSize(28);cv.drawText(n.get(i)[0],x,y,q);
+                for(int i=0;i<n.size();i++){float x=l+i%3*w/3,y=t+i/3*112+128;q.setTypeface(Fonts.bold());q.setTextSize(28);cv.drawText(n.get(i)[0],x,y,q);
                     q.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));float s=50;q.setTextSize(s);while(q.measureText(n.get(i)[1])>w/3-18&&s>28)q.setTextSize(s-=2);cv.drawText(n.get(i)[1],x,y+50,q);}
             }};
             stats.w=930;stats.h=94+Math.max(1,(n.size()+2)/3)*112;pieces.add(stats);
@@ -283,7 +283,7 @@ final class ShareStudio extends Dialog {
             String under=(day?"My day · "+o.optInt("sessions")+(o.optInt("sessions")==1?" session":" sessions"):run?"Run":"Walk")+" · "+time(o.optLong("durationMs"));
             Piece big=new Piece("Big number",.5f,.3f,false){@Override void draw(Canvas cv,Paint q,int ink){
                 q.setColor(ink);q.setTypeface(Typeface.create("sans-serif-black",Typeface.NORMAL));q.setTextSize(190);float a=q.measureText(lead);q.setTextSize(64);float u=q.measureText(" "+unit),x=-(a+u)/2;q.setTextSize(190);cv.drawText(lead,x,40,q);q.setTextSize(64);cv.drawText(" "+unit,x+a,40,q);
-                q.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));q.setTextSize(42);q.setTextAlign(Paint.Align.CENTER);cv.drawText(under,0,104,q);q.setTextAlign(Paint.Align.LEFT);
+                q.setTypeface(Fonts.bold());q.setTextSize(42);q.setTextAlign(Paint.Align.CENTER);cv.drawText(under,0,104,q);q.setTextAlign(Paint.Align.LEFT);
             }};
             big.w=780;big.h=270;pieces.add(big);
         }

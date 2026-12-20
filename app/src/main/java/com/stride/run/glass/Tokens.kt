@@ -53,12 +53,12 @@ object DeepOcean {
 
     /** The same colours, deeper: on pale aqua the bright ones are too faint to read. */
     val Light = Palette(
-        dark = false, background = listOf(Color(0xFFE8F7F9), Color(0xFFDDF2F5), Color(0xFFCDEBEF)), glows = listOf(Color(0xFF14B8A6), Color(0xFF22D3EE)), glowAlpha = .16f,
+        dark = false, background = listOf(Color(0xFFE8F7F9), Color(0xFFCFEDF3), Color(0xFFAEE0E9)), glows = listOf(Color(0xFF14B8A6), Color(0xFF22D3EE)), glowAlpha = .28f,
         text = navy, textMuted = navy.copy(alpha = .72f),
-        cardScrim = Color.White.copy(alpha = .30f), cardTop = Color.White.copy(alpha = .80f), cardBottom = Color.White.copy(alpha = .45f),
-        borderTop = Color.White, borderBottom = Color(0xFF0E7490).copy(alpha = .16f), highlight = Color.White, tintAlpha = .05f, shadowAlpha = .07f,
+        cardScrim = Color.White.copy(alpha = .22f), cardTop = Color.White.copy(alpha = .78f), cardBottom = Color.White.copy(alpha = .36f),
+        borderTop = Color.White, borderBottom = Color(0xFF0E7490).copy(alpha = .26f), highlight = Color.White, tintAlpha = .06f, shadowAlpha = .13f,
         well = Color.White.copy(alpha = .85f), track = navy.copy(alpha = .10f),
-        blurTint = Color.White.copy(alpha = .62f), blurFallback = Color(0xF5F4FBFC), overlayScrim = navy.copy(alpha = .30f),
+        blurTint = Color.White.copy(alpha = .56f), blurFallback = Color(0xF5F4FBFC), overlayScrim = navy.copy(alpha = .30f),
         pill = navy, onPill = Color.White, pillIcon = listOf(Color(0xFF22D3EE), Color(0xFF34D399)),
         bar = navy.copy(alpha = .55f), barSelected = listOf(Color(0xFF0E7490), Color(0xFF047857)), shimmer = Color.White.copy(alpha = .75f),
         good = Color(0xFF047857), warning = Color(0xFF92400E), bad = Color(0xFFBE123C),

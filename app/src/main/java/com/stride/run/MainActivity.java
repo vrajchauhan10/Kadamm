@@ -7,6 +7,12 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import com.stride.run.glass.GlassDrawable;
+import com.stride.run.glass.GlassPopup;
+import com.stride.run.glass.GlassShell;
+import com.stride.run.glass.SyncLook;
+import com.stride.run.glass.Tone;
+import com.stride.run.glass.ViewColors;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.ColorDrawable;
@@ -43,28 +49,48 @@ import java.util.Date;
 import java.util.Locale;
 import java.util.Map;
 
-public class MainActivity extends Activity {
+public class MainActivity extends androidx.activity.ComponentActivity {
     private static final int PERMISSIONS=100;
     private static final String APP_VERSION="13.0.0";private int dailyGoal(){return getSharedPreferences("kadamm_settings",MODE_PRIVATE).getInt("stepGoal",10000);}
     private int bg,panel,raised,lime,violet,accentOn,ink,muted,line,focus,positive,warning,critical; private boolean darkTheme=true;
-    private SharedPreferences prefs; private FrameLayout root,drawerLayer; private LinearLayout shell,content,nav,drawer,navToday,navHistory,navProfile; private View drawerScrim; private ScrollView scroller; private TextView timer,distance,pace,steps,status,start,todayCount,todayDistance,dailyStepValue,dailyGoalMessage,accuracyLabel,activityModeLabel,todayActiveTime,todayWalkDistance,todayRunDistance,todayCaloriesValue;private ProgressBar dailyGoalProgress,dailyDistanceProgress; private TextView dailyDistanceValue;private View dailyGoalCard; private RouteView route; private Handler handler=new Handler(Looper.getMainLooper()); private String page="Today",activityType="Walk",activityRange="7D"; private Calendar shownMonth=Calendar.getInstance(),selectedDate=Calendar.getInstance(); private JSONObject lastSession; private float gestureDownX,gestureDownY;private long gestureDownAt;
+    private SharedPreferences prefs; private FrameLayout root; private FrameLayout shell; private LinearLayout content,drawer;  private ScrollView scroller; private TextView timer,distance,pace,steps,status,start,todayCount,todayDistance,dailyStepValue,dailyGoalMessage,accuracyLabel,activityModeLabel,todayActiveTime,todayWalkDistance,todayRunDistance,todayCaloriesValue;private ProgressBar dailyGoalProgress,dailyDistanceProgress; private TextView dailyDistanceValue;private View dailyGoalCard; private RouteView route; private Handler handler=new Handler(Looper.getMainLooper()); private String page="Today",activityType="Walk",activityRange="7D"; private Calendar shownMonth=Calendar.getInstance(),selectedDate=Calendar.getInstance(); private JSONObject lastSession; private float gestureDownX,gestureDownY;private long gestureDownAt;
     private static final int STEP_PERMISSION=101;private ProgressRingView ring;private TextView heroPercent,heroRemaining,heroDistance,heroSource,heroStart,heroNote;private View trackCard;private LinearLayout trackStats,trackEnd;private TextView heroSessions;private TextView liveSpeed,liveElev,liveKcal;private Map<String,Long> dayTotals;private double idleLat,idleLon;private float idleAcc;private boolean hasIdle,stepListening,stepSetupShown,resumed,syncing;private long lastHealthRefresh;
     private final SensorEventListener stepListener=new SensorEventListener(){@Override public void onSensorChanged(SensorEvent e){DaySteps.ingest(MainActivity.this,e.values[0]);}@Override public void onAccuracyChanged(Sensor sensor,int accuracy){}};
     private final Runnable refresh=()->{updateLive();handler.postDelayed(this.refresh,1000);};
     @Override public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("stride_state",MODE_PRIVATE);if((getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)android.os.StrictMode.setThreadPolicy(new android.os.StrictMode.ThreadPolicy.Builder().detectNetwork().detectCustomSlowCalls().penaltyLog().build());RecorderService.recover(this);applyTheme();buildShell();if(getIntent()!=null&&getIntent().getStringExtra("page")!=null)page=pageFrom(getIntent());handleDayIntent(getIntent());if(getIntent()!=null&&getIntent().getBooleanExtra("startWalk",false)&&!prefs.getBoolean("active",false)&&LocalAccount.loggedIn(this)){activityType="Walk";root.post(this::onRecord);}AutoTrack.sync(this);VehicleSteps.importLedger(this);renderPage();handler.post(refresh);if(!LocalAccount.loggedIn(this)&&!LocalAccount.guest(this))showAuth(LocalAccount.exists(this));else{SharedPreferences ip=getSharedPreferences("kadamm_settings",MODE_PRIVATE);long now0=System.currentTimeMillis();
             // The opening animation only on a fresh start, at most every 6 hours; never when Android brings the app back.
             if(b==null&&now0-ip.getLong("introAt",0)>6*3600000L){ip.edit().putLong("introAt",now0).apply();playIntro(null);}firstRunPermissions();}if(prefs.getBoolean("active",false))root.post(this::openLive);}
-    private void applyTheme(){String mode=getSharedPreferences("kadamm_settings",MODE_PRIVATE).getString("themeMode","system");KadammTheme t=KadammTheme.resolve(this,mode);darkTheme=t.dark;bg=t.background;panel=t.surface;raised=t.surfaceRaised;lime=t.accent;violet=t.accentSecondary;accentOn=t.accentOn;ink=t.text;muted=t.textMuted;line=t.border;focus=t.focus;positive=t.positive;warning=t.warning;critical=t.critical;getWindow().setBackgroundDrawable(new ColorDrawable(bg));getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(panel);getWindow().getDecorView().setSystemUiVisibility(darkTheme?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);if(root!=null)root.setBackgroundColor(bg);if(nav!=null)nav.setBackgroundColor(panel);if(route!=null)route.setTheme(bg,raised,lime,darkTheme);}
+    private void applyTheme(){String mode=getSharedPreferences("kadamm_settings",MODE_PRIVATE).getString("themeMode","system");KadammTheme t=KadammTheme.resolve(this,mode);darkTheme=t.dark;bg=t.background;panel=t.surface;raised=t.surfaceRaised;lime=t.accent;violet=t.accentSecondary;accentOn=t.accentOn;ink=t.text;muted=t.textMuted;line=t.border;focus=t.focus;positive=t.positive;warning=t.warning;critical=t.critical;getWindow().setBackgroundDrawable(new ColorDrawable(bg));GlassShell.bars(this,darkTheme);if(root!=null)root.setBackgroundColor(Color.TRANSPARENT);if(glass!=null)glass.setDark(darkTheme);if(route!=null)route.setTheme(bg,raised,lime,darkTheme);}
     private int dp(float x){return (int)(x*getResources().getDisplayMetrics().density+.5f);} private LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;} private LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(0);l.setGravity(Gravity.CENTER_VERTICAL);return l;} private LinearLayout.LayoutParams lp(int w,int h){return new LinearLayout.LayoutParams(w<0?w:dp(w),h<0?h:dp(h));}
-    private TextView tx(String s,int sz,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(sz);t.setTextColor(color);if(bold)t.setTypeface(Typeface.create("sans-serif-medium",0));return t;} private GradientDrawable shape(int c,int r){GradientDrawable d=new GradientDrawable();d.setColor(c);d.setCornerRadius(dp(r));return d;}
-    private void buildShell(){root=new FrameLayout(this);root.setBackgroundColor(bg);setContentView(root);shell=col();FrameLayout.LayoutParams shellParams=new FrameLayout.LayoutParams(-1,-1);root.addView(shell,shellParams);scroller=new ScrollView(this);scroller.setFillViewport(true);scroller.setClipToPadding(false);content=col();content.setPadding(dp(20),dp(18),dp(20),dp(20));scroller.addView(content);shell.addView(scroller,new LinearLayout.LayoutParams(-1,0,1));buildMiniBar();nav=row();nav.setPadding(dp(10),dp(6),dp(10),dp(6));nav.setBackgroundColor(panel);shell.addView(nav,lp(-1,72));navToday=navItem("Today","◷");navHistory=navItem("History","▦");navProfile=navItem("Profile","◉");
-        drawerLayer=new FrameLayout(this);drawerLayer.setVisibility(View.GONE);root.addView(drawerLayer,new FrameLayout.LayoutParams(-1,-1));drawerScrim=new View(this);drawerScrim.setBackgroundColor(Color.argb(155,0,0,0));drawerLayer.addView(drawerScrim,new FrameLayout.LayoutParams(-1,-1));drawerScrim.setOnClickListener(v->closeDrawer());drawer=col();drawer.setPadding(dp(20),dp(24),dp(16),dp(18));drawer.setBackground(panelShape(0));drawer.setElevation(dp(18));FrameLayout.LayoutParams drawerParams=new FrameLayout.LayoutParams(Math.min(dp(340),getResources().getDisplayMetrics().widthPixels-dp(48)),-1,Gravity.START);drawerLayer.addView(drawer,drawerParams);
-        root.setOnApplyWindowInsetsListener((v,insets)->{int l,t,r,b;if(Build.VERSION.SDK_INT>=30){android.graphics.Insets safe=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());l=safe.left;t=safe.top;r=safe.right;b=safe.bottom;}else{l=insets.getSystemWindowInsetLeft();t=insets.getSystemWindowInsetTop();r=insets.getSystemWindowInsetRight();b=insets.getSystemWindowInsetBottom();}root.setPadding(l,t,r,b);return insets;});root.requestApplyInsets();}
+    private TextView tx(String s,int sz,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(sz);t.setTextColor(color);t.setTypeface(bold?Fonts.bold():Fonts.regular());return t;} private GradientDrawable shape(int c,int r){GradientDrawable d=new GradientDrawable();d.setColor(c);d.setCornerRadius(dp(r));return d;}
+    /**
+     * From the back: the glass frame (background, page, dock; {@link GlassShell}), then {@code root} with the layers that
+     * cover pages (live session, map, sign-in), which stay clear of the system bars. The menu is part of the frame, so it can blur the page.
+     */
+    private FrameLayout base;private GlassShell glass;private int insetTop,insetBottom;
+    private void buildShell(){
+        base=new FrameLayout(this);setContentView(base);shell=new FrameLayout(this);
+        scroller=new ScrollView(this);scroller.setFillViewport(true);scroller.setClipToPadding(false);scroller.setVerticalScrollBarEnabled(false);content=col();content.setPadding(dp(20),dp(18),dp(20),dp(20));scroller.addView(content);shell.addView(scroller,new FrameLayout.LayoutParams(-1,-1));buildMiniBar();
+        drawer=col();drawer.setClickable(true);glass=new GlassShell(this,shell,drawer,i->openTab(TABS[i]));glass.setDark(darkTheme);scroller.setOnScrollChangeListener((v,x,y,ox,oy)->glass.setScroll(y));base.addView(glass.getView(),new FrameLayout.LayoutParams(-1,-1));
+        root=new FrameLayout(this);base.addView(root,new FrameLayout.LayoutParams(-1,-1));
+        base.setOnApplyWindowInsetsListener((v,insets)->{int l,t,r,b;if(Build.VERSION.SDK_INT>=30){android.graphics.Insets safe=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());l=safe.left;t=safe.top;r=safe.right;b=safe.bottom;}else{l=insets.getSystemWindowInsetLeft();t=insets.getSystemWindowInsetTop();r=insets.getSystemWindowInsetRight();b=insets.getSystemWindowInsetBottom();}
+            root.setPadding(l,t,r,b);insetTop=t;insetBottom=b;placePage();padDrawer();return insets;});base.requestApplyInsets();
+    }
+    /** Pages scroll behind the status bar, the live bar and the dock, but start and end clear of them. */
+    private void placePage(){
+        if(scroller==null)return;int dock=insetBottom+dp(GlassShell.DOCK_SPACE),bottom=dock+(miniBar!=null&&miniBar.getVisibility()==View.VISIBLE?dp(84):0);
+        if(scroller.getPaddingTop()!=insetTop||scroller.getPaddingBottom()!=bottom)scroller.setPadding(0,insetTop,0,bottom);
+        if(miniBar!=null){FrameLayout.LayoutParams p=(FrameLayout.LayoutParams)miniBar.getLayoutParams();if(p.bottomMargin!=dock){p.bottomMargin=dock;miniBar.setLayoutParams(p);}}
+    }
+    private void padDrawer(){drawer.setPadding(dp(14),dp(14)+insetTop,dp(14),dp(10)+insetBottom);}
+    /** A tab of the dock. The one you're on scrolls to its top. */
+    private void openTab(String title){if(title.equals(page)&&scroller!=null){scroller.smoothScrollTo(0,0);return;}navigate(title);}
+    private void showDock(){glass.showTab(tabIndex(page));}
     @Override public boolean dispatchTouchEvent(MotionEvent ev){
         int a=ev.getActionMasked();
         if(a==MotionEvent.ACTION_DOWN){gestureDownX=ev.getX();gestureDownY=ev.getY();gestureDownAt=System.currentTimeMillis();dragging=false;beginPull(ev);}
         if(pull.handle(ev,c->super.dispatchTouchEvent(c)))return true;
-        boolean pager=!RouteView.gestureActive&&tabIndex(page)>=0&&drawerLayer!=null&&drawerLayer.getVisibility()!=View.VISIBLE&&(liveLayer==null||liveLayer.getVisibility()!=View.VISIBLE)&&(mapLayer==null||mapLayer.getVisibility()!=View.VISIBLE)&&ev.getPointerCount()==1;
+        boolean pager=!RouteView.gestureActive&&tabIndex(page)>=0&&!glass.getMenuOpen()&&(liveLayer==null||liveLayer.getVisibility()!=View.VISIBLE)&&(mapLayer==null||mapLayer.getVisibility()!=View.VISIBLE)&&ev.getPointerCount()==1;
         float dx=ev.getX()-gestureDownX,dy=ev.getY()-gestureDownY;
         if(pager&&a==MotionEvent.ACTION_MOVE){
             if(!dragging&&Math.abs(dx)>dp(20)&&Math.abs(dx)>Math.abs(dy)*1.7f){
@@ -90,24 +116,37 @@ public class MainActivity extends Activity {
     }
     // ---- Pull down to sync ----
     private static final java.util.List<String> PULL_PAGES=java.util.Arrays.asList("Today","History","Health","Body","Sources");
-    private boolean pullReady,pulling;private TextView pullPill;
+    private boolean pullReady,pulling;
     /** At the top of a page with synced figures, dragging down syncs. Returns true while it has the gesture. */
     private boolean pullToSync(MotionEvent ev,int a,float dx,float dy){
-        if(a==MotionEvent.ACTION_DOWN){pulling=false;pullReady=PULL_PAGES.contains(page)&&scroller.getScrollY()==0&&authLayer==null&&(drawerLayer==null||drawerLayer.getVisibility()!=View.VISIBLE)&&(liveLayer==null||liveLayer.getVisibility()!=View.VISIBLE)&&(mapLayer==null||mapLayer.getVisibility()!=View.VISIBLE);return false;}
+        if(a==MotionEvent.ACTION_DOWN){pulling=false;pullReady=PULL_PAGES.contains(page)&&scroller.getScrollY()==0&&authLayer==null&&(!glass.getMenuOpen())&&(liveLayer==null||liveLayer.getVisibility()!=View.VISIBLE)&&(mapLayer==null||mapLayer.getVisibility()!=View.VISIBLE);return false;}
         if(!pullReady)return false;if(RouteView.gestureActive||ev.getPointerCount()>1){pullReady=false;return false;}
         if(a==MotionEvent.ACTION_MOVE&&!pulling){
             if(dy<-dp(8)||Math.abs(dx)>dp(20)||scroller.getScrollY()>0){pullReady=false;return false;}
             if(dy<dp(24))return false;pulling=true;MotionEvent cancel=MotionEvent.obtain(ev);cancel.setAction(MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();
-            if(pullPill==null){pullPill=tx("",13,ink,true);pullPill.setPadding(dp(18),dp(10),dp(18),dp(10));pullPill.setBackground(panelShape(22));pullPill.setElevation(dp(6));root.addView(pullPill,new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL));}
-            pullPill.bringToFront();pullPill.animate().cancel();pullPill.setVisibility(View.VISIBLE);
         }
         if(!pulling)return false;boolean far=dy>dp(110);
-        if(a==MotionEvent.ACTION_MOVE){pullPill.setText(far?"Let go to sync":"Pull to sync");pullPill.setAlpha(Math.min(1,dy/dp(90)));pullPill.setTranslationY(Math.min(dy,dp(150))*.4f);return true;}
+        if(a==MotionEvent.ACTION_MOVE){glass.pull(dy/dp(90),far);return true;}
         pulling=false;pullReady=false;if(a!=MotionEvent.ACTION_UP||!far){hidePull();return true;}
-        pullPill.setText("Syncing…");DaySteps.sample(this,()->HealthSync.refresh(this,()->{String e=getSharedPreferences("kadamm_health",MODE_PRIVATE).getString("syncError",null);if(pullPill!=null)pullPill.setText(e==null?"Up to date":"The sync didn't finish");handler.postDelayed(this::hidePull,900);if(resumed&&"Sources".equals(page))renderPageNow();}));
+        syncAsked();DaySteps.sample(this,()->HealthSync.refresh(this,()->{syncEnded();if(resumed&&"Sources".equals(page))renderPageNow();}));
         return true;
     }
-    private void hidePull(){if(pullPill!=null&&!pulling)pullPill.animate().alpha(0).translationY(0).setDuration(180).withEndAction(()->{if(!pulling)pullPill.setVisibility(View.GONE);}).start();}
+    private void hidePull(){if(!pulling)glass.setSync(SyncLook.Hidden);}
+    /** The capsule at the top shows every sync while the app is open; one you asked for also says how it ended. */
+    private boolean syncWanted;private long syncShownAt;
+    private void syncAsked(){syncWanted=true;syncShownAt=android.os.SystemClock.uptimeMillis();glass.setSync(SyncLook.Running);handler.removeCallbacks(syncCheck);handler.postDelayed(syncCheck,6000);}
+    /** The circle never outlives the work, whichever way that ended. */
+    private final Runnable syncCheck=new Runnable(){public void run(){if(glass.getSync()!=SyncLook.Running)return;if(!SyncManager.running())syncEnded();handler.postDelayed(this,2000);}};
+    private void syncStarted(){if(glass.getSync()==SyncLook.Running)return;syncWanted=false;handler.postDelayed(()->{if(SyncManager.running()&&resumed&&!pulling&&glass.getSync()!=SyncLook.Running){syncShownAt=android.os.SystemClock.uptimeMillis();glass.setSync(SyncLook.Running);}},300);}
+    private void syncEnded(){
+        if(glass.getSync()!=SyncLook.Running)return;
+        // Long enough to be seen, even when there was little to read.
+        handler.postDelayed(()->{
+            if(SyncManager.running()||glass.getSync()!=SyncLook.Running)return;boolean failed=getSharedPreferences("kadamm_health",MODE_PRIVATE).getString("syncError",null)!=null;
+            SyncLook end=failed?SyncLook.Failed:SyncLook.Done;if(!syncWanted&&!failed){glass.setSync(SyncLook.Hidden);return;}
+            glass.setSync(end);handler.postDelayed(()->{if(glass.getSync()==end)glass.setSync(SyncLook.Hidden);},1400);
+        },Math.max(0,700-(android.os.SystemClock.uptimeMillis()-syncShownAt)));
+    }
     // ---- Goal celebration ----
     private FrameLayout celebrateLayer;
     /** Once a day, the first time Kadamm is on screen after the step goal is reached: confetti and a trophy card. */
@@ -128,7 +167,7 @@ public class MainActivity extends Activity {
         TextView sub=tx(n>goal?String.format(Locale.US,"Daily goal done, and %,d more on top. Brilliant.",n-goal):"Daily goal done. Brilliant.",15,ink,false);sub.setGravity(Gravity.CENTER);LinearLayout.LayoutParams sp=lp(-1,-2);sp.topMargin=dp(6);card.addView(sub,sp);
         TextView st=tx(streak[0]>1?String.format(Locale.US,"🔥 %d-day streak%s",streak[0],streak[0]>=streak[1]?" · your best ever":""):"🔥 Day one of a new streak",13,flame(),true);st.setGravity(Gravity.CENTER);LinearLayout.LayoutParams stp=lp(-1,-2);stp.topMargin=dp(10);card.addView(st,stp);
         LinearLayout btns=row();LinearLayout.LayoutParams btp=lp(-1,50);btp.topMargin=dp(20);card.addView(btns,btp);
-        Button share=button("Share",raised,ink),ok=button("Keep going",positive,darkTheme?Color.rgb(11,11,13):Color.WHITE);ok.setTextSize(15);share.setTextSize(15);
+        Button share=button("Share",raised,ink),ok=button("Keep going",positive,accentOn);ok.setTextSize(15);share.setTextSize(15);
         btns.addView(share,new LinearLayout.LayoutParams(0,-1,1));LinearLayout.LayoutParams okp=new LinearLayout.LayoutParams(0,-1,1);okp.leftMargin=dp(10);btns.addView(ok,okp);
         Runnable close=()->{FrameLayout l=celebrateLayer;celebrateLayer=null;if(l!=null)l.animate().alpha(0f).setDuration(200).withEndAction(()->root.removeView(l)).start();};
         ok.setOnClickListener(v->close.run());celebrateLayer.setOnClickListener(v->close.run());share.setOnClickListener(v->{close.run();if(heroShare!=null&&heroShare.isAttachedToWindow())heroShare.postDelayed(heroShare::performClick,350);else shareSheet("Share your goal",todayShareText(),null,null);});
@@ -145,12 +184,12 @@ public class MainActivity extends Activity {
     private static final android.view.animation.Interpolator EASE=new android.view.animation.PathInterpolator(.2f,0f,0f,1f);
     private void buildMiniBar(){
         miniBar=col();miniBar.setVisibility(View.GONE);miniBar.setClickable(true);miniBar.setFocusable(true);miniBar.setContentDescription("Live session. Open the map");
-        LinearLayout.LayoutParams mp=lp(-1,-2);mp.setMargins(dp(10),dp(4),dp(10),dp(4));shell.addView(miniBar,1,mp);
+        FrameLayout.LayoutParams mp=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);mp.setMargins(dp(20),dp(4),dp(20),0);shell.addView(miniBar,mp);
         LinearLayout r=row();r.setPadding(dp(10),dp(9),dp(8),dp(7));miniBar.addView(r,lp(-1,-2));
         FrameLayout ic=new FrameLayout(this);r.addView(ic,lp(42,42));mbIcon=icon(R.drawable.ic_walk,Color.WHITE,9);GradientDrawable ig=new GradientDrawable();ig.setShape(GradientDrawable.OVAL);ig.setColor(ShareCard.BLUE);mbIcon.setBackground(ig);ic.addView(mbIcon,new FrameLayout.LayoutParams(-1,-1));
         mbDot=new View(this);GradientDrawable dg=new GradientDrawable();dg.setShape(GradientDrawable.OVAL);dg.setColor(positive);dg.setStroke(dp(2),panel);mbDot.setBackground(dg);ic.addView(mbDot,new FrameLayout.LayoutParams(dp(13),dp(13),Gravity.TOP|Gravity.END));
         LinearLayout t=col();LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,-2,1);tp.leftMargin=dp(12);r.addView(t,tp);
-        mbTitle=tx("Walking",15,ink,true);mbTitle.setTypeface(Typeface.create("sans-serif-medium",0));t.addView(mbTitle);mbSub=tx("",11,muted,false);t.addView(mbSub);
+        mbTitle=tx("Walking",15,ink,true);mbTitle.setTypeface(Fonts.bold());t.addView(mbTitle);mbSub=tx("",11,muted,false);t.addView(mbSub);
         mbToggle=tx("Ⅱ",17,ink,true);mbToggle.setGravity(Gravity.CENTER);GradientDrawable tg=new GradientDrawable();tg.setShape(GradientDrawable.OVAL);tg.setColor(raised);mbToggle.setBackground(ripple(tg));mbToggle.setContentDescription("Pause");r.addView(mbToggle,lp(42,42));
         mbToggle.setOnClickListener(v->{command(RecorderService.ACTION_TOGGLE);v.animate().scaleX(.85f).scaleY(.85f).setDuration(80).withEndAction(()->v.animate().scaleX(1).scaleY(1).setDuration(120).start()).start();});
         TextView up=tx("⌃",20,muted,true);up.setGravity(Gravity.CENTER);r.addView(up,lp(30,42));
@@ -161,9 +200,9 @@ public class MainActivity extends Activity {
     /** Shows the bar while a session runs with the live screen closed; only the essentials: type, time, distance, steps to go. */
     private void updateMiniBar(){
         if(miniBar==null)return;boolean active=prefs.getBoolean("active",false),liveOpen=liveLayer!=null&&liveLayer.getVisibility()==View.VISIBLE&&!liveClosing;
-        boolean show=active&&!liveOpen&&authLayer==null;
-        if(!show){if(miniBar.getVisibility()==View.VISIBLE&&!liveOpen)miniBar.setVisibility(View.GONE);return;}
-        if(miniBar.getVisibility()!=View.VISIBLE)revealMiniBar();
+        boolean show=active&&!liveOpen&&authLayer==null;glass.setPaused(active);
+        if(!show){if(miniBar.getVisibility()==View.VISIBLE&&!liveOpen)miniBar.setVisibility(View.GONE);placePage();return;}
+        if(miniBar.getVisibility()!=View.VISIBLE)revealMiniBar();placePage();
         boolean paused=prefs.getBoolean("paused",false),run="Run".equals(prefs.getString("currentType","Walk")),indoor="indoor".equals(prefs.getString("activityMode","outdoor"));
         int goal=dailyGoal();long today=DaySteps.todayTotal(this),left=Math.max(0,goal-today);
         GradientDrawable bgd=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{blend(panel,run?pink():lime,darkTheme?.24f:.13f),panel});bgd.setCornerRadius(dp(20));bgd.setStroke(dp(1),blend(line,run?pink():lime,.35f));miniBar.setBackground(bgd);
@@ -188,16 +227,13 @@ public class MainActivity extends Activity {
     private void beginPull(MotionEvent ev){
         if(pull==null)pull=new PullDown(getResources().getDisplayMetrics().density,true);
         View target=null;Runnable close=null;
-        if(authLayer!=null||(mapLayer!=null&&mapLayer.getVisibility()==View.VISIBLE)||(drawerLayer!=null&&drawerLayer.getVisibility()==View.VISIBLE)){}
+        if(authLayer!=null||(mapLayer!=null&&mapLayer.getVisibility()==View.VISIBLE)||(glass.getMenuOpen())){}
         else if(liveLayer!=null&&liveLayer.getVisibility()==View.VISIBLE){if(!scrolledDown(liveLayer)){target=liveLayer;close=this::closeLive;}}
         else if(tabIndex(page)<0&&scroller.getScrollY()==0){target=scroller;close=()->{scroller.setTranslationY(0);scroller.setAlpha(1f);onBackPressed();};}
         pull.begin(ev,target,close);
     }
     /** True when a scrolling view inside {@code v} is not at its top, so a downward drag should scroll it instead. */
     private boolean scrolledDown(View v){if(v.canScrollVertically(-1))return true;if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++)if(g.getChildAt(i).getVisibility()==View.VISIBLE&&scrolledDown(g.getChildAt(i)))return true;}return false;}
-    private String lastNavTap="";private long lastNavAt;
-    /** Tapping the tab you are on (or double-tapping any tab) scrolls back to the top. */
-    private LinearLayout navItem(String title,String icon){LinearLayout item=col();item.setGravity(Gravity.CENTER);item.setFocusable(true);String shown="Today".equals(title)?"Home":title;item.setContentDescription(shown);item.setOnClickListener(v->{if(title.equals(page)&&scroller!=null){scroller.smoothScrollTo(0,0);return;}long now=android.os.SystemClock.uptimeMillis();boolean dbl=title.equals(lastNavTap)&&now-lastNavAt<400;lastNavTap=title;lastNavAt=now;navigate(title);if(dbl&&scroller!=null)scroller.post(()->scroller.smoothScrollTo(0,0));});android.widget.ImageView symbol=icon(iconRes(title),muted,2);item.addView(symbol,lp(-1,28));TextView label=tx(shown,11,muted,true);label.setGravity(Gravity.CENTER);item.addView(label,lp(-1,20));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);p.setMargins(dp(3),0,dp(3),0);nav.addView(item,p);return item;}
     /**
      * Opens a page. The rebuild waits for the next frame, so it never happens inside the tap that asked for it:
      * tearing down the view being tapped crashed on some phones (ColorOS) and drew half a page on others.
@@ -207,23 +243,23 @@ public class MainActivity extends Activity {
         if(destination.equals(page)&&destination.equals(renderedPage)&&content!=null&&content.getChildCount()>0){closeDrawer();if(scroller!=null)scroller.smoothScrollTo(0,0);return;}
         page=destination;closeDrawer();handler.post(()->{if(destination.equals(page))renderPage();});
     }
-    private void openDrawer(){long dt0=android.os.SystemClock.uptimeMillis();buildDrawerContents();android.util.Log.d("KadammPerf","drawer built in "+(android.os.SystemClock.uptimeMillis()-dt0)+" ms");drawer.setBackgroundColor(panel);drawerLayer.setVisibility(View.VISIBLE);drawerLayer.setAlpha(0f);drawerLayer.animate().alpha(1f).setDuration(reducedMotion()?0:160).start();drawer.setTranslationX(-drawer.getLayoutParams().width);drawer.animate().translationX(0).setInterpolator(new android.view.animation.DecelerateInterpolator()).setDuration(reducedMotion()?0:240).start();}
-    private void closeDrawer(){if(drawerLayer==null||drawerLayer.getVisibility()!=View.VISIBLE)return;drawer.animate().translationX(-drawer.getLayoutParams().width).setDuration(reducedMotion()?0:160).start();drawerLayer.animate().alpha(0f).setDuration(reducedMotion()?0:120).withEndAction(()->drawerLayer.setVisibility(View.GONE)).start();}
+    private void openDrawer(){buildDrawerContents();glass.setMenuOpen(true);}
+    private void closeDrawer(){if(glass!=null)glass.setMenuOpen(false);}
     private boolean reducedMotion(){try{return android.provider.Settings.Global.getFloat(getContentResolver(),"animator_duration_scale",1f)<=0f;}catch(Exception e){return false;}}
     private LinearLayout drawerList;
     private void buildDrawerContents(){
-        drawer.removeAllViews();drawer.setPadding(dp(14),dp(14),dp(14),dp(14));
-        LinearLayout top=row();drawer.addView(top,lp(-1,48));
+        drawer.removeAllViews();padDrawer();
+        LinearLayout top=row();drawer.addView(top,lp(-1,48));top.setBackground(rippleOn(Color.TRANSPARENT,16));top.setFocusable(true);top.setContentDescription("Kadamm, go to Home");top.setOnClickListener(v->navigate("Today"));
         android.widget.ImageView logo=new android.widget.ImageView(this);logo.setImageResource(logoRes());LinearLayout.LayoutParams lgp=lp(38,38);lgp.leftMargin=dp(6);top.addView(logo,lgp);
         TextView word=tx("KADAMM",17,ink,true);word.setLetterSpacing(.14f);LinearLayout.LayoutParams wdp=lp(0,-2);wdp.weight=1;wdp.leftMargin=dp(10);top.addView(word,wdp);
         android.widget.ImageView close=icon(R.drawable.ic_close,muted,12);close.setContentDescription("Close menu");close.setFocusable(true);close.setBackground(rippleOn(Color.TRANSPARENT,24));top.addView(close,lp(48,48));close.setOnClickListener(v->closeDrawer());
         android.widget.ScrollView sv=new android.widget.ScrollView(this);sv.setVerticalScrollBarEnabled(false);LinearLayout.LayoutParams svp=new LinearLayout.LayoutParams(-1,0,1);svp.topMargin=dp(8);drawer.addView(sv,svp);
         drawerList=col();sv.addView(drawerList);
-        LinearLayout prof=row();prof.setPadding(dp(12),dp(12),dp(12),dp(12));prof.setBackground(shape(raised,18));drawerList.addView(prof,lp(-1,-2));
+        LinearLayout prof=row();prof.setPadding(dp(12),dp(12),dp(12),dp(12));drawerList.addView(prof,lp(-1,-2));
         prof.addView(avatarView(LocalAccount.current(this),44),lp(44,44));
-        LinearLayout who=col();LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(0,-2,1);wp.leftMargin=dp(12);prof.addView(who,wp);who.addView(tx(displayName(),16,ink,true));who.addView(tx(LocalAccount.email(this)!=null?LocalAccount.email(this):"Guest · tap to sign in",11,muted,false));prof.setFocusable(true);prof.setBackground(rippleOn(raised,18));prof.setOnClickListener(v->navigate("Profile"));
+        LinearLayout who=col();LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(0,-2,1);wp.leftMargin=dp(12);prof.addView(who,wp);who.addView(tx(displayName(),16,ink,true));who.addView(tx(LocalAccount.email(this)!=null?LocalAccount.email(this):"Guest · tap to sign in",11,muted,false));prof.setFocusable(true);prof.setBackground(ripple(panelShape(12)));prof.setOnClickListener(v->navigate("Profile"));
         JSONArray sessions=history();int count=countOn(sessions,todayKey(),null);boolean data=DaySteps.hasTodayData(this);long n=DaySteps.todayTotal(this);int goal=dailyGoal();
-        LinearLayout today=row();today.setPadding(dp(12),dp(12),dp(12),dp(12));GradientDrawable tb=shape(panel,18);tb.setStroke(dp(1),line);today.setBackground(tb);LinearLayout.LayoutParams tp=lp(-1,-2);tp.topMargin=dp(10);drawerList.addView(today,tp);
+        LinearLayout today=row();today.setPadding(dp(12),dp(12),dp(12),dp(12));today.setBackground(panelShape(12));LinearLayout.LayoutParams tp=lp(-1,-2);tp.topMargin=dp(10);drawerList.addView(today,tp);
         ProgressRingView mini=new ProgressRingView(this,chartTheme());mini.setCompact(true);mini.setProgress(n,goal,data);today.addView(mini,lp(60,60));
         LinearLayout tc=col();LinearLayout.LayoutParams tcp=new LinearLayout.LayoutParams(0,-2,1);tcp.leftMargin=dp(12);today.addView(tc,tcp);
         tc.addView(tx("TODAY",10,muted,true));tc.addView(tx(data?String.format(Locale.US,"%,d steps",n):"Steps not set up",18,ink,true));
@@ -241,8 +277,8 @@ public class MainActivity extends Activity {
         drawerAction("Permissions","gear","Permissions",null);drawerAction("Notifications","bell","Notifications",notificationsAllowed()?"On":"Off");drawerAction("Auto","run","Auto",AutoTrack.enabled(this)?"On":"Off");drawerAction("Share Kadamm","share","ShareApp","Send the app");
         drawerSection("APPEARANCE");
         LinearLayout modes=row();drawerList.addView(modes,lp(-1,40));String selectedMode=getSharedPreferences("kadamm_settings",MODE_PRIVATE).getString("themeMode","system");
-        for(String m:new String[]{"Light","Dark","System"}){boolean on=m.equalsIgnoreCase(selectedMode);Button b=button(m,on?lime:raised,on?accentOn:ink);b.setTextSize(12);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-1,1);if(modes.getChildCount()>0)bp.leftMargin=dp(6);modes.addView(b,bp);
-            b.setOnClickListener(v->confirmChange("Switch to "+m.toLowerCase(Locale.US)+" theme?","Kadamm will redraw in the "+m.toLowerCase(Locale.US)+" theme.",()->{getSharedPreferences("kadamm_settings",MODE_PRIVATE).edit().putString("themeMode",m.toLowerCase(Locale.US)).apply();applyTheme();drawer.setBackgroundColor(panel);buildDrawerContents();renderPageNow();},null));}
+        for(String m:new String[]{"Light","Dark","System"}){boolean on=m.equalsIgnoreCase(selectedMode);Button b=button(m,on?lime:veil(),on?accentOn:ink);b.setTextSize(12);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-1,1);if(modes.getChildCount()>0)bp.leftMargin=dp(6);modes.addView(b,bp);
+            b.setOnClickListener(v->confirmChange("Switch to "+m.toLowerCase(Locale.US)+" theme?","Kadamm will redraw in the "+m.toLowerCase(Locale.US)+" theme.",()->{getSharedPreferences("kadamm_settings",MODE_PRIVATE).edit().putString("themeMode",m.toLowerCase(Locale.US)).apply();applyTheme();buildDrawerContents();renderPageNow();},null));}
         boolean active=prefs.getBoolean("active",false);
         Button start=button(active?"View live session":"▶  Start activity",lime,accentOn);start.setTextSize(15);LinearLayout.LayoutParams sp=lp(-1,50);sp.topMargin=dp(10);drawer.addView(start,sp);
         start.setOnClickListener(v->{closeDrawer();if(prefs.getBoolean("active",false))openLive();else{page="Today";renderPageNow();onRecord();}});
@@ -261,16 +297,19 @@ public class MainActivity extends Activity {
     private void signatureAtEnd(){LinearLayout.LayoutParams p=lp(-1,-2);p.topMargin=dp(22);p.rightMargin=dp(6);content.addView(signature(17),p);}
     private void drawerSection(String title){TextView t=tx(title,10,muted,true);t.setLetterSpacing(.1f);t.setPadding(dp(8),0,0,0);LinearLayout.LayoutParams p=lp(-1,-2);p.topMargin=dp(18);p.bottomMargin=dp(4);drawerList.addView(t,p);}
     /** Full-width 52dp row: the whole row is the touch target. Selected rows get a tinted background and a filled icon tile. */
+    /** A see-through fill for things that lie on blurred glass. */
+    private int veil(){return Color.argb(darkTheme?28:18,Color.red(ink),Color.green(ink),Color.blue(ink));}
     private void drawerAction(String label,String icon,String target,String badge){if(target.equals("Auto"))label="Auto-tracking";else if(target.equals("Storage"))label="Storage & backup";
-        if(target.equals("ShareApp"))label="Share Kadamm";if(target.equals("Places"))label="Places you walk";boolean selected=target.equals(page);LinearLayout item=row();item.setPadding(dp(6),0,dp(10),0);item.setBackground(rippleOn(selected?blend(panel,lime,darkTheme?.18f:.10f):Color.TRANSPARENT,14));LinearLayout.LayoutParams p=lp(-1,52);p.topMargin=dp(2);drawerList.addView(item,p);
-        android.widget.ImageView glyph=icon(iconRes(target),selected?accentOn:muted,8);glyph.setBackground(shape(selected?lime:raised,11));item.addView(glyph,lp(36,36));
+        if(target.equals("ShareApp"))label="Share Kadamm";if(target.equals("Places"))label="Places you walk";boolean selected=target.equals(page);LinearLayout item=row();item.setPadding(dp(6),0,dp(10),0);item.setBackground(rippleOn(selected?Color.argb(darkTheme?46:30,Color.red(lime),Color.green(lime),Color.blue(lime)):Color.TRANSPARENT,14));LinearLayout.LayoutParams p=lp(-1,52);p.topMargin=dp(2);drawerList.addView(item,p);
+        android.widget.ImageView glyph=icon(iconRes(target),selected?accentOn:muted,8);glyph.setBackground(shape(selected?lime:veil(),11));item.addView(glyph,lp(36,36));
         TextView l=tx(label,15,selected?lime:ink,true);LinearLayout.LayoutParams llp=new LinearLayout.LayoutParams(0,-2,1);llp.leftMargin=dp(12);item.addView(l,llp);
         if(badge!=null)item.addView(tx(badge,11,muted,false));
         item.setFocusable(true);item.setClickable(true);item.setContentDescription(label+(selected?", selected":""));item.setOnClickListener(v->{if(target.equals("ShareApp")){closeDrawer();shareApp();}else navigate(target);});
     }
     private android.graphics.drawable.Drawable ripple(android.graphics.drawable.Drawable content){return new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.argb(darkTheme?56:38,Color.red(ink),Color.green(ink),Color.blue(ink))),content,content);}
     private android.graphics.drawable.Drawable rippleOn(int color,int radius){return new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.argb(darkTheme?56:38,Color.red(ink),Color.green(ink),Color.blue(ink))),shape(color,radius),shape(Color.WHITE,radius));}
-    private AlertDialog.Builder dialog(){return new AlertDialog.Builder(this,darkTheme?android.R.style.Theme_DeviceDefault_Dialog_Alert:android.R.style.Theme_DeviceDefault_Light_Dialog_Alert);}
+    private void picker(AlertDialog d){GlassPopup.alert(d,darkTheme);d.show();}
+    private AlertDialog.Builder dialog(){return new AlertDialog.Builder(this,GlassPopup.theme(darkTheme)){@Override public AlertDialog create(){AlertDialog d=super.create();GlassPopup.alert(d,darkTheme);return d;}};}
     /** The Kadamm wordmark as a real button: 48dp tall, whole area opens the menu. */
     /** The logo follows the app theme: blue badge in light, black badge with a blue dot in dark. */
     private int logoRes(){return darkTheme?R.drawable.ic_kadamm_logo_dark:R.drawable.ic_kadamm_logo;}
@@ -298,7 +337,7 @@ public class MainActivity extends Activity {
     private void forgetTabs(){for(int i=0;i<3;i++)tabPrint[i]=null;}
     private void showTab(int dir){
         int i=tabIndex(page);String st=tabState();attach(page);
-        if(st.equals(tabPrint[i])&&content.getChildCount()>0){trackBack();styleNavItem(navToday,page.equals("Today"));styleNavItem(navHistory,page.equals("History"));styleNavItem(navProfile,page.equals("Profile"));renderedPage=page;
+        if(st.equals(tabPrint[i])&&content.getChildCount()>0){trackBack();showDock();renderedPage=page;
             Integer y=scrollMemory.get(page);int sy=y==null?0:y;scroller.post(()->scroller.scrollTo(0,sy));android.util.Log.d("KadammPerf",page+" shown from memory");}
         else{Integer y=scrollMemory.get(page);restoreScroll=y==null?0:y;renderPageNow();}
         scroller.animate().cancel();if(reducedMotion()){scroller.setTranslationX(0);scroller.setAlpha(1f);scroller.setLayerType(View.LAYER_TYPE_NONE,null);return;}
@@ -332,11 +371,11 @@ public class MainActivity extends Activity {
     }
     private void goBack(){String to=backStack.isEmpty()?("Detail".equals(page)?"History":"Today"):backStack.pop();Integer y=scrollMemory.get(to);restoreScroll=y==null?-1:y;goingBack=true;page=to;closeDrawer();renderPage();}
     private String backLabel(){String to=backStack.isEmpty()?("Detail".equals(page)?"History":"Today"):backStack.peek();return "DaySummary".equals(to)?"Day summary":"Import".equals(to)?"Import":"Sources".equals(to)?"Data sources":"Detail".equals(to)?"Session":"Auto".equals(to)?"Auto tracking":"Body".equals(to)?"Body":"Labs".equals(to)?"Lab results":"WatchSetup".equals(to)?"Watch":"LabEdit".equals(to)?"Lab result":"Today".equals(to)?"Home":to;}
-    private void renderPageInner(){trackBack();if(!"Sessions".equals(page)&&!"Detail".equals(page)&&!"DaySummary".equals(page))recentDays=7;if(replayAnim!=null){replayAnim.cancel();replayAnim=null;}if(!page.equals(renderedPage)&&scroller!=null)scroller.scrollTo(0,0);renderedPage=page;content.removeAllViews();styleNavItem(navToday,page.equals("Today"));styleNavItem(navHistory,page.equals("History"));styleNavItem(navProfile,page.equals("Profile"));if(page.equals("Today"))renderToday();else if(page.equals("History"))renderHistory();else if(page.equals("Profile"))renderProfile();else if(page.equals("Goals"))renderGoals();else if(page.equals("Health"))renderHealth();else if(page.equals("Routes"))renderRoutes();else if(page.equals("Notifications"))renderNotifications();else if(page.equals("Reports"))renderReports();else if(page.equals("Achievements"))renderAchievements();else if(page.equals("Permissions"))renderPermissions();else if(page.equals("Auto"))renderAutoTracking();else if(page.equals("Storage"))renderStorage();else if(page.equals("Places"))renderPlaces();else if(page.equals("Sessions"))renderSessions();else if(page.equals("DaySummary"))renderDaySummary();else if(page.equals("Trainer"))renderTrainer();else if(page.equals("Import"))renderImport();else if(page.equals("Body"))renderBody();else if(page.equals("Labs"))renderLabs();else if(page.equals("WatchSetup"))renderWatchSetup();else if(page.equals("Sources"))renderSources();else if(page.equals("LabEdit"))renderLabEdit();else if(page.equals("Wraps"))renderWraps();else renderDetail(lastSession);if(content.getChildCount()>0)signatureAtEnd();}
-    private void styleNavItem(LinearLayout item,boolean selected){int color=selected?lime:muted;item.setBackground(rippleOn(selected?raised:Color.TRANSPARENT,14));((android.widget.ImageView)item.getChildAt(0)).setImageTintList(android.content.res.ColorStateList.valueOf(color));((TextView)item.getChildAt(1)).setTextColor(selected?ink:muted);}
+    private void renderPageInner(){trackBack();if(!"Sessions".equals(page)&&!"Detail".equals(page)&&!"DaySummary".equals(page))recentDays=7;if(replayAnim!=null){replayAnim.cancel();replayAnim=null;}if(!page.equals(renderedPage)&&scroller!=null)scroller.scrollTo(0,0);renderedPage=page;content.removeAllViews();showDock();if(page.equals("Today"))renderToday();else if(page.equals("History"))renderHistory();else if(page.equals("Profile"))renderProfile();else if(page.equals("Goals"))renderGoals();else if(page.equals("Health"))renderHealth();else if(page.equals("Routes"))renderRoutes();else if(page.equals("Notifications"))renderNotifications();else if(page.equals("Reports"))renderReports();else if(page.equals("Achievements"))renderAchievements();else if(page.equals("Permissions"))renderPermissions();else if(page.equals("Auto"))renderAutoTracking();else if(page.equals("Storage"))renderStorage();else if(page.equals("Places"))renderPlaces();else if(page.equals("Sessions"))renderSessions();else if(page.equals("DaySummary"))renderDaySummary();else if(page.equals("Trainer"))renderTrainer();else if(page.equals("Import"))renderImport();else if(page.equals("Body"))renderBody();else if(page.equals("Labs"))renderLabs();else if(page.equals("WatchSetup"))renderWatchSetup();else if(page.equals("Sources"))renderSources();else if(page.equals("LabEdit"))renderLabEdit();else if(page.equals("Wraps"))renderWraps();else renderDetail(lastSession);if(content.getChildCount()>0)signatureAtEnd();}
     private void brand(String eyebrow,String headline,String sub){LinearLayout brand=row();content.addView(brand,lp(-1,48));LinearLayout.LayoutParams bbp=lp(-2,48);bbp.leftMargin=-dp(8);brand.addView(brandButton(),bbp);if(tabIndex(page)<0){brand.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));boolean narrowBack=getResources().getConfiguration().screenWidthDp<400;TextView bk=tx(narrowBack?"‹":"‹  "+backLabel(),narrowBack?20:13,ink,true);bk.setGravity(Gravity.CENTER);bk.setPadding(narrowBack?0:dp(14),0,narrowBack?0:dp(16),narrowBack?dp(2):0);bk.setBackground(rippleOn(raised,18));bk.setContentDescription("Back to "+backLabel());bk.setOnClickListener(v->goBack());brand.addView(bk,narrowBack?lp(40,40):lp(-2,36));}TextView e=tx(eyebrow.toUpperCase(Locale.US),10,muted,true);LinearLayout.LayoutParams ep=lp(-1,25);ep.topMargin=dp(8);content.addView(e,ep);TextView h=tx(headline,29,ink,true);content.addView(h);if(sub!=null){TextView s=tx(sub,13,muted,false);LinearLayout.LayoutParams sp=lp(-1,-2);sp.topMargin=dp(5);sp.bottomMargin=dp(16);content.addView(s,sp);}else content.addView(new View(this),lp(-1,8));}
     private LinearLayout card(){LinearLayout c=col();c.setPadding(dp(16),dp(16),dp(16),dp(16));c.setBackground(panelShape(16));LinearLayout.LayoutParams p=lp(-1,-2);p.topMargin=dp(12);content.addView(c,p);return c;}
-    private GradientDrawable panelShape(int radius){GradientDrawable d=shape(panel,radius);d.setStroke(dp(1),line);return d;}
+    /** The glass every card is made of, with a little more rounding than its number says. */
+    private android.graphics.drawable.Drawable panelShape(int radius){return new GlassDrawable(darkTheme,dp(radius+8),getResources().getDisplayMetrics().density,Tone.Steps);}
     private void renderToday(){JSONArray hist=history();dayTotals=DaySteps.allDayTotals(this);loadIdleLocation();renderHeader();renderProblemCard();renderStepSetup();renderAccessCard(true);homeSection("badges",()->renderBadgeBanner(hist));renderHero(hist);homeSection("body",()->deferBodyToday(hist));homeSection("labs",this::renderHealthReportHome);homeSection("coach",this::renderCoach);homeSection("hourly",this::renderStepsByHour);homeSection("spread",this::renderSpread);homeSection("trainer",()->renderTrainerCard(hist));homeSection("plan",()->renderPlan(hist));homeSection("quality",this::renderMovementQuality);homeSection("sitting",this::renderSittingBreaks);homeSection("tiles",()->renderBento(hist));renderDistanceGoal(hist);
         LinearLayout mapCard=card();if(!homeShows("route"))mapCard.setVisibility(View.GONE);trackCard=mapCard;LinearLayout head=row();TextView title=tx("Live route",16,ink,true);head.addView(title,new LinearLayout.LayoutParams(0,dp(26),1));status=tx("● READY",10,lime,true);head.addView(status);mapCard.addView(head);FrameLayout mapFrame=new FrameLayout(this);LinearLayout.LayoutParams mfp=lp(-1,190);mfp.topMargin=dp(8);mapCard.addView(mapFrame,mfp);route=new RouteView(this);route.setTheme(bg,raised,lime,darkTheme);route.setContentDescription("Map. Tap to open full screen");route.setOnClickListener(v->openMapView());mapFrame.addView(route,new FrameLayout.LayoutParams(-1,-1));android.widget.ImageView follow=icon(R.drawable.ic_my_location,ink,10);follow.setBackground(rippleOn(raised,12));FrameLayout.LayoutParams flp=new FrameLayout.LayoutParams(dp(42),dp(42),Gravity.RIGHT|Gravity.TOP);flp.setMargins(0,dp(10),dp(10),0);mapFrame.addView(follow,flp);follow.setContentDescription("Follow my location");follow.setOnClickListener(v->{route.setFollowLocation(true);if(prefs.getBoolean("gpsFix",false))route.setCurrentLocation(prefs.getFloat("latitude",0),prefs.getFloat("longitude",0),prefs.getFloat("accuracy",0));else toast("Waiting for a reliable GPS fix");});LinearLayout mapMeta=row();mapCard.addView(mapMeta,lp(-1,26));accuracyLabel=tx("GPS accuracy · waiting for signal",10,muted,false);mapMeta.addView(accuracyLabel,new LinearLayout.LayoutParams(0,dp(26),1));TextView standard=tx("Tap map to explore",10,lime,true);mapMeta.addView(standard);TextView mapHint=tx("© OpenStreetMap contributors · satellite tiles are not available from this map source",9,muted,false);mapCard.addView(mapHint);
         // Track an activity: four clear choices, one Start button; live numbers only while a session runs.
@@ -392,7 +431,7 @@ public class MainActivity extends Activity {
         int[] st=DaySteps.streaks(totals,goal);long todayN=DaySteps.todayTotal(this);boolean todayDone=todayN>=goal;
         LinearLayout c=card();c.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{blend(panel,flame(),darkTheme?.16f:.09f),panel}){{setCornerRadius(dp(16));setStroke(dp(1),blend(line,flame(),.25f));}});
         c.setOnClickListener(v->{scrollToCalendar=true;shownMonth=Calendar.getInstance();navigate("History");});c.setContentDescription("Goal streak. Opens the calendar in History");LinearLayout head=row();c.addView(head);
-        android.widget.ImageView ic=icon(R.drawable.ic_flame,darkTheme?Color.rgb(11,11,13):Color.WHITE,8);ic.setBackground(shape(flame(),14));head.addView(ic,lp(44,44));
+        android.widget.ImageView ic=icon(R.drawable.ic_flame,accentOn,8);ic.setBackground(shape(flame(),14));head.addView(ic,lp(44,44));
         LinearLayout ht=col();LinearLayout.LayoutParams htp=new LinearLayout.LayoutParams(0,-2,1);htp.leftMargin=dp(12);head.addView(ht,htp);
         ht.addView(tx("GOAL STREAK",10,muted,true));
         LinearLayout big=row();big.setGravity(Gravity.BOTTOM);ht.addView(big);big.addView(tx(String.valueOf(st[0]),32,st[0]>0?ink:muted,true));TextView unit=tx(st[0]==1?" day":" days",14,muted,true);unit.setPadding(0,0,0,dp(6));big.addView(unit);
@@ -485,8 +524,8 @@ public class MainActivity extends Activity {
         if(!phoneOk&&!hcOk){
             dialog().setTitle("No step source allowed").setMessage("Nothing can be synced: "+(!DaySteps.sensorPresent(this)?"this phone has no step sensor":"step counting (Physical activity) isn't allowed")+", and Health Connect steps are "+(DaySteps.hcSteps(this)?"not connected":"turned off")+". Only steps from Kadamm sessions count until you allow one.")
                 .setNegativeButton("Not now",null).setPositiveButton(DaySteps.sensorPresent(this)?"Allow step counting":"Step sources",(d,w)->{if(DaySteps.sensorPresent(this))requestStepPermission();else navigate("Health");}).show();return;}
-        label.setText("Syncing…");long before=DaySteps.todayTotal(this);
-        Runnable report=()->{if(isFinishing())return;long after=DaySteps.todayTotal(this);
+        label.setText("Syncing…");syncAsked();long before=DaySteps.todayTotal(this);
+        Runnable report=()->{if(isFinishing())return;syncEnded();long after=DaySteps.todayTotal(this);
             String err=getSharedPreferences("kadamm_health",MODE_PRIVATE).getString("syncError",null);if(err!=null){toast("The sync didn't finish: "+err);if(resumed)renderPageNow();return;}
             java.util.List<String> names=new java.util.ArrayList<>();for(java.util.Map.Entry<String,Long> e:DaySteps.todayBySource(this,"mergedUsed").entrySet())if(e.getValue()>0)names.add(e.getKey().equals(SourceOrder.PHONE)?"the phone":HealthSync.label(e.getKey()));String from=names.isEmpty()?"the phone":String.join(" and ",names);
             toast(String.format(Locale.US,"Synced: %,d steps, from %s",after,from)+(after>before?String.format(Locale.US," (+%,d)",after-before):"")+(hcOk?"":" (HC steps off)"));
@@ -497,7 +536,7 @@ public class MainActivity extends Activity {
     private void healthRow(LinearLayout c,String label,String value,int state){LinearLayout r=row();LinearLayout.LayoutParams p=lp(-1,34);c.addView(r,p);r.addView(tx(label,10,muted,true),new LinearLayout.LayoutParams(0,-2,1));r.addView(tx("●  "+value,11,state,true));}
     private TextView metric(LinearLayout parent,String label,String value,String unit){LinearLayout c=col();c.setPadding(dp(12),dp(13),dp(8),dp(9));c.setBackground(panelShape(14));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(94),1);if(parent.getChildCount()>0)p.leftMargin=dp(8);parent.addView(c,p);c.addView(tx(label,9,muted,true));TextView v=tx(value,24,ink,true);LinearLayout.LayoutParams vp=lp(-1,34);vp.topMargin=dp(4);c.addView(v,vp);c.addView(tx(unit,10,muted,false));if(label.startsWith("TODAY"))todayCount=v;else if(label.equals("DISTANCE"))todayDistance=v;else if(label.equals("ACTIVE TIME"))todayActiveTime=v;else if(label.equals("WALKING"))todayWalkDistance=v;else if(label.equals("RUNNING"))todayRunDistance=v;return v;}
     private TextView value(LinearLayout parent,String label,String val){LinearLayout c=col();LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);parent.addView(c,p);c.addView(tx(label,9,muted,true));TextView v=tx(val,17,ink,false);v.setTypeface(Typeface.create("monospace",0));LinearLayout.LayoutParams vp=lp(-1,34);vp.topMargin=dp(5);c.addView(v,vp);return v;}
-    private Button button(String s,int color,int textColor){Button b=new Button(this);b.setStateListAnimator(null);b.setElevation(0);b.setText(s);b.setTextSize(13);b.setAllCaps(false);b.setTextColor(textColor);GradientDrawable base=shape(color,11);base.setStroke(dp(1),line);b.setBackground(ripple(base));b.setOnFocusChangeListener((v,has)->{GradientDrawable d=shape(color,11);d.setStroke(dp(has?2:1),has?focus:line);b.setBackground(ripple(d));});return b;}private Button smallChoice(String s,boolean selected){int selectedColor="Run".equals(s)?violet:lime;Button b=button(s,selected?selectedColor:raised,selected?accentOn:ink);return b;}
+    private Button button(String s,int color,int textColor){Button b=new Button(this);b.setStateListAnimator(null);b.setElevation(0);b.setText(s);b.setTextSize(13);b.setTypeface(Fonts.bold());b.setAllCaps(false);b.setTextColor(textColor);GradientDrawable base=shape(color,11);base.setStroke(dp(1),line);b.setBackground(ripple(base));b.setOnFocusChangeListener((v,has)->{GradientDrawable d=shape(color,11);d.setStroke(dp(has?2:1),has?focus:line);b.setBackground(ripple(d));});return b;}private Button smallChoice(String s,boolean selected){int selectedColor="Run".equals(s)?violet:lime;Button b=button(s,selected?selectedColor:raised,selected?accentOn:ink);return b;}
     private void renderHistory(){
         dayTotals=DaySteps.allDayTotals(this);brand("YOUR ACTIVITY","History",null);
         JSONArray h=history();int goal=dailyGoal();Calendar now=Calendar.getInstance();
@@ -657,7 +696,7 @@ public class MainActivity extends Activity {
     private void goalCard(String title,String desc,String icon,int color,String key,int def,int min,int max,int step,int[] presets,java.util.function.IntFunction<String> fmt,java.util.function.IntFunction<String> chip){
         SharedPreferences st=getSharedPreferences("kadamm_settings",MODE_PRIVATE);
         LinearLayout c=card();LinearLayout head=row();c.addView(head);
-        android.widget.ImageView badge=icon(iconRes(icon),darkTheme?Color.rgb(11,11,13):Color.WHITE,9);badge.setBackground(shape(color,14));head.addView(badge,lp(40,40));
+        android.widget.ImageView badge=icon(iconRes(icon),accentOn,9);badge.setBackground(shape(color,14));head.addView(badge,lp(40,40));
         LinearLayout words=col();LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(0,-2,1);wp.leftMargin=dp(12);head.addView(words,wp);words.addView(tx(title,16,ink,true));words.addView(tx(desc,11,muted,false));
         LinearLayout vr=row();LinearLayout.LayoutParams vrp=lp(-1,52);vrp.topMargin=dp(12);c.addView(vr,vrp);
         Button minus=button("−",raised,ink);minus.setTextSize(20);vr.addView(minus,lp(52,48));
@@ -667,17 +706,17 @@ public class MainActivity extends Activity {
         android.widget.SeekBar seek=SeekBarControl.add(this,c,st.getInt(key,def),min,max,v->set[0].accept(v));
         seek.setProgressTintList(android.content.res.ColorStateList.valueOf(color));seek.setThumbTintList(android.content.res.ColorStateList.valueOf(color));seek.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(raised));
         LinearLayout chips=row();LinearLayout.LayoutParams cp=lp(-1,36);cp.topMargin=dp(4);c.addView(chips,cp);Button[] buttons=new Button[presets.length];
-        Runnable paint=()->{int now=st.getInt(key,def);for(int i=0;i<presets.length;i++){boolean on=presets[i]==now;buttons[i].setTextColor(on?(darkTheme?Color.rgb(24,25,28):Color.WHITE):ink);GradientDrawable g=shape(on?color:raised,18);buttons[i].setBackground(ripple(g));}};
+        Runnable paint=()->{int now=st.getInt(key,def);for(int i=0;i<presets.length;i++){boolean on=presets[i]==now;buttons[i].setTextColor(on?(accentOn):ink);GradientDrawable g=shape(on?color:raised,18);buttons[i].setBackground(ripple(g));}};
         // Changes are pending until saved: Save asks to confirm, Cancel puts the old value back.
         int[] pending={st.getInt(key,def)};LinearLayout act=row();act.setVisibility(View.GONE);LinearLayout.LayoutParams ap=lp(-1,44);ap.topMargin=dp(10);
-        Button cancel=button("Cancel",raised,ink),save=button("Save",color,darkTheme?Color.rgb(24,25,28):Color.WHITE);act.addView(cancel,new LinearLayout.LayoutParams(0,-1,1));LinearLayout.LayoutParams svp=new LinearLayout.LayoutParams(0,-1,1);svp.leftMargin=dp(8);act.addView(save,svp);
+        Button cancel=button("Cancel",raised,ink),save=button("Save",color,accentOn);act.addView(cancel,new LinearLayout.LayoutParams(0,-1,1));LinearLayout.LayoutParams svp=new LinearLayout.LayoutParams(0,-1,1);svp.leftMargin=dp(8);act.addView(save,svp);
         set[0]=v->{v=Math.max(min,Math.min(max,v));if(step>1)v=Math.round(v/(float)step)*step;pending[0]=v;value.setText(fmt.apply(v));if(seek.getProgress()!=v-min)seek.setProgress(v-min);act.setVisibility(v==st.getInt(key,def)?View.GONE:View.VISIBLE);paintPending(buttons,presets,v,color);};
         cancel.setOnClickListener(v->set[0].accept(st.getInt(key,def)));
         save.setOnClickListener(v->confirmChange("Change "+title.toLowerCase(Locale.getDefault())+"?","From "+fmt.apply(st.getInt(key,def))+" to "+fmt.apply(pending[0])+".",()->{st.edit().putInt(key,pending[0]).apply();act.setVisibility(View.GONE);paint.run();},null));
         for(int i=0;i<presets.length;i++){int pv=presets[i];Button b=button(chip.apply(pv),raised,ink);b.setTextSize(12);b.setPadding(0,0,0,0);buttons[i]=b;LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-1,1);if(i>0)bp.leftMargin=dp(6);chips.addView(b,bp);b.setOnClickListener(v->set[0].accept(pv));}
         minus.setOnClickListener(v->set[0].accept(pending[0]-step));plus.setOnClickListener(v->set[0].accept(pending[0]+step));paint.run();c.addView(act,ap);
     }
-    private void paintPending(Button[] buttons,int[] presets,int now,int color){for(int i=0;i<presets.length;i++){if(buttons[i]==null)continue;boolean on=presets[i]==now;buttons[i].setTextColor(on?(darkTheme?Color.rgb(24,25,28):Color.WHITE):ink);buttons[i].setBackground(ripple(shape(on?color:raised,18)));}}
+    private void paintPending(Button[] buttons,int[] presets,int now,int color){for(int i=0;i<presets.length;i++){if(buttons[i]==null)continue;boolean on=presets[i]==now;buttons[i].setTextColor(on?(accentOn):ink);buttons[i].setBackground(ripple(shape(on?color:raised,18)));}}
     /** A labelled switch for an on/off setting; flipping it asks to confirm and puts it back if you cancel. */
     private void settingSwitch(LinearLayout parent,String title,String sub,String key,boolean def,String offTitle,String offMsg,String onTitle,String onMsg,Runnable after){
         SharedPreferences st=getSharedPreferences("kadamm_settings",MODE_PRIVATE);
@@ -761,7 +800,7 @@ public class MainActivity extends Activity {
     private LinearLayout linkGroup(String title){TextView t=tx(title,10,muted,true);t.setLetterSpacing(.08f);LinearLayout.LayoutParams tp=lp(-1,-2);tp.topMargin=dp(20);tp.leftMargin=dp(4);content.addView(t,tp);LinearLayout c=card();c.setPadding(dp(6),dp(6),dp(6),dp(6));((LinearLayout.LayoutParams)c.getLayoutParams()).topMargin=dp(6);return c;}
     private void profileLink(LinearLayout parent,String title,String sub,int res,int color,Runnable go){
         LinearLayout r=row();r.setPadding(dp(10),dp(10),dp(10),dp(10));r.setBackground(rippleOn(Color.TRANSPARENT,14));r.setFocusable(true);r.setContentDescription(title);parent.addView(r,lp(-1,-2));
-        android.widget.ImageView ic=icon(res,darkTheme?Color.rgb(11,11,13):Color.WHITE,8);ic.setBackground(shape(color,12));r.addView(ic,lp(38,38));
+        android.widget.ImageView ic=icon(res,accentOn,8);ic.setBackground(shape(color,12));r.addView(ic,lp(38,38));
         LinearLayout t=col();LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,-2,1);tp.leftMargin=dp(12);r.addView(t,tp);t.addView(tx(title,15,ink,true));t.addView(tx(sub,11,muted,false));r.addView(tx("›",22,muted,false));r.setOnClickListener(v->go.run());
     }
     /** A round avatar: the account's photo, or its initials on the accent colour. */
@@ -852,7 +891,7 @@ public class MainActivity extends Activity {
         TextView open=tx("Open your trainer  ›",13,GoalCapsule.COLORS[0],true);LinearLayout.LayoutParams op=lp(-1,-2);op.topMargin=dp(14);c.addView(open,op);c.setOnClickListener(v->navigate("Trainer"));
         maybeCoachCelebrate(cd);
     }
-    private static final int[] COACH_COLORS={0xFF00BFA6,0xFFFF6B6B,0xFF7C6CF2};
+    private static final int[] COACH_COLORS={0xFF22D3EE,0xFFFB7185,0xFF60A5FA};
     private int coachColor(int i){return COACH_COLORS[i%3];}
     private String coachIcon(String id){switch(id){case "steps":return "👟";case "brisk":return "⚡";case "sit":return "🪑";case "long":return "⏱";case "km":return "📍";case "beat":return "🏆";case "evening":return "🌙";case "twice":return "✌";case "hours":return "⏰";case "cadence":return "🎵";default:return "🌅";}}
     private void coachBackground(LinearLayout c,boolean done){int a=done?positive:violet;GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{blend(panel,a,darkTheme?.26f:.14f),blend(panel,GoalCapsule.COLORS[0],darkTheme?.10f:.06f),panel});g.setCornerRadius(dp(20));g.setStroke(dp(1),blend(line,a,.35f));c.setBackground(g);}
@@ -927,7 +966,7 @@ public class MainActivity extends Activity {
             share.setOnClickListener(v->shareViews("Send your result","Kadamm challenge "+f.code+": I "+(f.done?"finished it with ":"have ")+val+" of "+tgt+".",java.util.Collections.singletonList(cardOf(v)),v));
             rm.setOnClickListener(v->{TrainerCoach.removeFriend(this,f.code);renderPageNow();});}
         LinearLayout btns=row();LinearLayout.LayoutParams bp=lp(-1,46);bp.topMargin=dp(12);c.addView(btns,bp);
-        Button make=button("Create a code",lime,darkTheme?Color.rgb(11,11,13):Color.WHITE),enter=button("Enter a code",raised,ink);
+        Button make=button("Create a code",lime,accentOn),enter=button("Enter a code",raised,ink);
         btns.addView(make,new LinearLayout.LayoutParams(0,-1,1));LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(0,-1,1);ep.leftMargin=dp(8);btns.addView(enter,ep);
         make.setOnClickListener(v->{String[] opts={"70,000 steps in 7 days","15,000 steps in 1 day","150 brisk minutes in 7 days","40 km in 7 days","300,000 steps in 30 days"};String[] codes={"S70000-7","S15000-1","B150-7","D40-7","S300000-30"};
             dialog().setTitle("Challenge a friend").setItems(opts,(d,which)->{String[] q=codes[which].split("-");String code=TrainerCoach.makeCode(q[0].substring(0,1),Long.parseLong(q[0].substring(1)),Integer.parseInt(q[1]),LocalAccount.name(this));
@@ -1251,7 +1290,7 @@ public class MainActivity extends Activity {
         TextView cap=tx(have+" of "+total+" measures available  ›",13,lime,true);cap.setPadding(0,dp(10),0,dp(2));c.addView(cap);
         cap.setOnClickListener(x->{catalogOpen=true;scrollToCatalog=true;if("Body".equals(page))renderPageNow();else navigate("Body");});
         LinearLayout bs=row();LinearLayout.LayoutParams bsp=lp(-1,44);bsp.topMargin=dp(12);c.addView(bs,bsp);
-        Button sync1=button("Sync now",raised,ink);bs.addView(sync1,new LinearLayout.LayoutParams(0,-1,1));sync1.setOnClickListener(x->{toast("Syncing with your watch…");WearBridge.ping(this);refreshHealth(true);});
+        Button sync1=button("Sync now",raised,ink);bs.addView(sync1,new LinearLayout.LayoutParams(0,-1,1));sync1.setOnClickListener(x->{syncAsked();WearBridge.ping(this);refreshHealth(true);});
         Button more=button(full?"Health Connect":"All body data",lime,accentOn);LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(0,-1,1);mp.leftMargin=dp(10);bs.addView(more,mp);
         more.setOnClickListener(x->{if(full){try{startActivity(new Intent(this,HealthConnectActivity.class));}catch(Exception e){toast("Health Connect could not be opened");}}else navigate("Body");});
         if(btWatch==null&&Build.VERSION.SDK_INT>=31&&checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED){TextView f=tx("Find a watch paired with this phone  ›",13,lime,true);f.setPadding(0,dp(12),0,0);c.addView(f);f.setOnClickListener(x->requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT},BT_PERMISSION));}
@@ -1481,7 +1520,7 @@ public class MainActivity extends Activity {
         LinearLayout c=card();c.addView(tx("DATE OF THE TEST",10,muted,true));
         Button date=button(niceDate(labDraft.optString("date")),raised,ink);LinearLayout.LayoutParams dp1=lp(-1,46);dp1.topMargin=dp(6);c.addView(date,dp1);
         date.setOnClickListener(v->{Calendar cal=Calendar.getInstance();try{cal.setTime(DaySteps.parseDay(labDraft.optString("date")));}catch(Exception ignored){}
-            android.app.DatePickerDialog dlg=new android.app.DatePickerDialog(this,(dv,y,mo,d)->{Calendar x=Calendar.getInstance();x.set(y,mo,d);try{labDraft.put("date",dateKey(x));}catch(Exception ignored){}renderPageNow();},cal.get(Calendar.YEAR),cal.get(Calendar.MONTH),cal.get(Calendar.DAY_OF_MONTH));dlg.getDatePicker().setMaxDate(System.currentTimeMillis());dlg.show();});
+            android.app.DatePickerDialog dlg=new android.app.DatePickerDialog(this,GlassPopup.theme(darkTheme),(dv,y,mo,d)->{Calendar x=Calendar.getInstance();x.set(y,mo,d);try{labDraft.put("date",dateKey(x));}catch(Exception ignored){}renderPageNow();},cal.get(Calendar.YEAR),cal.get(Calendar.MONTH),cal.get(Calendar.DAY_OF_MONTH));dlg.getDatePicker().setMaxDate(System.currentTimeMillis());picker(dlg);});
         TextView ll=tx("LAB OR NOTE (OPTIONAL)",10,muted,true);ll.setPadding(0,dp(12),0,0);c.addView(ll);
         android.widget.EditText lab=field("e.g. Metropolis",android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS);lab.setText(labDraft.optString("lab"));LinearLayout.LayoutParams lp1=lp(-1,48);lp1.topMargin=dp(6);c.addView(lab,lp1);
         lab.addTextChangedListener(watcher(s->{try{labDraft.put("lab",s);}catch(Exception ignored){}}));
@@ -1703,11 +1742,11 @@ public class MainActivity extends Activity {
     }
     private void addSleep(){
         Calendar bed=Calendar.getInstance();bed.add(Calendar.DAY_OF_YEAR,-1);bed.set(Calendar.HOUR_OF_DAY,23);bed.set(Calendar.MINUTE,0);Calendar wake=Calendar.getInstance();wake.set(Calendar.HOUR_OF_DAY,7);wake.set(Calendar.MINUTE,0);
-        new android.app.TimePickerDialog(this,(v1,h1,m1)->{bed.set(Calendar.HOUR_OF_DAY,h1);bed.set(Calendar.MINUTE,m1);if(h1<15){bed.add(Calendar.DAY_OF_YEAR,1);}
-            new android.app.TimePickerDialog(this,(v2,h2,m2)->{wake.set(Calendar.HOUR_OF_DAY,h2);wake.set(Calendar.MINUTE,m2);long s=bed.getTimeInMillis(),e=wake.getTimeInMillis();
+        picker(new android.app.TimePickerDialog(this,GlassPopup.theme(darkTheme),(v1,h1,m1)->{bed.set(Calendar.HOUR_OF_DAY,h1);bed.set(Calendar.MINUTE,m1);if(h1<15){bed.add(Calendar.DAY_OF_YEAR,1);}
+            picker(new android.app.TimePickerDialog(this,GlassPopup.theme(darkTheme),(v2,h2,m2)->{wake.set(Calendar.HOUR_OF_DAY,h2);wake.set(Calendar.MINUTE,m2);long s=bed.getTimeInMillis(),e=wake.getTimeInMillis();
                 if(e<=s||e-s>16*3600000L||e>System.currentTimeMillis()+60000L){toast("Wake time must be after bedtime, within 16 hours, and not in the future");return;}
-                SleepTracker.addManual(this,todayKey(),s,e);WatchHealth.writeSleep(this,s,e,msg->toast(msg==null?"Saved, and shared to Health Connect":msg));renderPageNow();},7,0,false){{setTitle("When did you wake up?");}}.show();
-        },23,0,false){{setTitle("When did you fall asleep?");}}.show();
+                SleepTracker.addManual(this,todayKey(),s,e);WatchHealth.writeSleep(this,s,e,msg->toast(msg==null?"Saved, and shared to Health Connect":msg));renderPageNow();},7,0,false){{setTitle("When did you wake up?");}});
+        },23,0,false){{setTitle("When did you fall asleep?");}});
     }
     private void renderHeartCard(){
         JSONObject v=Vitals.all(this);
@@ -1885,7 +1924,7 @@ public class MainActivity extends Activity {
         top.addView(tx(err!=null?"The last sync didn't finish":at>0?"Synced "+ago(now-at):"Not synced yet",16,err!=null?warning:ink,true));
         top.addView(withTop(tx(err!=null?err+". Kadamm tries again by itself.":newest!=null?"Newest data: "+HealthSync.label(newest)+", "+ago(now-newestAt)+".":"No app has shared anything in the last 30 days.",12,muted,false),4));
         if(o.optInt("conflicts")>0)top.addView(withTop(tx(String.format(Locale.US,"Today %d times two or more sources reported the same 15 minutes; one was used each time.",o.optInt("conflicts")),12,muted,false),4));
-        Button sync=button("Sync now",lime,accentOn);LinearLayout.LayoutParams sp=lp(-1,46);sp.topMargin=dp(12);top.addView(sync,sp);sync.setOnClickListener(v->{sync.setText("Syncing…");sync.setEnabled(false);HealthSync.refresh(this,this::redrawSources);});
+        Button sync=button("Sync now",lime,accentOn);LinearLayout.LayoutParams sp=lp(-1,46);sp.topMargin=dp(12);top.addView(sync,sp);sync.setOnClickListener(v->{sync.setText("Syncing…");sync.setEnabled(false);syncAsked();HealthSync.refresh(this,()->{syncEnded();redrawSources();});});
         // One card per source: apps on this phone, then any other that shares.
         java.util.LinkedHashSet<String> list=new java.util.LinkedHashSet<>();for(String[] a:SOURCE_APPS)if(installed(a[0])||a[0].equals(SourceOrder.ZEPP)||apps.has(a[0]))list.add(a[0]);
         for(Pro.App a:Pro.healthApps(this))if(Pro.watchApp(a))list.add(a.pkg);for(java.util.Iterator<String> it=apps.keys();it.hasNext();)list.add(it.next());list.add(SourceOrder.PHONE);list.remove(getPackageName());
@@ -1984,7 +2023,7 @@ public class MainActivity extends Activity {
     private View updateCard;
     /** The version chip: Profile's update card, scrolled into view, with a fresh check and the offer if there's one. */
     private void openUpdates(){
-        if(drawerLayer!=null&&drawerLayer.getVisibility()==View.VISIBLE)return;
+        if(glass.getMenuOpen())return;
         if(!"Profile".equals(page))navigate("Profile");
         handler.postDelayed(()->{if(updateCard!=null&&"Profile".equals(page))scroller.smoothScrollTo(0,Math.max(0,updateCard.getTop()-dp(12)));},450);
         toast("Checking for updates…");
@@ -2215,7 +2254,7 @@ public class MainActivity extends Activity {
     private void sessionRow(JSONObject o,Runnable click){sessionRow(content,o,click,false);}
     private void sessionRow(LinearLayout parent,JSONObject o,Runnable click,boolean nested){if(o==null)return;LinearLayout r=row();r.setPadding(dp(nested?12:14),dp(12),dp(12),dp(12));r.setBackground(nested?ripple(shape(raised,14)):panelShape(14));LinearLayout.LayoutParams p=lp(-1,82);p.topMargin=dp(8);parent.addView(r,p);LinearLayout desc=col();r.addView(desc,new LinearLayout.LayoutParams(0,-1,1));desc.addView(tx((o.optBoolean("auto",false)?"Auto · ":"")+sessionLabel(o)+"  ·  "+formatDuration(o.optLong("durationMs")),14,ink,true));double km=o.optDouble("distanceKm",0);long ms=o.optLong("durationMs",0);long sec=km>0?Math.round(ms/1000d/km):0;desc.addView(tx(String.format(Locale.US,"%.2f km  ·  %s  ·  %,d steps",km,o.optString("time",""),o.optInt("steps")),10,muted,false));desc.addView(tx((sec>0&&sec<1800&&km>=.05?String.format(Locale.US,"%d:%02d /km",sec/60,sec%60):"— /km")+String.format(Locale.US,"  ·  ~%d kcal",o.optInt("calories",(int)Math.round(km*65))),10,muted,false));String savedRoute=o.optString("route", "[]");if(!"[]".equals(savedRoute)){RouteView preview=new RouteView(this);preview.setTheme(bg,raised,lime,darkTheme);preview.setMarkers(false);preview.setRoute(savedRoute);LinearLayout.LayoutParams pv=lp(58,58);pv.setMargins(dp(5),0,dp(5),0);r.addView(preview,pv);}r.addView(tx("›",25,muted,false));r.setOnClickListener(v->click.run());}
     private void finishActivity(){if(!prefs.getBoolean("active",false)){toast("No activity to finish");return;}dialog().setTitle("Finish activity?").setMessage("Save this route and its session statistics to History?").setNegativeButton("Keep tracking",null).setPositiveButton("Finish",(d,w)->{int before=history().length();closeLive();command(RecorderService.ACTION_STOP);new Handler(Looper.getMainLooper()).postDelayed(()->{JSONArray h=history();if(h.length()==before){dialog().setTitle("Not saved as a session").setMessage("It had fewer than "+SessionRules.MIN_STEPS+" steps (or was a ride), so it isn't kept as a session. Any steps still count toward today's total.").setPositiveButton("OK",null).show();renderPage();return;}lastSession=h.optJSONObject(h.length()-1);if(lastSession!=null){page="Detail";renderPage();}else renderPage();},700);}).show();}
-    private void hideMiniBar(){if(miniBar!=null)miniBar.setVisibility(View.GONE);}
+    private void hideMiniBar(){if(miniBar!=null){miniBar.setVisibility(View.GONE);placePage();}}
     private void discardActivity(){if(!prefs.getBoolean("active",false)){toast("No activity to discard");return;}dialog().setTitle("Discard activity?").setMessage("This session and its route will be deleted without saving.").setNegativeButton("Keep tracking",null).setPositiveButton("Discard",(d,w)->{command(RecorderService.ACTION_DISCARD);toast("Activity discarded");renderPage();}).show();}
     private void setManualType(String type){Intent i=new Intent(this,RecorderService.class);i.setAction(RecorderService.ACTION_SET_TYPE);i.putExtra("type",type);startService(i);toast("Activity type set to "+type);renderPage();}
     private void onRecord(){if(prefs.getBoolean("active",false)){command(RecorderService.ACTION_TOGGLE);return;}showStartChooser();}
@@ -2223,21 +2262,20 @@ public class MainActivity extends Activity {
     private void showStartChooser(){
         LinearLayout sheet=col();PullDown sheetPull=new PullDown(getResources().getDisplayMetrics().density,true);
         android.app.Dialog d=new android.app.Dialog(this){@Override public boolean dispatchTouchEvent(MotionEvent e){if(e.getActionMasked()==MotionEvent.ACTION_DOWN)sheetPull.begin(e,sheet,this::dismiss);return sheetPull.handle(e,c->super.dispatchTouchEvent(c))||super.dispatchTouchEvent(e);}};d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
-sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDrawable();sb.setColor(panel);sb.setCornerRadii(new float[]{dp(26),dp(26),dp(26),dp(26),0,0,0,0});sheet.setBackground(sb);
+sheet.setPadding(dp(20),dp(10),dp(20),dp(24));
         View grip=new View(this);grip.setBackground(shape(line,3));LinearLayout.LayoutParams gp=lp(40,5);gp.gravity=Gravity.CENTER_HORIZONTAL;gp.bottomMargin=dp(14);sheet.addView(grip,gp);
         sheet.addView(tx("Where are you moving?",21,ink,true));
         TextView sub=tx("Walking or running is detected automatically from your pace and cadence.",12,muted,false);LinearLayout.LayoutParams subp=lp(-1,-2);subp.topMargin=dp(4);subp.bottomMargin=dp(14);sheet.addView(sub,subp);
         startOption(sheet,d,"Outdoor","GPS route on the map · pace, splits, elevation",R.drawable.ic_place,lime,"outdoor");
         startOption(sheet,d,"Indoor","Treadmill or indoors · steps and stride distance",R.drawable.ic_walk,violet,"indoor");
         TextView cancel=tx("Not now",14,muted,true);cancel.setGravity(Gravity.CENTER);cancel.setBackground(rippleOn(Color.TRANSPARENT,14));LinearLayout.LayoutParams cp=lp(-1,48);cp.topMargin=dp(6);sheet.addView(cancel,cp);cancel.setOnClickListener(v->d.dismiss());
-        d.setContentView(sheet);android.view.Window w=d.getWindow();
-        if(w!=null){w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));w.setLayout(-1,-2);w.setGravity(Gravity.BOTTOM);w.setWindowAnimations(android.R.style.Animation_InputMethod);w.setDimAmount(.55f);}
+        d.setContentView(sheet);GlassPopup.sheet(d,darkTheme);
         d.show();
     }
     private void startOption(LinearLayout sheet,android.app.Dialog d,String title,String sub,int res,int color,String mode){
         LinearLayout o=row();o.setPadding(dp(14),dp(16),dp(14),dp(16));GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{blend(panel,color,darkTheme?.22f:.12f),blend(panel,color,darkTheme?.06f:.03f)});g.setCornerRadius(dp(20));g.setStroke(dp(1),blend(line,color,.35f));o.setBackground(ripple(g));
         LinearLayout.LayoutParams op=lp(-1,-2);op.topMargin=dp(10);sheet.addView(o,op);
-        android.widget.ImageView ic=icon(res,darkTheme?Color.rgb(11,11,13):Color.WHITE,10);ic.setBackground(shape(color,16));o.addView(ic,lp(52,52));
+        android.widget.ImageView ic=icon(res,accentOn,10);ic.setBackground(shape(color,16));o.addView(ic,lp(52,52));
         LinearLayout t=col();LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,-2,1);tp.leftMargin=dp(14);o.addView(t,tp);t.addView(tx(title,18,ink,true));t.addView(tx(sub,11,muted,false));
         o.addView(tx("›",26,color,false));o.setFocusable(true);o.setContentDescription("Start "+title.toLowerCase(Locale.US)+" activity");
         o.setOnClickListener(v->{d.dismiss();prefs.edit().putString("activityMode",mode).apply();activityType="Walk";beginRecord();});
@@ -2364,13 +2402,13 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
     private int blend(int a,int b,float t){return Color.rgb((int)(Color.red(a)+(Color.red(b)-Color.red(a))*t),(int)(Color.green(a)+(Color.green(b)-Color.green(a))*t),(int)(Color.blue(a)+(Color.blue(b)-Color.blue(a))*t));}
     // Tile colours stay inside the logo palette: blue, light blue, and black/white.
     // Glance tile colours: each metric keeps its own soft hue.
-    private int purple(){return hue(Color.rgb(147,52,230),Color.rgb(197,138,249));}
-    private int orange(){return hue(Color.rgb(232,113,10),Color.rgb(252,173,112));}
-    private int teal(){return hue(Color.rgb(18,158,175),Color.rgb(120,217,236));}
-    private int flame(){return hue(Color.rgb(242,153,0),Color.rgb(253,214,99));}
-    private int green(){return hue(Color.rgb(30,142,62),Color.rgb(129,201,149));}
-    private int pink(){return hue(Color.rgb(208,24,132),Color.rgb(255,139,203));}
-    private int indigo(){return hue(Color.rgb(63,81,181),Color.rgb(159,168,218));}
+    private int purple(){return ViewColors.metric(darkTheme,Tone.Sleep);}
+    private int orange(){return ViewColors.metric(darkTheme,Tone.Calories);}
+    private int teal(){return ViewColors.metric(darkTheme,Tone.Distance);}
+    private int flame(){return warning;}
+    private int green(){return positive;}
+    private int pink(){return ViewColors.metric(darkTheme,Tone.Calories);}
+    private int indigo(){return ViewColors.metric(darkTheme,Tone.Water);}
     private LinearLayout bentoRow(){LinearLayout r=row();LinearLayout.LayoutParams p=lp(-1,118);p.topMargin=dp(10);content.addView(r,p);return r;}
     /** A dashboard tile with its own colour: tinted gradient surface, icon badge, value and unit. */
     private TextView tile(LinearLayout parent,String label,String value,String unit,int color,String icon){
@@ -2378,7 +2416,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         GradientDrawable g=shape(blend(panel,color,darkTheme?.15f:.08f),20);g.setStroke(dp(1),blend(line,color,darkTheme?.28f:.22f));c.setBackground(g);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);if(parent.getChildCount()>0)p.leftMargin=dp(10);parent.addView(c,p);
         LinearLayout head=row();c.addView(head);
-        android.widget.ImageView ic=icon(iconRes(icon),darkTheme?Color.rgb(11,11,13):Color.WHITE,6);ic.setBackground(shape(color,10));head.addView(ic,lp(30,30));
+        android.widget.ImageView ic=icon(iconRes(icon),accentOn,6);ic.setBackground(shape(color,10));head.addView(ic,lp(30,30));
         TextView l=tx(label,10,muted,true);l.setLetterSpacing(.06f);LinearLayout.LayoutParams lpp=lp(-2,-2);lpp.leftMargin=dp(8);head.addView(l,lpp);
         TextView v=tx(value,24,ink,true);LinearLayout.LayoutParams vp=lp(-1,-2);vp.topMargin=dp(10);c.addView(v,vp);
         c.addView(tx(unit,10,muted,false));return v;
@@ -2389,7 +2427,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{blend(panel,color,darkTheme?.20f:.11f),blend(panel,color,darkTheme?.06f:.03f)});g.setCornerRadius(dp(20));g.setStroke(dp(1),blend(line,color,darkTheme?.30f:.22f));c.setBackground(g);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);if(parent.getChildCount()>0)p.leftMargin=dp(10);parent.addView(c,p);
         LinearLayout head=row();c.addView(head);
-        android.widget.ImageView ic=icon(iconRes(icon),darkTheme?Color.rgb(11,11,13):Color.WHITE,6);ic.setBackground(shape(color,10));head.addView(ic,lp(28,28));
+        android.widget.ImageView ic=icon(iconRes(icon),accentOn,6);ic.setBackground(shape(color,10));head.addView(ic,lp(28,28));
         TextView l=tx(label,10,muted,true);l.setLetterSpacing(.06f);LinearLayout.LayoutParams lpp=lp(-2,-2);lpp.leftMargin=dp(8);head.addView(l,lpp);
         LinearLayout vr=row();vr.setGravity(Gravity.BOTTOM);LinearLayout.LayoutParams vrp=lp(-1,-2);vrp.topMargin=dp(10);c.addView(vr,vrp);
         TextView v=tx(value,26,ink,true);vr.addView(v);TextView u=tx(" "+unit,11,muted,true);u.setPadding(0,0,0,dp(4));vr.addView(u);
@@ -2493,7 +2531,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
     /** Follows the sync while the app is open: the page is drawn again when a sync, whatever started it, changed something. */
     private void followSync(){
         if(syncWatch!=null)return;shownPrint=healthPrint(false);
-        syncWatch=SyncManager.observe(st->{if(st.getRunning()||st.getRevision()==shownRev)return;shownRev=st.getRevision();String now=healthPrint(false);boolean changed=!now.equals(shownPrint);shownPrint=now;StepsWidget.refresh(this);if((changed||"WatchSetup".equals(page))&&resumed&&!dragging&&java.util.Arrays.asList("Health","Today","Body","Profile","Trainer","WatchSetup","History","Goals").contains(page)){int y=scroller.getScrollY();renderPageNow();scroller.post(()->scroller.scrollTo(0,y));}});
+        syncWatch=SyncManager.observe(st->{if(st.getRunning())syncStarted();else syncEnded();if(st.getRunning()||st.getRevision()==shownRev)return;shownRev=st.getRevision();String now=healthPrint(false);boolean changed=!now.equals(shownPrint);shownPrint=now;StepsWidget.refresh(this);if((changed||"WatchSetup".equals(page))&&resumed&&!dragging&&java.util.Arrays.asList("Health","Today","Body","Profile","Trainer","WatchSetup","History","Goals").contains(page)){int y=scroller.getScrollY();renderPageNow();scroller.post(()->scroller.scrollTo(0,y));}});
     }
     private void refreshHealth(boolean force){
         long now=android.os.SystemClock.elapsedRealtime();if(!force&&now-lastHealthRefresh<120000)return;lastHealthRefresh=now;
@@ -2509,6 +2547,8 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
     }
     /** After an error in a tap or a redraw (any phone): back to a freshly built Home, with the report kept. */
     private void recoverFromError(){
+        // An error inside Compose ends its drawing for good: only a new screen brings the page back.
+        String why=CrashGuard.report(this);if(why!=null&&why.contains("androidx.compose.")){CrashGuard.recover=null;recreate();return;}
         if(isFinishing()||isDestroyed()||content==null)return;
         if(content!=null){content.animate().cancel();content.setAlpha(1f);content.setTranslationX(0);}
         if(scroller!=null){scroller.animate().cancel();scroller.setAlpha(1f);scroller.setTranslationX(0);}
@@ -2653,7 +2693,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
     private void shareSheet(String title,String text,Uri file,String mime){
         LinearLayout sheet=col();PullDown sheetPull=new PullDown(getResources().getDisplayMetrics().density,true);
         android.app.Dialog d=new android.app.Dialog(this){@Override public boolean dispatchTouchEvent(MotionEvent e){if(e.getActionMasked()==MotionEvent.ACTION_DOWN)sheetPull.begin(e,sheet,this::dismiss);return sheetPull.handle(e,c->super.dispatchTouchEvent(c))||super.dispatchTouchEvent(e);}};d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
-        sheet.setPadding(dp(20),dp(10),dp(20),dp(20));GradientDrawable sb=new GradientDrawable();sb.setColor(panel);sb.setCornerRadii(new float[]{dp(26),dp(26),dp(26),dp(26),0,0,0,0});sheet.setBackground(sb);
+        sheet.setPadding(dp(20),dp(10),dp(20),dp(20));
         View grip=new View(this);grip.setBackground(shape(line,3));LinearLayout.LayoutParams gp=lp(40,5);gp.gravity=Gravity.CENTER_HORIZONTAL;gp.bottomMargin=dp(14);sheet.addView(grip,gp);
         sheet.addView(tx(title,20,ink,true));
         // A picture is previewed as it will be sent; text is shown as the message.
@@ -2665,8 +2705,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         if(file!=null&&mime!=null&&(mime.startsWith("video/")||mime.startsWith("image/")||mime.equals("application/pdf"))&&Build.VERSION.SDK_INT>=29)shareTarget(targets,"Save",R.drawable.ic_download,violet,()->{d.dismiss();saveToGallery(file,mime);});
         shareTarget(targets,"More apps",R.drawable.ic_share,lime,()->{d.dismiss();send(text,file,mime,null);});
         if(file==null)shareTarget(targets,"Copy",R.drawable.ic_storage,violet,()->{d.dismiss();android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(cm!=null)cm.setPrimaryClip(android.content.ClipData.newPlainText("Kadamm",text));if(Build.VERSION.SDK_INT<33)toast("Copied");});
-        d.setContentView(sheet);android.view.Window w=d.getWindow();
-        if(w!=null){w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));w.setLayout(-1,-2);w.setGravity(Gravity.BOTTOM);w.setWindowAnimations(android.R.style.Animation_InputMethod);w.setDimAmount(.55f);}
+        d.setContentView(sheet);GlassPopup.sheet(d,darkTheme);
         d.show();
     }
     /** Copies a shared file into Movies/Kadamm or Pictures/Kadamm (Android 10+ needs no storage permission). */
@@ -2794,7 +2833,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
             liveLayer.animate().translationY(0).scaleX(1f).alpha(1f).setDuration(fromBar?380:260).setInterpolator(EASE).start();
             if(fromBar)miniBar.animate().alpha(0f).translationY(-dp(16)).setDuration(180).withEndAction(()->{miniBar.setVisibility(View.GONE);miniBar.setAlpha(1f);miniBar.setTranslationY(0);}).start();
         }
-        getWindow().setStatusBarColor(ShareCard.BLACK);root.setBackgroundColor(ShareCard.BLACK);getWindow().getDecorView().setSystemUiVisibility(0);updateLiveOverlay();
+        GlassShell.bars(this,true);root.setBackgroundColor(ViewColors.background(true));updateLiveOverlay();
     }
     private void closeLive(){
         if(liveLayer==null||liveLayer.getVisibility()!=View.VISIBLE)return;
@@ -2807,22 +2846,22 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         applyTheme();if(toBar){liveClosing=true;updateMiniBar();}
     }
     private void buildLive(){
-        int dark=ShareCard.BLACK,card=Color.argb(245,22,22,26),sub=Color.rgb(154,160,166),white=Color.rgb(245,245,247);
+        int dark=ViewColors.background(true),card=ViewColors.surface(true),sub=ViewColors.muted(true),white=Color.rgb(245,245,247);
         liveLayer=new FrameLayout(this);liveLayer.setBackgroundColor(dark);liveLayer.setClickable(true);liveLayer.setVisibility(View.GONE);root.addView(liveLayer,new FrameLayout.LayoutParams(-1,-1));
-        liveMap=new RouteView(this);liveMap.setInteractive(true);liveMap.setTheme(dark,Color.rgb(38,38,42),ShareCard.ROUTE,true);liveLayer.addView(liveMap,new FrameLayout.LayoutParams(-1,-1));
-        TextView down=tx("‹",30,white,true);down.setRotation(-90);down.setGravity(Gravity.CENTER);down.setBackground(ripple(shape(Color.argb(235,22,22,26),24)));down.setContentDescription("Minimise live session");down.setOnClickListener(v->closeLive());
+        liveMap=new RouteView(this);liveMap.setInteractive(true);liveMap.setTheme(dark,ViewColors.border(true),ShareCard.ROUTE,true);liveLayer.addView(liveMap,new FrameLayout.LayoutParams(-1,-1));
+        TextView down=tx("‹",30,white,true);down.setRotation(-90);down.setGravity(Gravity.CENTER);down.setBackground(ripple(shape(card,24)));down.setContentDescription("Minimise live session");down.setOnClickListener(v->closeLive());
         FrameLayout.LayoutParams dlp=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.START);dlp.setMargins(dp(16),dp(16),0,0);liveLayer.addView(down,dlp);
-        android.widget.ImageView follow=icon(R.drawable.ic_my_location,white,12);follow.setBackground(ripple(shape(Color.argb(235,22,22,26),24)));follow.setContentDescription("Follow my location");follow.setOnClickListener(v->liveMap.setFollowLocation(true));
+        android.widget.ImageView follow=icon(R.drawable.ic_my_location,white,12);follow.setBackground(ripple(shape(card,24)));follow.setContentDescription("Follow my location");follow.setOnClickListener(v->liveMap.setFollowLocation(true));
         FrameLayout.LayoutParams flp=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.END);flp.setMargins(0,dp(16),dp(16),0);liveLayer.addView(follow,flp);
         LinearLayout panel=col();liveLayer.addView(panel,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
         LinearLayout sc=col();sc.setPadding(dp(18),dp(14),dp(18),dp(16));sc.setBackground(shape(card,22));LinearLayout.LayoutParams scp=lp(-1,-2);scp.setMargins(dp(14),0,dp(14),dp(12));panel.addView(sc,scp);
         LinearLayout th=row();lvTitle=tx("Walk",17,white,true);th.addView(lvTitle,new LinearLayout.LayoutParams(0,-2,1));lvStatus=tx("● GPS",11,positive,true);th.addView(lvStatus);sc.addView(th);
         LinearLayout r1=row();LinearLayout.LayoutParams r1p=lp(-1,-2);r1p.topMargin=dp(12);sc.addView(r1,r1p);
         lvTime=liveStat(r1,"Time",sub,white,22,1f);lvPace=liveStat(r1,"Avg pace (/km)",sub,white,40,1.5f);lvDist=liveStat(r1,"Distance (km)",sub,white,22,1f);
-        View rule=new View(this);rule.setBackgroundColor(Color.rgb(42,42,46));LinearLayout.LayoutParams rp=lp(-1,1);rp.setMargins(0,dp(12),0,dp(12));sc.addView(rule,rp);
+        View rule=new View(this);rule.setBackgroundColor(ViewColors.border(true));LinearLayout.LayoutParams rp=lp(-1,1);rp.setMargins(0,dp(12),0,dp(12));sc.addView(rule,rp);
         LinearLayout r2=row();sc.addView(r2);lvSteps=liveStat(r2,"Steps",sub,white,19,1f);lvKcal=liveStat(r2,"Calories",sub,white,19,1f);lvSpeed=liveStat(r2,"Speed (km/h)",sub,white,19,1f);
         // Auto-close: tap to cycle how long the session waits, idle, before it finishes by itself.
-        lvClose=tx("",12,white,true);lvClose.setGravity(Gravity.CENTER);lvClose.setPadding(dp(14),dp(8),dp(14),dp(8));lvClose.setBackground(ripple(shape(Color.rgb(36,36,40),16)));
+        lvClose=tx("",12,white,true);lvClose.setGravity(Gravity.CENTER);lvClose.setPadding(dp(14),dp(8),dp(14),dp(8));lvClose.setBackground(ripple(shape(ViewColors.raised(true),16)));
         LinearLayout.LayoutParams lcp=lp(-2,-2);lcp.gravity=Gravity.CENTER_HORIZONTAL;lcp.topMargin=dp(12);sc.addView(lvClose,lcp);
         lvClose.setOnClickListener(v->{int[] opts={2,3,5,10,0};int cur=AutoTrack.stopAfterMin(this),k=0;for(int i=0;i<opts.length;i++)if(opts[i]==cur)k=(i+1)%opts.length;AutoTrack.s(this).edit().putInt("autoStopMin",opts[k]).apply();updateLiveOverlay();});
         LinearLayout ctl=row();ctl.setPadding(dp(14),dp(14),dp(14),dp(16));GradientDrawable sheet=new GradientDrawable();sheet.setColor(card);sheet.setCornerRadii(new float[]{dp(24),dp(24),dp(24),dp(24),0,0,0,0});ctl.setBackground(sheet);panel.addView(ctl,lp(-1,-2));
@@ -2834,7 +2873,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         TextView v=tx("—",size,white,true);v.setGravity(Gravity.CENTER);c.addView(v);TextView l=tx(label,11,sub,false);l.setGravity(Gravity.CENTER);c.addView(l);return v;
     }
     private Button pill(String text,int color,int textColor){
-        Button b=new Button(this);b.setStateListAnimator(null);b.setElevation(0);b.setText(text);b.setAllCaps(false);b.setTextSize(17);b.setTypeface(Typeface.create("sans-serif-medium",0));b.setTextColor(textColor);b.setBackground(ripple(shape(color,29)));b.setStateListAnimator(null);return b;
+        Button b=new Button(this);b.setStateListAnimator(null);b.setElevation(0);b.setText(text);b.setAllCaps(false);b.setTextSize(17);b.setTypeface(Fonts.bold());b.setTextColor(textColor);b.setBackground(ripple(shape(color,29)));b.setStateListAnimator(null);return b;
     }
     private void updateLiveOverlay(){
         if(liveLayer==null||liveLayer.getVisibility()!=View.VISIBLE)return;
@@ -2860,7 +2899,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
             android.os.PowerManager pm=(android.os.PowerManager)getSystemService(POWER_SERVICE);SharedPreferences st=getSharedPreferences("kadamm_settings",MODE_PRIVATE);
             if(pm==null||pm.isIgnoringBatteryOptimizations(getPackageName())||st.getBoolean("batteryAsked",false))return;
             st.edit().putBoolean("batteryAsked",true).apply();
-            dialog().setTitle("Keep tracking in the background").setMessage("So Android and Samsung's battery saver never pause your session when you switch apps, allow Kadamm to run without battery restrictions.").setNegativeButton("Not now",null)
+            dialog().setTitle("Keep tracking in the background").setMessage("So the phone's battery saver never pauses your session when you switch apps, allow Kadamm to run without battery restrictions.").setNegativeButton("Not now",null)
                 .setPositiveButton("Allow",(d,w)->{try{startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,Uri.parse("package:"+getPackageName())));}catch(Exception ignored){}}).show();
         }catch(Exception ignored){}
     }
@@ -2912,26 +2951,30 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
     private void showAuth(boolean loginFirst){
         if(authLayer!=null)root.removeView(authLayer);
         authLayer=new FrameLayout(this);authLayer.setClickable(true);root.addView(authLayer,new FrameLayout.LayoutParams(-1,-1));
-        authLayer.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{blend(bg,lime,darkTheme?.30f:.16f),bg,bg}));
+        signInOnly(true);
         authWelcome();authLayer.setAlpha(0f);authLayer.animate().alpha(1f).setDuration(reducedMotion()?0:200).start();
     }
+    private void signInOnly(boolean on){glass.setBare(on);shell.setVisibility(on?View.INVISIBLE:View.VISIBLE);}
+    /** A pill that fills the width, as on the dock. */
+    private Button authPill(String text,android.graphics.drawable.Drawable face,int color){Button b=button(text,raised,color);b.setTextSize(16);b.setBackground(ripple(face));return b;}
     /** An empty, scrolling page inside the welcome layer. */
     private LinearLayout authPage(){
         authLayer.removeAllViews();android.widget.ScrollView sv=new android.widget.ScrollView(this);sv.setFillViewport(true);sv.setVerticalScrollBarEnabled(false);authLayer.addView(sv,new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout f=col();f.setPadding(dp(24),dp(24),dp(24),dp(20));sv.addView(f,new FrameLayout.LayoutParams(-1,-1));return f;
+        LinearLayout f=col();f.setPadding(dp(22),dp(20),dp(22),dp(16));sv.addView(f,new FrameLayout.LayoutParams(-1,-1));return f;
     }
     private void authWelcome(){
         authForm=false;LinearLayout f=authPage();
-        LinearLayout mark=row();f.addView(mark,lp(-1,44));android.widget.ImageView logo=new android.widget.ImageView(this);logo.setImageResource(logoRes());mark.addView(logo,lp(40,40));
-        TextView word=tx("KADAMM",15,ink,true);word.setLetterSpacing(.12f);LinearLayout.LayoutParams wp=lp(-2,-2);wp.leftMargin=dp(12);mark.addView(word,wp);
+        LinearLayout mark=row();f.addView(mark,lp(-1,60));android.widget.ImageView logo=new android.widget.ImageView(this);logo.setImageResource(logoRes());logo.setPadding(dp(8),dp(8),dp(8),dp(8));logo.setBackground(panelShape(12));mark.addView(logo,lp(60,60));
+        TextView word=tx("KADAMM",17,ink,true);word.setLetterSpacing(.16f);LinearLayout.LayoutParams wp=lp(-2,-2);wp.leftMargin=dp(14);mark.addView(word,wp);
         f.addView(new View(this),new LinearLayout.LayoutParams(1,dp(28),1));
         java.util.List<LocalAccount.Account> known=LocalAccount.all(this);
-        f.addView(tx(known.isEmpty()?"Every step counts.":"Welcome back.",34,ink,true));
+        f.addView(tx(known.isEmpty()?"Every step counts.":"Welcome back.",38,ink,true));
         TextView sub=tx(known.isEmpty()?"Your walks, runs and daily steps in one place, and safe if you ever change phones.":"Sign in to pick up where you left off.",15,muted,false);sub.setLineSpacing(0,1.15f);LinearLayout.LayoutParams sp=lp(-1,-2);sp.topMargin=dp(8);f.addView(sub,sp);
         if(known.isEmpty()){
-            authPoint(f,R.drawable.ic_walk,green(),"Counts all day","Steps, walks and runs, with a map of every route");
-            authPoint(f,R.drawable.ic_storage,lime,"Backed up to your Google account","Sign in on a new phone and everything comes back");
-            authPoint(f,R.drawable.ic_person,purple(),"Only yours","No ads, no Kadamm server, nothing sold");
+            LinearLayout why=col();why.setBackground(panelShape(20));why.setPadding(dp(18),0,dp(18),dp(18));LinearLayout.LayoutParams yp=lp(-1,-2);yp.topMargin=dp(22);f.addView(why,yp);
+            authPoint(why,R.drawable.ic_walk,green(),"Counts all day","Steps, walks and runs, with a map of every route");
+            authPoint(why,R.drawable.ic_storage,lime,"Backed up to your Google account","Sign in on a new phone and everything comes back");
+            authPoint(why,R.drawable.ic_person,purple(),"Only yours","No ads, no Kadamm server, nothing sold");
         }else{
             TextView kh=tx("ON THIS PHONE",10,muted,true);kh.setLetterSpacing(.08f);LinearLayout.LayoutParams kp=lp(-1,-2);kp.topMargin=dp(28);f.addView(kh,kp);
             for(LocalAccount.Account a:known){
@@ -2942,16 +2985,16 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
             }
         }
         f.addView(new View(this),new LinearLayout.LayoutParams(1,dp(28),2));
-        LinearLayout goog=row();goog.setGravity(Gravity.CENTER);GradientDrawable gb=shape(Color.WHITE,14);gb.setStroke(dp(1),Color.rgb(116,119,117));goog.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.argb(40,0,0,0)),gb,null));
+        LinearLayout goog=row();goog.setGravity(Gravity.CENTER);GradientDrawable gb=shape(Color.WHITE,27);gb.setStroke(dp(1),Color.rgb(116,119,117));goog.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.argb(40,0,0,0)),gb,null));
         android.widget.ImageView gi=new android.widget.ImageView(this);gi.setImageResource(R.drawable.ic_google);goog.addView(gi,lp(20,20));TextView gt=tx("Continue with Google",16,Color.rgb(31,31,31),true);LinearLayout.LayoutParams gtp=lp(-2,-2);gtp.leftMargin=dp(12);goog.addView(gt,gtp);
         goog.setFocusable(true);goog.setContentDescription("Continue with Google");goog.setOnClickListener(v->linkGoogle());f.addView(goog,lp(-1,54));
-        Button mail=button("Continue with email",raised,ink);mail.setTextSize(16);LinearLayout.LayoutParams mp=lp(-1,54);mp.topMargin=dp(10);f.addView(mail,mp);String saved="";for(LocalAccount.Account a:known)if(saved.isEmpty()&&!LocalAccount.google(this,a.id))saved=a.email;String mine=saved;mail.setOnClickListener(v->authEmail(!mine.isEmpty(),mine));
+        Button mail=authPill("Continue with email",panelShape(27),ink);LinearLayout.LayoutParams mp=lp(-1,54);mp.topMargin=dp(10);f.addView(mail,mp);String saved="";for(LocalAccount.Account a:known)if(saved.isEmpty()&&!LocalAccount.google(this,a.id))saved=a.email;String mine=saved;mail.setOnClickListener(v->authEmail(!mine.isEmpty(),mine));
         authLink(f,"Continue as guest",lime,()->{LocalAccount.continueAsGuest(this);finishAuth();});
         TextView fine=tx("With email or as a guest, your data stays on this phone only.",11,muted,false);fine.setGravity(Gravity.CENTER);f.addView(fine,lp(-1,-2));
         authLink(f,"Privacy policy",muted,this::showPrivacy);
     }
     private void authPoint(LinearLayout f,int res,int color,String title,String text){
-        LinearLayout r=row();LinearLayout.LayoutParams rp=lp(-1,-2);rp.topMargin=dp(20);f.addView(r,rp);android.widget.ImageView i=icon(res,color,9);i.setBackground(shape(blend(panel,color,.18f),12));r.addView(i,lp(40,40));
+        LinearLayout r=row();LinearLayout.LayoutParams rp=lp(-1,-2);rp.topMargin=dp(18);f.addView(r,rp);android.widget.ImageView i=icon(res,color,9);{GradientDrawable w=shape(Color.argb(40,Color.red(color),Color.green(color),Color.blue(color)),21);w.setStroke(dp(1),Color.argb(90,Color.red(color),Color.green(color),Color.blue(color)));i.setBackground(w);}r.addView(i,lp(42,42));
         LinearLayout t=col();LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,-2,1);tp.leftMargin=dp(14);r.addView(t,tp);t.addView(tx(title,15,ink,true));t.addView(tx(text,12,muted,false));
     }
     private void authLink(LinearLayout f,String text,int color,Runnable go){TextView t=tx(text,14,color,true);t.setGravity(Gravity.CENTER);t.setFocusable(true);t.setBackground(rippleOn(Color.TRANSPARENT,12));t.setOnClickListener(v->go.run());LinearLayout.LayoutParams p=lp(-1,48);p.topMargin=dp(4);f.addView(t,p);}
@@ -2959,25 +3002,26 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
     /** Log in or create an account with an email and password, kept on this phone. */
     private void authEmail(boolean login,String mail){
         authForm=true;LinearLayout f=authPage();
-        android.widget.ImageView back=icon(R.drawable.ic_close,ink,12);back.setContentDescription("Back");back.setFocusable(true);back.setBackground(rippleOn(raised,24));back.setOnClickListener(v->authWelcome());f.addView(back,lp(46,46));
+        android.widget.ImageView back=icon(R.drawable.ic_close,ink,12);back.setContentDescription("Back");back.setFocusable(true);back.setBackground(ripple(panelShape(23)));back.setOnClickListener(v->authWelcome());f.addView(back,lp(46,46));
         TextView title=tx(login?"Log in":"Create your account",30,ink,true);LinearLayout.LayoutParams tp=lp(-1,-2);tp.topMargin=dp(24);f.addView(title,tp);
         TextView sub=tx(login?"Use the email and password you chose on this phone.":"This account stays on this phone. To get your data on a new phone, use Google instead.",14,muted,false);LinearLayout.LayoutParams sp=lp(-1,-2);sp.topMargin=dp(6);sp.bottomMargin=dp(8);f.addView(sub,sp);
         int text=android.text.InputType.TYPE_CLASS_TEXT,secret=text|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD;
         android.widget.EditText name=field("How should we call you?",text|android.text.InputType.TYPE_TEXT_VARIATION_PERSON_NAME|android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS),email=field("you@example.com",text|android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS),pass=field(login?"Your password":"At least 8 characters",secret),confirm=field("Type it again",secret);
-        email.setText(mail);if(!login)authField(f,"Name",name);authField(f,"Email",email);
-        FrameLayout pw=new FrameLayout(this);authField(f,"Password",pw);pw.addView(pass,new FrameLayout.LayoutParams(-1,-1));pass.setPadding(dp(16),0,dp(68),0);
+        LinearLayout card=col();card.setBackground(panelShape(20));card.setPadding(dp(18),dp(4),dp(18),dp(18));LinearLayout.LayoutParams cp=lp(-1,-2);cp.topMargin=dp(12);f.addView(card,cp);
+        email.setText(mail);if(!login)authField(card,"Name",name);authField(card,"Email",email);
+        FrameLayout pw=new FrameLayout(this);authField(card,"Password",pw);pw.addView(pass,new FrameLayout.LayoutParams(-1,-1));pass.setPadding(dp(16),0,dp(68),0);
         TextView eye=tx("Show",13,lime,true);eye.setGravity(Gravity.CENTER);eye.setBackground(rippleOn(Color.TRANSPARENT,12));eye.setFocusable(true);eye.setContentDescription("Show password");pw.addView(eye,new FrameLayout.LayoutParams(dp(64),-1,Gravity.END|Gravity.CENTER_VERTICAL));
-        eye.setOnClickListener(v->{boolean shown=(pass.getInputType()&android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)==android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD;int t=shown?secret:text|android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD;pass.setInputType(t);confirm.setInputType(t);pass.setSelection(pass.length());eye.setText(shown?"Show":"Hide");eye.setContentDescription(shown?"Show password":"Hide password");});
+        eye.setOnClickListener(v->{boolean shown=(pass.getInputType()&android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)==android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD;int t=shown?secret:text|android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD;pass.setInputType(t);confirm.setInputType(t);pass.setTypeface(Fonts.regular());confirm.setTypeface(Fonts.regular());pass.setSelection(pass.length());eye.setText(shown?"Show":"Hide");eye.setContentDescription(shown?"Show password":"Hide password");});
         if(!login){
-            LinearLayout meter=row();LinearLayout.LayoutParams mlp=lp(-1,-2);mlp.topMargin=dp(8);f.addView(meter,mlp);View[] segs=new View[4];for(int i=0;i<4;i++){segs[i]=new View(this);segs[i].setBackground(shape(raised,3));LinearLayout.LayoutParams sgp=new LinearLayout.LayoutParams(0,dp(5),1);if(i>0)sgp.leftMargin=dp(5);meter.addView(segs[i],sgp);}
+            LinearLayout meter=row();LinearLayout.LayoutParams mlp=lp(-1,-2);mlp.topMargin=dp(8);card.addView(meter,mlp);View[] segs=new View[4];for(int i=0;i<4;i++){segs[i]=new View(this);segs[i].setBackground(shape(raised,3));LinearLayout.LayoutParams sgp=new LinearLayout.LayoutParams(0,dp(5),1);if(i>0)sgp.leftMargin=dp(5);meter.addView(segs[i],sgp);}
             TextView meterText=tx("",11,muted,true);LinearLayout.LayoutParams mtp=lp(-2,-2);mtp.leftMargin=dp(10);meter.addView(meterText,mtp);
             pass.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence a,int b,int c2,int d){}public void onTextChanged(CharSequence a,int b,int c2,int d){}public void afterTextChanged(android.text.Editable e){int st=LocalAccount.strength(e.toString());int col=st<=1?critical:st==2?warning:positive;for(int i=0;i<4;i++)segs[i].setBackground(shape(i<st?col:raised,3));meterText.setText(e.length()==0?"":new String[]{"","Too short","Okay","Good","Strong"}[st]);meterText.setTextColor(col);}});
-            authField(f,"Confirm password",confirm);
+            authField(card,"Confirm password",confirm);
         }
-        TextView error=tx("",13,critical,false);LinearLayout.LayoutParams ep=lp(-1,-2);ep.topMargin=dp(10);f.addView(error,ep);
+        TextView error=tx("",13,critical,false);LinearLayout.LayoutParams ep=lp(-1,-2);ep.topMargin=dp(10);card.addView(error,ep);
         android.text.TextWatcher clear=new android.text.TextWatcher(){public void beforeTextChanged(CharSequence a,int b,int c2,int d){}public void onTextChanged(CharSequence a,int b,int c2,int d){error.setText("");}public void afterTextChanged(android.text.Editable e){}};
         for(android.widget.EditText e:new android.widget.EditText[]{name,email,pass,confirm})e.addTextChangedListener(clear);
-        Button go=button(login?"Log in":"Create account",lime,accentOn);go.setTextSize(16);LinearLayout.LayoutParams gp=lp(-1,54);gp.topMargin=dp(10);f.addView(go,gp);
+        Button go=authPill(login?"Log in":"Create account",shape(lime,27),accentOn);LinearLayout.LayoutParams gp=lp(-1,54);gp.topMargin=dp(10);card.addView(go,gp);
         go.setOnClickListener(v->{
             String err=login?LocalAccount.logIn(this,email.getText().toString(),pass.getText().toString()):LocalAccount.signUp(this,name.getText().toString(),email.getText().toString(),pass.getText().toString(),confirm.getText().toString());
             if(err!=null){error.setText(err);if(!reducedMotion())error.animate().translationX(dp(6)).setDuration(60).withEndAction(()->error.animate().translationX(0).setDuration(60).start()).start();return;}
@@ -3003,14 +3047,14 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         android.widget.ScrollView sv=new android.widget.ScrollView(this);sv.addView(c);dialog().setTitle("Privacy policy").setView(sv).setPositiveButton("Close",null).show();
     }
     private android.widget.EditText field(String hint,int type){
-        android.widget.EditText e=new android.widget.EditText(this);e.setHint(hint);e.setInputType(type);e.setSingleLine(true);e.setTextSize(15);e.setTextColor(ink);e.setHintTextColor(muted);
-        e.setPadding(dp(16),0,dp(16),0);GradientDrawable g=shape(panel,14);g.setStroke(dp(1),line);e.setBackground(g);
-        e.setOnFocusChangeListener((v,has)->{GradientDrawable d=shape(panel,14);d.setStroke(dp(has?2:1),has?lime:line);e.setBackground(d);});return e;
+        android.widget.EditText e=new android.widget.EditText(this);e.setHint(hint);e.setInputType(type);e.setSingleLine(true);e.setTypeface(Fonts.regular());e.setTextSize(15);e.setTextColor(ink);e.setHintTextColor(muted);
+        e.setPadding(dp(16),0,dp(16),0);GradientDrawable g=shape(veil(),18);g.setStroke(dp(1),line);e.setBackground(g);
+        e.setOnFocusChangeListener((v,has)->{GradientDrawable d=shape(veil(),18);d.setStroke(dp(has?2:1),has?lime:line);e.setBackground(d);});return e;
     }
     private void finishAuth(){
         android.view.inputmethod.InputMethodManager im=(android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);if(im!=null&&authLayer!=null)im.hideSoftInputFromWindow(authLayer.getWindowToken(),0);
         FrameLayout gone=authLayer;authLayer=null;page="Today";renderPageNow();
-        playIntro(()->{if(gone!=null)root.removeView(gone);});
+        playIntro(()->{if(gone!=null)root.removeView(gone);signInOnly(false);});
     }
 
     // ---- Opening animation: the logo appears, then a circle grows out of it and fills the screen ----
@@ -3018,8 +3062,8 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         if(reducedMotion()){if(covered!=null)covered.run();return;}
         // Start from exactly what the system splash showed (it follows the phone's dark mode), so the hand-off is invisible.
         boolean night=(getResources().getConfiguration().uiMode&android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_YES;
-        FrameLayout layer=new FrameLayout(this);layer.setBackgroundColor(night?Color.rgb(11,11,13):Color.rgb(247,247,248));layer.setClickable(true);root.addView(layer,new FrameLayout.LayoutParams(-1,-1));
-        root.setBackgroundColor(night?Color.rgb(11,11,13):Color.rgb(247,247,248));
+        FrameLayout layer=new FrameLayout(this);layer.setBackgroundColor(ViewColors.background(night));layer.setClickable(true);root.addView(layer,new FrameLayout.LayoutParams(-1,-1));
+        root.setBackgroundColor(ViewColors.background(night));
         View circle=new View(this);circle.setBackground(shape(Color.rgb(26,115,232),1000));int size=dp(112);layer.addView(circle,new FrameLayout.LayoutParams(size,size,Gravity.CENTER));
         android.widget.ImageView logo=new android.widget.ImageView(this);logo.setImageResource(night?R.drawable.ic_kadamm_logo_dark:R.drawable.ic_kadamm_logo);logo.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
         logo.setOutlineProvider(new android.view.ViewOutlineProvider(){@Override public void getOutline(View v,android.graphics.Outline o){o.setOval(0,0,v.getWidth(),v.getHeight());}});logo.setClipToOutline(true);
@@ -3029,7 +3073,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         logo.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(320).setInterpolator(new android.view.animation.OvershootInterpolator(1.6f)).withEndAction(()->{
             circle.setAlpha(1f);
             circle.animate().scaleX(cover).scaleY(cover).setStartDelay(120).setDuration(520).setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator()).withEndAction(()->{
-                if(covered!=null)covered.run();root.setBackgroundColor(bg);
+                if(covered!=null)covered.run();root.setBackgroundColor(Color.TRANSPARENT);
                 layer.animate().alpha(0f).setDuration(260).withEndAction(()->root.removeView(layer)).start();
             }).start();
             logo.animate().alpha(0f).scaleX(1.15f).scaleY(1.15f).setStartDelay(260).setDuration(260).start();
@@ -3572,7 +3616,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         if(recs.isEmpty())return;
         LinearLayout c=card();c.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{blend(panel,flame(),darkTheme?.18f:.10f),panel}){{setCornerRadius(dp(18));setStroke(dp(1),blend(line,flame(),.25f));}});
         LinearLayout h=row();c.addView(h);
-        android.widget.ImageView ic=icon(R.drawable.ic_trophy,darkTheme?Color.rgb(11,11,13):Color.WHITE,9);ic.setBackground(shape(flame(),16));h.addView(ic,lp(46,46));
+        android.widget.ImageView ic=icon(R.drawable.ic_trophy,accentOn,9);ic.setBackground(shape(flame(),16));h.addView(ic,lp(46,46));
         LinearLayout ht=col();LinearLayout.LayoutParams htp=new LinearLayout.LayoutParams(0,-2,1);htp.leftMargin=dp(12);h.addView(ht,htp);
         ht.addView(tx("Personal records",18,ink,true));ht.addView(tx(recs.size()+" bests so far · tap one to relive it",11,muted,false));StringBuilder rt=new StringBuilder("My personal records on Kadamm");for(Insights.Record r:recs)rt.append("\n• ").append(r.label).append(": ").append(r.value);String recText=rt.toString();h.addView(shareCardIcon("records","Share your records",recText),lp(40,40));
         int[] colors={flame(),lime,purple(),teal(),pink(),green(),indigo(),orange()};
@@ -3586,7 +3630,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
             // The medal: an icon in a coloured disc with a light rim, and a small ribbon tab under it.
             FrameLayout medal=new FrameLayout(this);m.addView(medal,lp(56,62));
             View ribbon=new View(this);ribbon.setBackground(shape(blend(col,Color.BLACK,.2f),3));FrameLayout.LayoutParams rp=new FrameLayout.LayoutParams(dp(18),dp(16),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);medal.addView(ribbon,rp);
-            android.widget.ImageView mi=icon(recordIcon(r.label),darkTheme?Color.rgb(11,11,13):Color.WHITE,12);GradientDrawable disc=new GradientDrawable();disc.setShape(GradientDrawable.OVAL);disc.setColor(col);disc.setStroke(dp(3),blend(col,Color.WHITE,.45f));mi.setBackground(disc);medal.addView(mi,new FrameLayout.LayoutParams(dp(52),dp(52),Gravity.TOP|Gravity.CENTER_HORIZONTAL));
+            android.widget.ImageView mi=icon(recordIcon(r.label),accentOn,12);GradientDrawable disc=new GradientDrawable();disc.setShape(GradientDrawable.OVAL);disc.setColor(col);disc.setStroke(dp(3),blend(col,Color.WHITE,.45f));mi.setBackground(disc);medal.addView(mi,new FrameLayout.LayoutParams(dp(52),dp(52),Gravity.TOP|Gravity.CENTER_HORIZONTAL));
             TextView v=tx(r.value,20,ink,true);v.setGravity(Gravity.CENTER);LinearLayout.LayoutParams vp=lp(-1,-2);vp.topMargin=dp(8);m.addView(v,vp);
             TextView l=tx(r.label.toUpperCase(Locale.getDefault()),9,col,true);l.setGravity(Gravity.CENTER);l.setLetterSpacing(.06f);m.addView(l,lp(-1,-2));
             TextView d=tx(r.date,10,muted,false);d.setGravity(Gravity.CENTER);LinearLayout.LayoutParams dlp=lp(-1,-2);dlp.topMargin=dp(2);m.addView(d,dlp);
@@ -3616,7 +3660,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         double from=lvl==0?0:levels[lvl-1],to=lvl<levels.length?levels[lvl]:levels[levels.length-1];
         LinearLayout lc=card();lc.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{blend(panel,teal(),darkTheme?.20f:.11f),panel}){{setCornerRadius(dp(18));setStroke(dp(1),blend(line,teal(),.3f));}});
         LinearLayout lh=row();lc.addView(lh);
-        TextView badge=tx(String.valueOf(lvl),22,darkTheme?Color.rgb(11,11,13):Color.WHITE,true);badge.setGravity(Gravity.CENTER);GradientDrawable bd=new GradientDrawable();bd.setShape(GradientDrawable.OVAL);bd.setColor(teal());bd.setStroke(dp(3),blend(teal(),Color.WHITE,.45f));badge.setBackground(bd);lh.addView(badge,lp(52,52));
+        TextView badge=tx(String.valueOf(lvl),22,accentOn,true);badge.setGravity(Gravity.CENTER);GradientDrawable bd=new GradientDrawable();bd.setShape(GradientDrawable.OVAL);bd.setColor(teal());bd.setStroke(dp(3),blend(teal(),Color.WHITE,.45f));badge.setBackground(bd);lh.addView(badge,lp(52,52));
         LinearLayout lt=col();LinearLayout.LayoutParams ltp=new LinearLayout.LayoutParams(0,-2,1);ltp.leftMargin=dp(12);lh.addView(lt,ltp);
         String[] names={"Doorstep","Neighbour","Street walker","Local","Wanderer","Pathfinder","Explorer","Trailblazer","Navigator","Voyager","Cartographer","Legend","Legend"};
         lt.addView(tx("EXPLORER LEVEL",10,muted,true));lt.addView(tx(names[Math.min(lvl,names.length-1)],19,ink,true));
@@ -3635,7 +3679,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
     /** The streets you have covered, by name, longest first; names are looked up in the background a batch at a time. */
     private void renderStreets(Insights.Coverage cv){
         LinearLayout c=card();LinearLayout h=row();c.addView(h);
-        android.widget.ImageView ic=icon(R.drawable.ic_place,darkTheme?Color.rgb(11,11,13):Color.WHITE,8);ic.setBackground(shape(lime,12));h.addView(ic,lp(38,38));
+        android.widget.ImageView ic=icon(R.drawable.ic_place,accentOn,8);ic.setBackground(shape(lime,12));h.addView(ic,lp(38,38));
         LinearLayout ht=col();LinearLayout.LayoutParams htp=new LinearLayout.LayoutParams(0,-2,1);htp.leftMargin=dp(12);h.addView(ht,htp);
         java.util.List<Streets.Street> list=Streets.list(this,cv);java.util.Set<String> areas=new java.util.TreeSet<>();for(Streets.Street st:list)if(!st.area.isEmpty())areas.add(st.area);
         ht.addView(tx("Streets you've walked",16,ink,true));ht.addView(tx(list.size()+(list.size()==1?" street":" streets")+(areas.isEmpty()?"":" · "+areas.size()+(areas.size()==1?" area":" areas")),11,muted,false));
@@ -3692,7 +3736,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         brand("SETTINGS","Notifications",null);
         boolean on=notificationsAllowed();
         LinearLayout st=card();LinearLayout h=row();st.addView(h);
-        android.widget.ImageView ic=icon(R.drawable.ic_bell,darkTheme?Color.rgb(11,11,13):Color.WHITE,9);ic.setBackground(shape(on?positive:warning,14));h.addView(ic,lp(40,40));
+        android.widget.ImageView ic=icon(R.drawable.ic_bell,accentOn,9);ic.setBackground(shape(on?positive:warning,14));h.addView(ic,lp(40,40));
         LinearLayout w=col();LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(0,-2,1);wp.leftMargin=dp(12);h.addView(w,wp);
         w.addView(tx(on?"Notifications are on":"Notifications are off",16,on?positive:warning,true));
         w.addView(tx(on?"Kadamm can show your live session and the reminders you choose below.":"Without them you won't see the live session card, goal alerts or reminders. Tracking still works.",11,muted,false));
@@ -3742,7 +3786,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
     /** A chip that opens a time picker and saves minutes-of-day under {@code key}. */
     private void timeChip(LinearLayout parent,String label,String key,int minutes){
         Button b=button(label,raised,ink);b.setTextSize(13);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);if(parent.getChildCount()>0)p.leftMargin=dp(8);parent.addView(b,p);
-        b.setOnClickListener(v->new android.app.TimePickerDialog(this,darkTheme?android.R.style.Theme_DeviceDefault_Dialog_Alert:android.R.style.Theme_DeviceDefault_Light_Dialog_Alert,(tp,h,m)->{getSharedPreferences("kadamm_settings",MODE_PRIVATE).edit().putInt(key,h*60+m).apply();renderPageNow();},minutes/60,minutes%60,android.text.format.DateFormat.is24HourFormat(this)).show());
+        b.setOnClickListener(v->picker(new android.app.TimePickerDialog(this,GlassPopup.theme(darkTheme),(tp,h,m)->{getSharedPreferences("kadamm_settings",MODE_PRIVATE).edit().putInt(key,h*60+m).apply();renderPageNow();},minutes/60,minutes%60,android.text.format.DateFormat.is24HourFormat(this))));
     }
     /** A labelled row of preset choices saved as an int under {@code key}. */
     private void choiceChips(LinearLayout parent,String label,int[] values,int current,String key,java.util.function.IntFunction<String> fmt){
@@ -3754,7 +3798,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
     // ---- Reminders ----
     private void renderReminderSettings(){
         LinearLayout c=card();LinearLayout h=row();c.addView(h);
-        android.widget.ImageView ic=icon(R.drawable.ic_timer,darkTheme?Color.rgb(11,11,13):Color.WHITE,9);ic.setBackground(shape(teal(),14));h.addView(ic,lp(40,40));
+        android.widget.ImageView ic=icon(R.drawable.ic_timer,accentOn,9);ic.setBackground(shape(teal(),14));h.addView(ic,lp(40,40));
         LinearLayout w=col();LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(0,-2,1);wp.leftMargin=dp(12);h.addView(w,wp);w.addView(tx("Reminders",16,ink,true));w.addView(tx("Gentle nudges, never during a session.",11,muted,false));
         reminderSwitch(c,"Inactive for an hour","Between 8 am and 9 pm, at most every 2 hours","remindInactive");
         reminderSwitch(c,"Evening: almost there","After 7 pm when 2,000 steps or fewer are left","remindEvening");
@@ -3786,7 +3830,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
     }
     private void renderReportsLink(){
         LinearLayout c=card();LinearLayout r=row();c.addView(r);
-        android.widget.ImageView ic=icon(R.drawable.ic_chart,darkTheme?Color.rgb(11,11,13):Color.WHITE,8);ic.setBackground(shape(indigo(),12));r.addView(ic,lp(38,38));
+        android.widget.ImageView ic=icon(R.drawable.ic_chart,accentOn,8);ic.setBackground(shape(indigo(),12));r.addView(ic,lp(38,38));
         LinearLayout t=col();LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,-2,1);tp.leftMargin=dp(12);r.addView(t,tp);t.addView(tx("Reports",15,ink,true));t.addView(tx("Weekly, monthly and custom ranges",11,muted,false));
         r.addView(tx("›",24,muted,false));c.setFocusable(true);c.setBackground(rippleOn(panel,16));GradientDrawable g=(GradientDrawable)shape(panel,16);g.setStroke(dp(1),line);c.setBackground(ripple(g));c.setOnClickListener(v->navigate("Reports"));
     }
@@ -3933,9 +3977,9 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
     private final class BackupSheet {
         final android.app.Dialog d=new android.app.Dialog(MainActivity.this);final LinearLayout box=col();
         BackupSheet(String title,String text){
-            d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);android.widget.ScrollView sv=new android.widget.ScrollView(MainActivity.this);sv.addView(box);d.setContentView(sv);box.setGravity(Gravity.CENTER_HORIZONTAL);box.setPadding(dp(24),dp(28),dp(24),dp(20));sv.setBackground(panelShape(28));
+            d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);android.widget.ScrollView sv=new android.widget.ScrollView(MainActivity.this);sv.addView(box);d.setContentView(sv);box.setGravity(Gravity.CENTER_HORIZONTAL);box.setPadding(dp(24),dp(28),dp(24),dp(20));
             ProgressBar p=new ProgressBar(MainActivity.this);p.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(lime));box.addView(p,lp(56,56));words(title,text);d.setCancelable(false);
-            android.view.Window w=d.getWindow();if(w!=null)w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));d.show();if(w!=null)w.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(32),dp(420)),-2);
+            android.view.Window w=d.getWindow();GlassPopup.glass(d,darkTheme);d.show();if(w!=null)w.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(32),dp(420)),-2);
         }
         private void words(String title,String text){
             TextView t=tx(title,21,ink,true);t.setGravity(Gravity.CENTER);LinearLayout.LayoutParams tp=lp(-1,-2);tp.topMargin=dp(16);box.addView(t,tp);
@@ -4018,7 +4062,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         boolean hc=getSharedPreferences("kadamm_health",MODE_PRIVATE).getBoolean("healthConnected",false);
         permissionRow(R.drawable.ic_bolt,"Unrestricted battery","Without it, the battery saver can pause a session and stop syncing.","Sessions keep recording and syncing with the screen off.",battery,"Allow",()->{
             try{startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,Uri.parse("package:"+getPackageName())));}catch(Exception e){openAppSettings();}});
-        if(!battery){TextView tip=tx("On Samsung, also open Battery settings > Kadamm > Unrestricted, and keep Kadamm out of \"Sleeping apps\".",11,muted,false);LinearLayout.LayoutParams tpp=lp(-1,-2);tpp.topMargin=dp(6);content.addView(tip,tpp);
+        if(!battery){TextView tip=tx("samsung".equalsIgnoreCase(Build.MANUFACTURER)?"On Samsung, also open Battery settings > Kadamm > Unrestricted, and keep Kadamm out of \"Sleeping apps\".":"Also allow background activity for Kadamm in your phone's own battery settings.",11,muted,false);LinearLayout.LayoutParams tpp=lp(-1,-2);tpp.topMargin=dp(6);content.addView(tip,tpp);
             TextView open=tx("Open Kadamm's battery settings  →",13,lime,true);open.setGravity(Gravity.CENTER_VERTICAL);open.setFocusable(true);open.setBackground(rippleOn(Color.TRANSPARENT,10));content.addView(open,lp(-1,44));open.setOnClickListener(v->openAppSettings());}
         permissionRow(R.drawable.ic_place,"Precise location","For your route and outdoor distance, only while recording.","Routes and outdoor distance are recorded during sessions.",loc,"Allow",()->{
             if(shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)||!getSharedPreferences("kadamm_settings",MODE_PRIVATE).getBoolean("locAsked",false)){getSharedPreferences("kadamm_settings",MODE_PRIVATE).edit().putBoolean("locAsked",true).apply();requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},LOCATION_PERMISSION);}else openAppSettings();});
@@ -4139,7 +4183,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
     private void openAppSettings(){try{startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.fromParts("package",getPackageName(),null)));}catch(Exception ignored){}}
     private void permissionRow(int res,String title,String why,String done,boolean ok,String action,Runnable fix){
         LinearLayout c=card();LinearLayout h=row();c.addView(h);
-        android.widget.ImageView ic=icon(res,darkTheme?Color.rgb(11,11,13):Color.WHITE,8);ic.setBackground(shape(ok?positive:warning,12));h.addView(ic,lp(38,38));
+        android.widget.ImageView ic=icon(res,accentOn,8);ic.setBackground(shape(ok?positive:warning,12));h.addView(ic,lp(38,38));
         LinearLayout t=col();LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,-2,1);tp.leftMargin=dp(12);h.addView(t,tp);t.addView(tx(title,15,ink,true));
         TextView pill=tx(ok?"Allowed":"Needed",10,ok?positive:warning,true);pill.setPadding(dp(8),dp(3),dp(8),dp(3));pill.setBackground(shape(blend(panel,ok?positive:warning,.15f),10));h.addView(pill);
         TextView w=tx(ok?done:why,12,ok?ink:muted,false);LinearLayout.LayoutParams wp=lp(-1,-2);wp.topMargin=dp(8);c.addView(w,wp);
@@ -4395,16 +4439,16 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
             LinearLayout dates=row();LinearLayout.LayoutParams dp2=lp(-1,44);dp2.topMargin=dp(12);c.addView(dates,dp2);
             SimpleDateFormat f=new SimpleDateFormat("EEE d MMM yyyy",Locale.getDefault());
             for(int i=0;i<2;i++){boolean from=i==0;Calendar cal=from?reportFrom:reportTo;Button b=button((from?"From ":"To ")+f.format(cal.getTime()),raised,ink);b.setTextSize(12);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-1,1);if(i>0)bp.leftMargin=dp(8);dates.addView(b,bp);
-                b.setOnClickListener(v->{android.app.DatePickerDialog d=new android.app.DatePickerDialog(this,darkTheme?android.R.style.Theme_DeviceDefault_Dialog_Alert:android.R.style.Theme_DeviceDefault_Light_Dialog_Alert,(dp3,y,m,dd)->{Calendar picked=Calendar.getInstance();picked.set(y,m,dd);
+                b.setOnClickListener(v->{android.app.DatePickerDialog d=new android.app.DatePickerDialog(this,GlassPopup.theme(darkTheme),(dp3,y,m,dd)->{Calendar picked=Calendar.getInstance();picked.set(y,m,dd);
                     if(from){reportFrom=picked;if(reportTo.before(reportFrom))reportTo=(Calendar)picked.clone();}else{reportTo=picked;if(reportTo.before(reportFrom))reportFrom=(Calendar)picked.clone();}renderPageNow();},cal.get(Calendar.YEAR),cal.get(Calendar.MONTH),cal.get(Calendar.DAY_OF_MONTH));
-                    d.getDatePicker().setMaxDate(System.currentTimeMillis());d.show();});}
+                    d.getDatePicker().setMaxDate(System.currentTimeMillis());picker(d);});}
         }
     }
     // ---- Achievements: badges and challenges ----
     private void renderBadgeBanner(JSONArray hist){
         boolean full=SessionMetrics.ready();java.util.List<Progress.Badge> fresh=Progress.unseen(this,Progress.badges(full?this:null,hist,dayTotals,dailyGoal()),full);if(fresh.isEmpty())return;
         LinearLayout c=card();GradientDrawable g=shape(blend(panel,flame(),darkTheme?.18f:.10f),16);g.setStroke(dp(1),blend(line,flame(),.4f));c.setBackground(g);
-        LinearLayout r=row();c.addView(r);android.widget.ImageView ic=icon(R.drawable.ic_trophy,darkTheme?Color.rgb(11,11,13):Color.WHITE,8);ic.setBackground(shape(flame(),12));r.addView(ic,lp(40,40));
+        LinearLayout r=row();c.addView(r);android.widget.ImageView ic=icon(R.drawable.ic_trophy,accentOn,8);ic.setBackground(shape(flame(),12));r.addView(ic,lp(40,40));
         LinearLayout t=col();LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,-2,1);tp.leftMargin=dp(12);r.addView(t,tp);
         StringBuilder names=new StringBuilder();for(int i=0;i<Math.min(3,fresh.size());i++){if(names.length()>0)names.append(", ");names.append(fresh.get(i).name);}if(fresh.size()>3)names.append(" and "+(fresh.size()-3)+" more");
         t.addView(tx(fresh.size()==1?"New badge: "+fresh.get(0).name:fresh.size()+" new badges",15,ink,true));t.addView(tx(fresh.size()==1?"Tap to see it with your badges":names.toString(),11,muted,false));
@@ -4604,7 +4648,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         if(authLayer!=null){if(authForm)authWelcome();else super.onBackPressed();return;}
         if(mapLayer!=null&&mapLayer.getVisibility()==View.VISIBLE){closeMapView();return;}
         if(liveLayer!=null&&liveLayer.getVisibility()==View.VISIBLE){closeLive();return;}
-        if(drawerLayer!=null&&drawerLayer.getVisibility()==View.VISIBLE){closeDrawer();return;}
+        if(glass.getMenuOpen()){closeDrawer();return;}
         if(!"Today".equals(page)){if(tabIndex(page)>=0)navigate("Today");else goBack();return;}
         super.onBackPressed();
     }

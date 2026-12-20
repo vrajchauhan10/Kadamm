@@ -94,12 +94,12 @@ const val REDUCE_BLUR = "reduceBlur"
 
 /**
  * Seconds of idle movement. Stops while the app isn't in front, in battery saver, with reduced motion and when [paused]
- * (a recording). 30 steps a second are plenty for a slow drift and cost a quarter of drawing at 120.
+ * (a recording). 15 steps a second are plenty for a slow drift and cost a quarter of drawing at 120.
  * Read it only inside graphicsLayer or draw blocks, so a step never recomposes anything.
  */
 @Composable fun rememberIdleTime(paused: Boolean = false): FloatState {
     val time = remember { mutableFloatStateOf(0f) }; val owner = LocalLifecycleOwner.current; val off = paused || LocalReducedMotion.current; val power = LocalContext.current.getSystemService(PowerManager::class.java)
-    LaunchedEffect(owner, off) { if (!off) owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { while (true) { if (power?.isPowerSaveMode == true) delay(5000) else { delay(33); time.floatValue += .033f } } } }
+    LaunchedEffect(owner, off) { if (!off) owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { while (true) { if (power?.isPowerSaveMode == true) delay(5000) else { delay(66); time.floatValue += .066f } } } }
     return time
 }
 

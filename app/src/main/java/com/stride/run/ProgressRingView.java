@@ -60,7 +60,7 @@ final class ProgressRingView extends View {
         if(shown>0){p.setColor(color);c.drawArc(oval,-90,Math.max(1.5f,Math.min(1f,shown)*360f),false,p);}
 
         if(compact){
-            p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);p.setColor(theme.text);p.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));p.setTextSize(dp(13));
+            p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);p.setColor(theme.text);p.setTypeface(Fonts.bold());p.setTextSize(dp(13));
             c.drawText(available?String.format(Locale.US,"%d%%",Math.round(steps*100f/goal)):"—",cx,cy+dp(4.5f),p);p.setTextAlign(Paint.Align.LEFT);return;
         }
         float r2=r-stroke-dp(4);oval.set(cx-r2,cy-r2,cx+r2,cy+r2);p.setStrokeWidth(dp(8));
@@ -71,7 +71,7 @@ final class ProgressRingView extends View {
         long display=!available?0:target>0?Math.round(steps*Math.min(1f,shown/target)):steps;
         if(animator==null||!animator.isRunning())display=steps;
         String big=available?String.format(Locale.US,"%,d",display):"—";
-        p.setColor(theme.text);p.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        p.setColor(theme.text);p.setTypeface(Fonts.bold());
         float size=dp(26);p.setTextSize(size);
         float room=r2*2-dp(8)-dp(16);
         while(p.measureText(big)>room&&size>dp(14)){size-=dp(1);p.setTextSize(size);}

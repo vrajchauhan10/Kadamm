@@ -30,7 +30,7 @@ public final class CrashGuard extends Application implements androidx.work.Confi
     private static Context app;
     private static long[] recent = new long[3];
 
-    @Override public void onCreate() { super.onCreate(); install(this); Sessions.preload(this); }
+    @Override public void onCreate() { super.onCreate(); install(this); Fonts.load(this); Sessions.preload(this); }
 
     static void install(Context c) {
         if (app != null) return; app = c.getApplicationContext();

@@ -27,7 +27,7 @@ import java.util.Locale;
  * Used by the Home card (animated) and the home-screen widget (a still frame).
  */
 final class GoalCapsule {
-    static final int[] COLORS={Color.rgb(0,191,166),Color.rgb(255,107,107),Color.rgb(124,108,242)};
+    static final int[] COLORS={Color.rgb(34,211,238),Color.rgb(251,113,133),Color.rgb(52,211,153)};
     static final int[] WEIGHTS={60,25,15};
     static final String[] NAMES={"Steps","Brisk","Distance"};
 
@@ -88,7 +88,7 @@ final class GoalCapsule {
         // Glass: a rim and a soft shine down the left side.
         p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp);p.setColor(dark?Color.argb(60,255,255,255):Color.argb(40,0,0,0));c.drawRoundRect(body,rad,rad,p);p.setStyle(Paint.Style.FILL);
         p.setColor(Color.argb(dark?28:60,255,255,255));c.drawRoundRect(new RectF(x0+cw*.14f,y0+ch*.30f,x0+cw*.24f,y0+ch*.66f),cw*.05f,cw*.05f,p);
-        p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Fonts.bold());
         // The day's % sits under the capsule, clear of the liquid.
         int pct=(int)Math.round(total);p.setTextSize(dp*17);p.setColor(pct>=100?Color.rgb(52,168,83):dark?Color.WHITE:Color.rgb(32,33,36));c.drawText(pct+"%",x0+cw/2,y0+ch+labelH-dp*3,p);
     }

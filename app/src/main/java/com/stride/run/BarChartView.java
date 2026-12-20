@@ -63,7 +63,7 @@ final class BarChartView extends View {
     private void bubble(Canvas c,float x,float barTop,float w,boolean upcoming){
         long v=values[selected];String title=selected<names.length?names[selected]:labels[selected];
         String value=upcoming?"Not yet":String.format(Locale.US,"%,d steps",v);String sub=upcoming?"":v>=goal?"✓ goal reached":String.format(Locale.US,"%d%% of goal",Math.round(v*100f/goal));
-        Paint tp=new Paint(Paint.ANTI_ALIAS_FLAG);tp.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
+        Paint tp=new Paint(Paint.ANTI_ALIAS_FLAG);tp.setTypeface(Fonts.bold());
         tp.setTextSize(dp(13));float vw=tp.measureText(value);tp.setTextSize(dp(10));float tw=tp.measureText(title+(sub.isEmpty()?"":"  ·  "+sub));
         float bw=Math.max(vw,tw)+dp(20),bh=dp(42),bx=Math.max(0,Math.min(w-bw,x-bw/2)),by=dp(2);
         p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1));p.setColor(Color.argb(120,Color.red(t.textMuted),Color.green(t.textMuted),Color.blue(t.textMuted)));p.setPathEffect(new DashPathEffect(new float[]{dp(2),dp(3)},0));c.drawLine(x,by+bh,x,barTop,p);p.setPathEffect(null);

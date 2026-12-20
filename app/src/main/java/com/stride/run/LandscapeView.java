@@ -67,7 +67,7 @@ final class LandscapeView extends View {
         // Today ring.
         if(last>=0){float x=x(last,w),y=base-v[last]*scale;p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.5f));p.setColor(t.text);c.drawCircle(x,y,dp(5.5f),p);p.setStyle(Paint.Style.FILL);}
         p.setTextAlign(Paint.Align.CENTER);p.setColor(t.textMuted);for(int i=0;i<n;i+=7){if(last>=0&&last%7!=0&&Math.abs(x(i,w)-x(last,w))<dp(30))continue;c.drawText(String.valueOf(i+1),x(i,w),h-dp(5),p);}
-        if(last>=0&&last%7!=0){p.setColor(t.text);p.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));c.drawText("today",Math.min(w-dp(16),x(last,w)),h-dp(5),p);p.setTypeface(null);}
+        if(last>=0&&last%7!=0){p.setColor(t.text);p.setTypeface(Fonts.bold());c.drawText("today",Math.min(w-dp(16),x(last,w)),h-dp(5),p);p.setTypeface(null);}
         int peak=-1;for(int i=0;i<=last;i++)if(peak<0||v[i]>v[peak])peak=i;
         if(selected<0&&peak>=0&&v[peak]>0)pill(c,compact(v[peak])+" peak · "+(peak+1),x(peak,w),base-v[peak]*scale,v[peak]>=goal?t.positive:t.accent,w);
         if(selected>=0){float sx=x(selected,w),sy=base-v[selected]*scale;
@@ -77,7 +77,7 @@ final class LandscapeView extends View {
     }
     /** A rounded label centred above (x, y), kept inside the view. */
     private void pill(Canvas c,String text,float x,float y,int color,float w){
-        p.setTextSize(dp(10.5f));p.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));float tw=p.measureText(text)+dp(14),bx=Math.max(0,Math.min(w-tw,x-tw/2)),by=Math.max(0,y-dp(28));
+        p.setTextSize(dp(10.5f));p.setTypeface(Fonts.bold());float tw=p.measureText(text)+dp(14),bx=Math.max(0,Math.min(w-tw,x-tw/2)),by=Math.max(0,y-dp(28));
         p.setColor(color);c.drawRoundRect(new RectF(bx,by,bx+tw,by+dp(20)),dp(10),dp(10),p);p.setColor(t.dark&&color==t.text?t.background:Color.WHITE);p.setTextAlign(Paint.Align.LEFT);c.drawText(text,bx+dp(7),by+dp(14),p);p.setTypeface(null);
     }
     private static String compact(long v){return v>=1000?String.format(Locale.US,"%.1fk",v/1000f).replace(".0k","k"):String.valueOf(v);}

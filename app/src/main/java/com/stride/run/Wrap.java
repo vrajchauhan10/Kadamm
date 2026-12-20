@@ -231,16 +231,16 @@ final class Wrap {
     private static Pal pal(boolean dark) {
         Pal p = new Pal(); p.dark = dark;
         if (dark) { p.bgTop = Color.rgb(11, 11, 13); p.bgBottom = Color.rgb(21, 19, 40); p.surface = Color.argb(150, 32, 32, 40); p.text = Color.rgb(245, 245, 247); p.muted = Color.rgb(154, 160, 166); p.line = Color.rgb(48, 48, 56);
-            p.hues = new int[]{Color.rgb(138, 180, 248), Color.rgb(197, 138, 249), Color.rgb(120, 217, 236), Color.rgb(252, 173, 112), Color.rgb(129, 201, 149), Color.rgb(255, 139, 203)}; }
+            p.hues = new int[]{Color.rgb(138, 180, 248), Color.rgb(96, 165, 250), Color.rgb(120, 217, 236), Color.rgb(252, 173, 112), Color.rgb(129, 201, 149), Color.rgb(255, 139, 203)}; }
         else { p.bgTop = Color.rgb(244, 247, 255); p.bgBottom = Color.rgb(251, 245, 255); p.surface = Color.argb(200, 255, 255, 255); p.text = Color.rgb(11, 11, 13); p.muted = Color.rgb(95, 99, 104); p.line = Color.rgb(227, 227, 233);
-            p.hues = new int[]{Color.rgb(26, 115, 232), Color.rgb(147, 52, 230), Color.rgb(18, 158, 175), Color.rgb(232, 113, 10), Color.rgb(30, 142, 62), Color.rgb(208, 24, 132)}; }
+            p.hues = new int[]{Color.rgb(26, 115, 232), Color.rgb(29, 78, 216), Color.rgb(18, 158, 175), Color.rgb(232, 113, 10), Color.rgb(30, 142, 62), Color.rgb(208, 24, 132)}; }
         return p;
     }
     private static int hue(Pal p, int i) { return p.hues[((i % p.hues.length) + p.hues.length) % p.hues.length]; }
     private static Typeface regular, medium, vibes, paris;
     private static void fonts(Context c) {
         if (regular != null) return;
-        regular = Typeface.create("sans-serif", Typeface.NORMAL); medium = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+        regular = Typeface.create("sans-serif", Typeface.NORMAL); medium = Fonts.bold();
         try { vibes = c.getResources().getFont(R.font.great_vibes); paris = c.getResources().getFont(R.font.parisienne); } catch (Exception e) { vibes = paris = Typeface.SERIF; }
     }
     private static TextPaint tp(int color, float sizeU, boolean bold) {

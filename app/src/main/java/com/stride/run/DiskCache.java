@@ -19,7 +19,7 @@ import java.io.ObjectOutputStream;
 final class DiskCache {
     private DiskCache() {}
     private static File dir(Context c, String group) { File d = new File(c.getCacheDir(), "kc/" + group); d.mkdirs(); return d; }
-    private static String version(Context c) { try { return String.valueOf(c.getPackageManager().getPackageInfo(c.getPackageName(), 0).getLongVersionCode()); } catch (Exception e) { return "0"; } }
+    private static String version(Context c) { try { android.content.pm.PackageInfo p = c.getPackageManager().getPackageInfo(c.getPackageName(), 0); return String.valueOf(android.os.Build.VERSION.SDK_INT >= 28 ? p.getLongVersionCode() : p.versionCode); } catch (Exception e) { return "0"; } }
     private static String ver;
 
     @SuppressWarnings("unchecked")

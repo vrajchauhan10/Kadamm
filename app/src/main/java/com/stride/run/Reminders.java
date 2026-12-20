@@ -131,7 +131,7 @@ final class Reminders {
     private static int[] look(String kind){
         switch(kind){
             case "steps":return new int[]{R.drawable.ic_walk,Color.rgb(26,115,232)};case "up":return new int[]{R.drawable.ic_chart,Color.rgb(30,142,62)};
-            case "down":return new int[]{R.drawable.ic_chart,Color.rgb(232,113,10)};case "sessions":return new int[]{R.drawable.ic_place,Color.rgb(147,52,230)};
+            case "down":return new int[]{R.drawable.ic_chart,Color.rgb(232,113,10)};case "sessions":return new int[]{R.drawable.ic_place,Color.rgb(29,78,216)};
             case "active":return new int[]{R.drawable.ic_timer,Color.rgb(30,142,62)};case "left":return new int[]{R.drawable.ic_flag,Color.rgb(18,158,175)};
             case "streak":return new int[]{R.drawable.ic_bolt,Color.rgb(242,153,0)};default:return new int[]{R.drawable.ic_chart,Color.rgb(128,134,139)};
         }
