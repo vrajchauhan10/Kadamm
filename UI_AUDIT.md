@@ -4,7 +4,7 @@
 
 **Two gaps**
 - **Reference image:** there is no `design-reference` folder in the project or at `/design-reference/`. Section 1 comes from the written brief only and must be checked against the picture.
-- **Phone:** not connected while this was written. The screenshots are from earlier today, dark theme only. Light theme, the screens marked "no screenshot" in section 3, and the "before" frame times still have to be captured.
+- **Screenshots:** from earlier today, dark theme only. The phone was free just long enough for frame times, so light theme and the screens marked "no screenshot" in section 3 still have to be captured.
 
 ## 1. The reference's visual language (from the brief, not yet seen)
 - **Depth:** deep gradient, drifting glows and floating shapes behind translucent panels, with the dock and sheets in front.
@@ -60,6 +60,16 @@ WCAG AA needs 4.5 for normal text and 3.0 for large text and icons. Calculated w
 - **Light theme:** your accents reach only 1.6 to 3.3 on #E8F7F9. Proposed deeper versions, all 4.9 or more: steps #0E7490, goals #047857, calories #BE123C, water #0369A1, heart #9F1239, sleep #1D4ED8.
 - **Similar colours:** steps, water and sleep are all blue, and calories and heart are both pink-red. Each metric always gets an icon and a label, never colour alone.
 
+## 4b. "Before" speed
+vivo V2648, release build 12.0.0, dark theme, from `dumpsys gfxinfo`. One run each.
+
+| | Frames | Janky | Median | 90% | 99% |
+|---|---|---|---|---|---|
+| Scrolling Home | 1,299 | 7 (0.54%) | 11 ms | 22 ms | 22 ms |
+| Swiping between tabs | 433 | 11 (2.54%) | 5 ms | 10 ms | 21 ms |
+
+Cold start: 660, 573 and 530 ms. Menu opening wasn't measured. The current flat UI is already smooth, so the redesign has to hold these numbers with glass, glows and motion added.
+
 ## 5. Where the brief conflicts with the app
 1. **"UI reads only from the Room rollups."** The rollups don't hold sessions, goals, sleep stages, stress, today's steps since the last sync, or the kept totals of days before 12.0. Reading only them would change past totals and make today's count lag; adding them would mean changing the sync you want untouched.
 2. **Water:** Kadamm has no way to enter it. It can show only what another app shares, and otherwise an empty state.
@@ -68,7 +78,7 @@ WCAG AA needs 4.5 for normal text and 3.0 for large text and icons. Calculated w
 5. **Idle drift uses battery** while the screen is on. It should stop when the app is hidden, in battery saver, with reduced animations, and during a recording.
 
 ## 6. Proposed order
-1. Capture the missing screenshots and "before" frame times; check section 1 against the reference.
+1. Capture the missing screenshots; check section 1 against the reference.
 2. Tokens, glass components, background. Dock. All unmoved pages get the new colours at once, so the app never looks half done.
 3. Home, History and steps; then sources, permissions and settings; then map, live and session; then the rest.
 4. Motion, widgets, then "after" frame times, contrast checks and screenshots in both themes.
