@@ -1,6 +1,6 @@
 # Kadamm
 
-Native Android walk/run tracker (app id `com.stride.run`, originally "Stride"). Java views built in code, no XML layouts; Health Connect code is Kotlin. Sessions are stored in a database (`Sessions.java`), step totals and settings in SharedPreferences, on the device, with an optional backup in the user's Google Drive.
+Native Android walk/run tracker (app id `com.stride.run`, originally "Stride"). Java views built in code, no XML layouts, being moved page by page to Jetpack Compose; Health Connect code is Kotlin. Sessions are stored in a database (`Sessions.java`), step totals and settings in SharedPreferences, on the device, with an optional backup in the user's Google Drive.
 
 ## Build and install
 
@@ -30,6 +30,7 @@ Every round of changes gets a new version: bump `version.properties`, set `APP_V
 - `ShareStudio.java` — the share screen (map card, photo with movable pieces, sticker) and the share targets (WhatsApp, Instagram, Snapchat…); `ShareCard.java` draws the map card. A whole day is shared as one made-up session of type "Day" (`MainActivity.shareDay`).
 - `Sessions.java` — the saved sessions (database `kadamm_sessions.db`; small details in memory, long lists `BIG` read on demand by `Session`, a JSONObject). `Sessions.all`/`DaySteps.sessions` is shared and read-only; save with `Sessions.save`/`Snapshot.updateSessions`. In loops use `Sessions.size(o,"route")`, never `optString("route")`, which reads the row. `tests/stress.sh` tries 20,000 sessions in a separate "Kadamm TEST" app (`check` compares the move, `adb … WrapPreview --ez storeTest true` the backup round trip).
 - `SessionMetrics.java` — per-session analysis (zones, effort, splits, cadence, stride, elevation, best efforts, heart rate) and cross-session fitness; `MetricViews.java` draws its charts and badge medals. `brief()` (figures only, every session kept in memory) is for anything that loops over sessions; `of()` (with charts) only for the one being shown, as just 60 are kept and people have 2,000+ sessions. Use `DaySteps.sessionsOn` for one day's.
+- `glass/` — the Compose design system for the glass redesign (plan in `UI_AUDIT.md`). `Tokens.kt` holds every colour and size (`Palette`, "Deep Ocean"; `GlassContrastTest` must pass for any change), `Theme.kt` the Outfit type, springs and idle clock. `Cards.kt`: cheap gradient glass for every card, never blur. `Blur.kt`: real blur (Haze), only for the dock, sheets and dialogs, which must sit in the page (another window can't blur it). `GalleryActivity` shows every component; open it with adb in the `-Pstress` app, with `--ez dark`, `--ez blur` and `--es show sheet|dialog`.
 - `RouteView`, `ProgressRingView`, `WeeklyActivityView`, `ActivityChartView` — custom drawn views.
 
 ## Rules

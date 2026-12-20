@@ -1,5 +1,9 @@
 # Changelog
 
+## 13.0.0 (versionCode 87, in progress)
+Glass redesign in Jetpack Compose.
+- Design system: one palette file ("Deep Ocean", dark and light), the Outfit font and the shared glass components. No screen uses them yet.
+
 ## 12.0.0 (versionCode 86)
 New sync. Every reading is stored on the phone and every screen shows the same figures made from it.
 - **Steps from several sources are put together by time:** each 15 minutes comes from one source, the highest in your order that has data then. Before, a day showed only the highest single total, so a morning on the watch and an evening on the phone lost one of them. Nothing is counted twice. Days from before this version keep their totals.

@@ -2,16 +2,19 @@
 
 20 December 2026, version 12.0.0, branch `sync-engine`. No app code was changed for this audit.
 
-**Two gaps**
-- **Reference image:** there is no `design-reference` folder in the project or at `/design-reference/`. Section 1 comes from the written brief only and must be checked against the picture.
+**Still missing**
 - **Screenshots:** from earlier today, dark theme only. The phone was free just long enough for frame times, so light theme and the screens marked "no screenshot" in section 3 still have to be captured.
 
-## 1. The reference's visual language (from the brief, not yet seen)
-- **Depth:** deep gradient, drifting glows and floating shapes behind translucent panels, with the dock and sheets in front.
-- **Panels:** light from above: brighter top edge, fading fill, thin gradient border, shadow in the card's own colour.
-- **Hierarchy:** one very large number per screen, a short line under it, then small repeated pieces (seven mini rings, two stat tiles).
-- **Shapes:** capsules and circles throughout. The white pill is the only solid object, so it marks "you are here".
-- **Charts:** rounded white bars, one coloured bar with its value above it.
+## 1. The reference's visual language
+Checked against the picture on 20 December. It is a third party's work, so it stays out of git and only its structure is used.
+- **Depth:** deep gradient, a large glow, solid glossy shapes drifting behind and in front of translucent panels.
+- **Panels:** big corners and a thin border that runs diagonally, from white at the top left into colour at the bottom right. Hardly any fill.
+- **Hierarchy:** a centred number, "Steps today", then one bold line of praise. Below it one row of day rings ending in a solid round arrow, then two tiles.
+- **Tiles:** icon on the left, small label above a large figure, the unit as large as the figure.
+- **Dock:** a solid pill with the label first and then its icon; the other tab is an outlined circle.
+- **Settings:** one capsule per row with a plain icon; units are solid white chips with a filled triangle.
+- **Chart:** slim white bars on a thin baseline, highlighted bars in colour with the value right above, plain arrows around "This week".
+- **Ours instead:** its cubes and cones become Kadamm's own forms (track capsule, lap ring, bead), and its purple becomes cyan to mint.
 
 ## 2. How the UI is built today
 | | Now | Meaning for the redesign |
@@ -70,6 +73,9 @@ vivo V2648, release build 12.0.0, dark theme, from `dumpsys gfxinfo`. One run ea
 
 Cold start: 660, 573 and 530 ms. Menu opening wasn't measured. The current flat UI is already smooth, so the redesign has to hold these numbers with glass, glows and motion added.
 
+### Changed in the design system (Step 1)
+`GlassContrastTest` checks every pair at its worst place. To pass in dark: secondary text is 74% white instead of 65%, glows are at most 11%, and cards have a 76% navy scrim under the glass.
+
 ## 5. Where the brief conflicts with the app
 1. **"UI reads only from the Room rollups."** The rollups don't hold sessions, goals, sleep stages, stress, today's steps since the last sync, or the kept totals of days before 12.0. Reading only them would change past totals and make today's count lag; adding them would mean changing the sync you want untouched.
 2. **Water:** Kadamm has no way to enter it. It can show only what another app shares, and otherwise an empty state.
@@ -85,7 +91,7 @@ Cold start: 660, 573 and 530 ms. Menu opening wasn't measured. The current flat 
 
 Each step is its own commit and leaves a working app.
 
-## 7. Decisions needed
+## 7. Decisions (all agreed as recommended, 20 December)
 1. **Move the UI to Jetpack Compose?** Recommended: yes, page by page, with old pages hosted inside the new shell until their turn. This replaces the earlier decision to keep the Java screens, which was made for the sync work. Staying with Views is possible, but without Haze or those transitions: each would be an imitation written by hand.
 2. **Where screens read data.** Recommended: Room rollups for hourly, daily and weekly metrics, and the existing `DaySteps` and `Sessions` for the items in section 5.1. The sync stays untouched.
 3. **Contrast changes** from section 4 (scrims and deeper light-theme colours). Recommended: yes.
