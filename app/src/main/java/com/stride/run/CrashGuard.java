@@ -22,7 +22,9 @@ import java.util.Locale;
  * report is kept. Errors while the app or a screen is starting, or several in quick succession, still close it as
  * usual (recovering from those would leave a blank screen).
  */
-public final class CrashGuard extends Application {
+public final class CrashGuard extends Application implements androidx.work.Configuration.Provider {
+    /** WorkManager starts when first needed, not at every launch, and numbers its jobs away from {@link DriveSync}'s. */
+    @Override public androidx.work.Configuration getWorkManagerConfiguration() { return new androidx.work.Configuration.Builder().setJobSchedulerJobIdRange(100000, 200000).build(); }
     /** Set by the screen that can recover (MainActivity): called on the main thread after an error it can survive. */
     static volatile Runnable recover;
     private static Context app;

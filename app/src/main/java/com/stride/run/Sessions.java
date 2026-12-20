@@ -189,10 +189,8 @@ final class Sessions extends SQLiteOpenHelper {
             List<Session> out=new ArrayList<>();for(Session s:now){Session n=done.remove(s.sid);if(n!=null)out.add(n);else if(!remove.contains(s.sid))out.add(s);}
             if(!done.isEmpty())out.addAll(done.values());out.sort((x,y)->Long.compare(at(x),at(y)));publish(out);}
     }
-    /** Plain copies, long lists included, of the sessions that ended since {@code from}, to add to and hand to {@link Snapshot#updateSessions}. */
-    static JSONArray copiesSince(Context c,long from){JSONArray a=all(c),out=new JSONArray();for(int i=0;i<a.length();i++){JSONObject o=a.optJSONObject(i);if(Math.max(o.optLong("endTimeMs",0),o.optLong("id"))>=from)out.put(((Session)o).whole());}return out;}
-    /** Sessions that ended today or yesterday (read-only). */
-    static JSONArray sessionsSinceYesterday(Context c){long from=System.currentTimeMillis()-2*86400000L;JSONArray a=all(c),out=new JSONArray();for(int i=0;i<a.length();i++){JSONObject o=a.optJSONObject(i);if(Math.max(o.optLong("endTimeMs",0),o.optLong("id"))>=from)out.put(o);}return out;}
+    /** A plain copy of one session, long lists included, or null. */
+    static JSONObject copy(Context c,long id)throws JSONException{Session s=find(c,id);return s==null?null:s.whole();}
     static Session find(Context c,long id){JSONArray a=all(c);for(int i=a.length()-1;i>=0;i--){Session s=(Session)a.opt(i);if(s.sid==id)return s;}return null;}
 
     // ---- As text, for backups ----

@@ -1,6 +1,6 @@
 # Kadamm privacy policy
 
-Last updated 13 December 2026
+Last updated 20 December 2026
 
 ## In short
 
@@ -8,7 +8,7 @@ Kadamm has no server, no ads and no tracking. What it records stays on your phon
 
 ## What Kadamm records
 
-Steps from your phone's motion sensor. Your walks and runs: time, distance, pace, and the route from your phone's location while a session is recording. What you enter yourself, such as weight, goals, lab results and blood pressure. With your permission, steps, heart rate, sleep and other measurements from Health Connect or your watch.
+Steps from your phone's motion sensor. Your walks and runs: time, distance, pace, and the route from your phone's location while a session is recording. What you enter yourself, such as weight, goals, lab results and blood pressure. With your permission, steps, heart rate, sleep, workouts and other measurements from Health Connect or your watch, such as blood oxygen, weight, blood glucose, water and food if an app records them there. Kadamm keeps its own copy of them on your phone for up to 400 days.
 
 ## Where it is kept
 

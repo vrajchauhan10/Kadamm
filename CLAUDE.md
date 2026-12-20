@@ -8,6 +8,7 @@ Native Android walk/run tracker (app id `com.stride.run`, originally "Stride"). 
 - `./build.sh install` also installs on the USB-connected phone. adb is `tools/android-build/sdk/platform-tools/adb`.
 - The APK is a release build (debug signing key) so Android compiles it; a debuggable build is several times slower, so judge speed only on this one. `./build.sh debug` installs a debuggable build for `run-as`; put the normal one back afterwards.
 - `python3 tests/e2e.py [name ...]` runs the on-device UI checks (screenshots in `tests/screens/`). It refuses to tap unless Kadamm is in the foreground, so do not run it while the phone is being used.
+- `gradle :app:testDebugUnitTest` runs the merge rules; `tests/instrumented.sh` runs the sync against simulated Zepp, Vivo, Fit and phone data in the separate "Kadamm TEST" app. Never run `connectedAndroidTest` without `-Pstress`: it would uninstall the real app and its data.
 - The test phone is a Samsung SM-S721B on Android 16. Verify UI changes on it; there is no emulator.
 
 ## Releasing a change
@@ -18,11 +19,12 @@ Every round of changes gets a new version: bump `version.properties`, set `APP_V
 
 - `MainActivity.java` — all screens (Today, History, Profile, Goals, step sources, session detail). Most of it is dense one-line methods from earlier versions; newer methods are multi-line.
 - `RecorderService.java` — foreground service that records a session (GPS, step sensor, notification).
-- `DaySteps.java` — all-day step totals from the hardware step counter, and the one place that decides a day's total across phone sensor, Health Connect and sessions. `StepSyncJob` samples it every 15 minutes.
+- `DaySteps.java` — all-day step totals from the hardware step counter, and the one place screens ask for a day's total (the sync's merge plus what the phone counted since).
+- `SyncManager.kt` — the sync: `SyncEngine` reads every `HealthDataSource` (`HealthSources.kt`), stores it in `HealthStore.kt` (Room, `kadamm_health.db`), and `HealthView.kt` works out the changed days with the rules in `HealthMerge.kt` (pure Kotlin, unit tested) into rollups and the `kadamm_health` preferences every screen reads. `SyncWorker` (WorkManager, every 15 minutes) runs it, then `StepSyncJob.after`. New measure: add it to `Metric` (`HealthRecords.kt`), `HealthConnectSource.TYPES` and `record()`, and the manifest. New table column: raise the `HealthStore` version and add a migration.
 - `StepWatch.java` — foreground service that keeps counting with the app closed and starts auto-tracked sessions.
 - `DriveSync.java` — backup to the user's Google Drive app folder (scope `drive.appdata`; OAuth client "Kadamm Android" in Google Cloud project `kadamm`, published "In production" since 13 Dec 2026, tied to the package and debug signing key). `Snapshot.java` — what a backup holds and how two are merged. New SharedPreferences data must be added there, and deletions go through `Snapshot.deleted`/`deleteSessions`.
 - `PRIVACY.md` (public, linked from Google's sign-in) and `MainActivity.PRIVACY` hold the same text: change both when data handling changes.
-- `HealthSync.kt` / `HealthConnectActivity.kt` — Health Connect step import and consent.
+- `HealthSync.kt` / `HealthConnectActivity.kt` — Health Connect permissions, app names and consent. `MainActivity.renderSources` is the Data sources page (status, fixes, order, sync log).
 - `Gait.java` — walk/run and moving/stopped decisions from step readings; plain Java, so recorded timelines can be replayed through it.
 - `LockWidget.java` — lock-screen widgets (keyguard category). vivo's editor only lists apps signed with vivo's key (`StaticCheckSignUtils` in SystemUIPlugin), so there `StepWatch`'s lock-screen card (setting `lockSteps`) is used instead.
 - `ShareStudio.java` — the share screen (map card, photo with movable pieces, sticker) and the share targets (WhatsApp, Instagram, Snapchat…); `ShareCard.java` draws the map card. A whole day is shared as one made-up session of type "Day" (`MainActivity.shareDay`).
@@ -33,7 +35,7 @@ Every round of changes gets a new version: bump `version.properties`, set `APP_V
 ## Rules
 
 - Never show estimated or made-up sensor data as real; show an unavailable state instead.
-- Step sources are combined by taking the most complete count, never by adding them.
+- Sources are never added together. Each 15 minutes comes from one source: the highest in the user's order (`SourceOrder`) that has data then. Days from before 12.0 (`frozenDays`) keep the totals they were shown with.
 
 ## Working rules
 

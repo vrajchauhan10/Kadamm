@@ -75,6 +75,7 @@ public class MainActivity extends Activity {
             }
             if(dragging){int i=tabIndex(page);boolean edge=(dx>0&&i==0)||(dx<0&&i==2);scroller.setTranslationX(edge?dx*.18f:dx);scroller.setAlpha(edge?1f:Math.max(.3f,1f-Math.abs(dx)/Math.max(1,scroller.getWidth())));return true;}
         }
+        if(!dragging&&pullToSync(ev,a,dx,dy))return true;
         if(dragging&&(a==MotionEvent.ACTION_UP||a==MotionEvent.ACTION_CANCEL)){
             dragging=false;int i=tabIndex(page),next=dx<0?i+1:i-1;long dt=System.currentTimeMillis()-gestureDownAt;
             boolean commit=a==MotionEvent.ACTION_UP&&i>=0&&next>=0&&next<=2&&(Math.abs(dx)>content.getWidth()*.28f||(dt<320&&Math.abs(dx)>dp(64)));
@@ -87,6 +88,26 @@ public class MainActivity extends Activity {
         }
         return super.dispatchTouchEvent(ev);
     }
+    // ---- Pull down to sync ----
+    private static final java.util.List<String> PULL_PAGES=java.util.Arrays.asList("Today","History","Health","Body","Sources");
+    private boolean pullReady,pulling;private TextView pullPill;
+    /** At the top of a page with synced figures, dragging down syncs. Returns true while it has the gesture. */
+    private boolean pullToSync(MotionEvent ev,int a,float dx,float dy){
+        if(a==MotionEvent.ACTION_DOWN){pulling=false;pullReady=PULL_PAGES.contains(page)&&scroller.getScrollY()==0&&authLayer==null&&(drawerLayer==null||drawerLayer.getVisibility()!=View.VISIBLE)&&(liveLayer==null||liveLayer.getVisibility()!=View.VISIBLE)&&(mapLayer==null||mapLayer.getVisibility()!=View.VISIBLE);return false;}
+        if(!pullReady)return false;if(RouteView.gestureActive||ev.getPointerCount()>1){pullReady=false;return false;}
+        if(a==MotionEvent.ACTION_MOVE&&!pulling){
+            if(dy<-dp(8)||Math.abs(dx)>dp(20)||scroller.getScrollY()>0){pullReady=false;return false;}
+            if(dy<dp(24))return false;pulling=true;MotionEvent cancel=MotionEvent.obtain(ev);cancel.setAction(MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();
+            if(pullPill==null){pullPill=tx("",13,ink,true);pullPill.setPadding(dp(18),dp(10),dp(18),dp(10));pullPill.setBackground(panelShape(22));pullPill.setElevation(dp(6));root.addView(pullPill,new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL));}
+            pullPill.bringToFront();pullPill.animate().cancel();pullPill.setVisibility(View.VISIBLE);
+        }
+        if(!pulling)return false;boolean far=dy>dp(110);
+        if(a==MotionEvent.ACTION_MOVE){pullPill.setText(far?"Let go to sync":"Pull to sync");pullPill.setAlpha(Math.min(1,dy/dp(90)));pullPill.setTranslationY(Math.min(dy,dp(150))*.4f);return true;}
+        pulling=false;pullReady=false;if(a!=MotionEvent.ACTION_UP||!far){hidePull();return true;}
+        pullPill.setText("Syncing…");DaySteps.sample(this,()->HealthSync.refresh(this,()->{String e=getSharedPreferences("kadamm_health",MODE_PRIVATE).getString("syncError",null);if(pullPill!=null)pullPill.setText(e==null?"Up to date":"The sync didn't finish");handler.postDelayed(this::hidePull,900);if(resumed&&"Sources".equals(page))renderPageNow();}));
+        return true;
+    }
+    private void hidePull(){if(pullPill!=null&&!pulling)pullPill.animate().alpha(0).translationY(0).setDuration(180).withEndAction(()->{if(!pulling)pullPill.setVisibility(View.GONE);}).start();}
     // ---- Goal celebration ----
     private FrameLayout celebrateLayer;
     /** Once a day, the first time Kadamm is on screen after the step goal is reached: confetti and a trophy card. */
@@ -215,7 +236,7 @@ public class MainActivity extends Activity {
         drawerSection("PROGRESS");
         drawerAction("Reports","≈","Reports",null);drawerAction("Wraps","share","Wraps",null);int earned=0;for(Progress.Badge bd:Progress.badges(SessionMetrics.ready()?this:null,history(),DaySteps.allDayTotals(this),dailyGoal()))if(bd.earned())earned++;drawerAction("Achievements","★","Achievements",earned+" badges");drawerAction("Goals & targets","◎","Goals",String.format(Locale.US,"%,d steps",goal));
         drawerSection("DATA & DEVICES");
-        drawerAction("Step sources & health","＋","Health",!DaySteps.hcSteps(this)?"Phone only":getSharedPreferences("kadamm_health",MODE_PRIVATE).getBoolean("healthConnected",false)?"Connected":"Set up");drawerAction("Connect your watch","watch","WatchSetup",watchData()?"Connected":null);drawerAction("Import history","download","Import",null);drawerAction("Storage","storage","Storage",null);
+        drawerAction("Step sources & health","＋","Health",!DaySteps.hcSteps(this)?"Phone only":getSharedPreferences("kadamm_health",MODE_PRIVATE).getBoolean("healthConnected",false)?"Connected":"Set up");drawerAction("Connect your watch","watch","WatchSetup",watchData()?"Connected":null);drawerAction("Data sources","storage","Sources",getSharedPreferences("kadamm_health",MODE_PRIVATE).contains("syncError")?"Check":null);drawerAction("Import history","download","Import",null);drawerAction("Storage","storage","Storage",null);
         drawerSection("APP SETTINGS");
         drawerAction("Permissions","gear","Permissions",null);drawerAction("Notifications","bell","Notifications",notificationsAllowed()?"On":"Off");drawerAction("Auto","run","Auto",AutoTrack.enabled(this)?"On":"Off");drawerAction("Share Kadamm","share","ShareApp","Send the app");
         drawerSection("APPEARANCE");
@@ -310,8 +331,8 @@ public class MainActivity extends Activity {
         goingBack=false;
     }
     private void goBack(){String to=backStack.isEmpty()?("Detail".equals(page)?"History":"Today"):backStack.pop();Integer y=scrollMemory.get(to);restoreScroll=y==null?-1:y;goingBack=true;page=to;closeDrawer();renderPage();}
-    private String backLabel(){String to=backStack.isEmpty()?("Detail".equals(page)?"History":"Today"):backStack.peek();return "DaySummary".equals(to)?"Day summary":"Import".equals(to)?"Import":"Detail".equals(to)?"Session":"Auto".equals(to)?"Auto tracking":"Body".equals(to)?"Body":"Labs".equals(to)?"Lab results":"WatchSetup".equals(to)?"Watch":"LabEdit".equals(to)?"Lab result":"Today".equals(to)?"Home":to;}
-    private void renderPageInner(){trackBack();if(!"Sessions".equals(page)&&!"Detail".equals(page)&&!"DaySummary".equals(page))recentDays=7;if(replayAnim!=null){replayAnim.cancel();replayAnim=null;}if(!page.equals(renderedPage)&&scroller!=null)scroller.scrollTo(0,0);renderedPage=page;content.removeAllViews();styleNavItem(navToday,page.equals("Today"));styleNavItem(navHistory,page.equals("History"));styleNavItem(navProfile,page.equals("Profile"));if(page.equals("Today"))renderToday();else if(page.equals("History"))renderHistory();else if(page.equals("Profile"))renderProfile();else if(page.equals("Goals"))renderGoals();else if(page.equals("Health"))renderHealth();else if(page.equals("Routes"))renderRoutes();else if(page.equals("Notifications"))renderNotifications();else if(page.equals("Reports"))renderReports();else if(page.equals("Achievements"))renderAchievements();else if(page.equals("Permissions"))renderPermissions();else if(page.equals("Auto"))renderAutoTracking();else if(page.equals("Storage"))renderStorage();else if(page.equals("Places"))renderPlaces();else if(page.equals("Sessions"))renderSessions();else if(page.equals("DaySummary"))renderDaySummary();else if(page.equals("Trainer"))renderTrainer();else if(page.equals("Import"))renderImport();else if(page.equals("Body"))renderBody();else if(page.equals("Labs"))renderLabs();else if(page.equals("WatchSetup"))renderWatchSetup();else if(page.equals("LabEdit"))renderLabEdit();else if(page.equals("Wraps"))renderWraps();else renderDetail(lastSession);if(content.getChildCount()>0)signatureAtEnd();}
+    private String backLabel(){String to=backStack.isEmpty()?("Detail".equals(page)?"History":"Today"):backStack.peek();return "DaySummary".equals(to)?"Day summary":"Import".equals(to)?"Import":"Sources".equals(to)?"Data sources":"Detail".equals(to)?"Session":"Auto".equals(to)?"Auto tracking":"Body".equals(to)?"Body":"Labs".equals(to)?"Lab results":"WatchSetup".equals(to)?"Watch":"LabEdit".equals(to)?"Lab result":"Today".equals(to)?"Home":to;}
+    private void renderPageInner(){trackBack();if(!"Sessions".equals(page)&&!"Detail".equals(page)&&!"DaySummary".equals(page))recentDays=7;if(replayAnim!=null){replayAnim.cancel();replayAnim=null;}if(!page.equals(renderedPage)&&scroller!=null)scroller.scrollTo(0,0);renderedPage=page;content.removeAllViews();styleNavItem(navToday,page.equals("Today"));styleNavItem(navHistory,page.equals("History"));styleNavItem(navProfile,page.equals("Profile"));if(page.equals("Today"))renderToday();else if(page.equals("History"))renderHistory();else if(page.equals("Profile"))renderProfile();else if(page.equals("Goals"))renderGoals();else if(page.equals("Health"))renderHealth();else if(page.equals("Routes"))renderRoutes();else if(page.equals("Notifications"))renderNotifications();else if(page.equals("Reports"))renderReports();else if(page.equals("Achievements"))renderAchievements();else if(page.equals("Permissions"))renderPermissions();else if(page.equals("Auto"))renderAutoTracking();else if(page.equals("Storage"))renderStorage();else if(page.equals("Places"))renderPlaces();else if(page.equals("Sessions"))renderSessions();else if(page.equals("DaySummary"))renderDaySummary();else if(page.equals("Trainer"))renderTrainer();else if(page.equals("Import"))renderImport();else if(page.equals("Body"))renderBody();else if(page.equals("Labs"))renderLabs();else if(page.equals("WatchSetup"))renderWatchSetup();else if(page.equals("Sources"))renderSources();else if(page.equals("LabEdit"))renderLabEdit();else if(page.equals("Wraps"))renderWraps();else renderDetail(lastSession);if(content.getChildCount()>0)signatureAtEnd();}
     private void styleNavItem(LinearLayout item,boolean selected){int color=selected?lime:muted;item.setBackground(rippleOn(selected?raised:Color.TRANSPARENT,14));((android.widget.ImageView)item.getChildAt(0)).setImageTintList(android.content.res.ColorStateList.valueOf(color));((TextView)item.getChildAt(1)).setTextColor(selected?ink:muted);}
     private void brand(String eyebrow,String headline,String sub){LinearLayout brand=row();content.addView(brand,lp(-1,48));LinearLayout.LayoutParams bbp=lp(-2,48);bbp.leftMargin=-dp(8);brand.addView(brandButton(),bbp);if(tabIndex(page)<0){brand.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));boolean narrowBack=getResources().getConfiguration().screenWidthDp<400;TextView bk=tx(narrowBack?"‹":"‹  "+backLabel(),narrowBack?20:13,ink,true);bk.setGravity(Gravity.CENTER);bk.setPadding(narrowBack?0:dp(14),0,narrowBack?0:dp(16),narrowBack?dp(2):0);bk.setBackground(rippleOn(raised,18));bk.setContentDescription("Back to "+backLabel());bk.setOnClickListener(v->goBack());brand.addView(bk,narrowBack?lp(40,40):lp(-2,36));}TextView e=tx(eyebrow.toUpperCase(Locale.US),10,muted,true);LinearLayout.LayoutParams ep=lp(-1,25);ep.topMargin=dp(8);content.addView(e,ep);TextView h=tx(headline,29,ink,true);content.addView(h);if(sub!=null){TextView s=tx(sub,13,muted,false);LinearLayout.LayoutParams sp=lp(-1,-2);sp.topMargin=dp(5);sp.bottomMargin=dp(16);content.addView(s,sp);}else content.addView(new View(this),lp(-1,8));}
     private LinearLayout card(){LinearLayout c=col();c.setPadding(dp(16),dp(16),dp(16),dp(16));c.setBackground(panelShape(16));LinearLayout.LayoutParams p=lp(-1,-2);p.topMargin=dp(12);content.addView(c,p);return c;}
@@ -428,14 +449,16 @@ public class MainActivity extends Activity {
         // Kadamm's watch app: first whenever it has reported in the last 3 hours.
         long wt=DaySteps.watchOn(this,today);long wAt=hs.getLong("watchDaysAt",0);
         if(wt>=0||wAt>0)breakdownRow(c,"Your watch",wt>=0?String.format(Locale.US,"%,d",wt):"No steps yet today","watch".equals(win),wAt<=0?null:(DaySteps.watchFresh(this)?"Used first while it reports · last ":"Not heard from for 3+ hours, so the phone is used · last ")+new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(wAt)));
-        breakdownRow(c,"Phone sensor",!present?"Not on this phone":!allowed?"Not allowed":String.format(Locale.US,"%,d",phone),"phone".equals(win),null);
-        String hcDetail=null;String per=hs.getString("healthSourceTotals","");
-        if(hc>=0){hcDetail=(per.isEmpty()?"":"Best app: "+(hs.getString("healthOrigin","").isEmpty()?"none":HealthSync.label(hs.getString("healthOrigin","")))+" · "+per)+(live>hc?String.format(Locale.US,"%s+%,d counted by the phone since the last sync",per.isEmpty()?"":"\n",live-hc):"");}
-        breakdownRow(c,"Health Connect",!hcOn?"Off":!connected?"Not connected":hc<0?"Not synced today":String.format(Locale.US,"%,d",live),"health".equals(win),hcDetail);
-        breakdownRow(c,"Kadamm sessions",String.format(Locale.US,"%,d",sess),"sessions".equals(win),sess>0&&!"sessions".equals(win)?"Only the steps while recording. They're already inside the bigger count, which also has your walking between sessions, so the numbers differ by design.":null);
+        // Every source: what it counted alone, and how much of today's total came from it.
+        java.util.Map<String,Long> raw=DaySteps.todayBySource(this,"mergedRaw"),used=DaySteps.todayBySource(this,"mergedUsed");long since=Math.max(0,DaySteps.mergedToday(this)-hs.getLong("mergedToday",0));boolean merged=!raw.isEmpty();
+        for(java.util.Map.Entry<String,Long> e:raw.entrySet()){if(e.getKey().equals(SourceOrder.PHONE))continue;long u=used.getOrDefault(e.getKey(),0L);breakdownRow(c,HealthSync.label(e.getKey()),String.format(Locale.US,"%,d",e.getValue()),u>0,u>0?String.format(Locale.US,"%,d of today's steps come from here",u):"Counted the same steps as a source above it");}
+        long pu=used.getOrDefault(SourceOrder.PHONE,0L)+(merged?since:phone);
+        breakdownRow(c,"Phone sensor",!present?"Not on this phone":!allowed?"Not allowed":String.format(Locale.US,"%,d",phone),present&&allowed&&pu>0&&!"watch".equals(win),merged&&raw.size()>(raw.containsKey(SourceOrder.PHONE)?1:0)&&present&&allowed?(pu>0?String.format(Locale.US,"%,d of today's steps come from here",pu):"Counted the same steps as a source above it"):null);
+        if(!hcOn||!connected||hc<=0)breakdownRow(c,"Health Connect",!hcOn?"Off":!connected?"Not connected":"No steps shared today",false,null);
+        breakdownRow(c,"Kadamm sessions",String.format(Locale.US,"%,d",sess),"sessions".equals(win),sess>0&&!"sessions".equals(win)?"Only the steps while recording. They're already inside today's total.":null);
         LinearLayout tr=row();tr.setGravity(Gravity.CENTER_VERTICAL);LinearLayout.LayoutParams trp=lp(-1,-2);trp.topMargin=dp(8);c.addView(tr,trp);
         tr.addView(tx("Today shows",13,ink,true),new LinearLayout.LayoutParams(0,-2,1));tr.addView(tx(DaySteps.hasTodayData(this)?String.format(Locale.US,"%,d steps",total):"No steps yet",15,lime,true));
-        c.addView(withTop(tx("Your watch comes first while Kadamm's watch app reports; otherwise the highest single count wins. Sources are never added together, so a step counted by both counts once.",11,muted,false),4));
+        c.addView(withTop(tx("Each 15 minutes comes from one source, the highest in your order that has steps then. So a walk counted by two of them counts once, and a walk only one of them saw still counts.",11,muted,false),4));
         // Steps the phone counted in a vehicle, left out of today, trip by trip.
         if(present&&allowed){java.util.List<VehicleSteps.Trip> trips=VehicleSteps.tripsOn(this,today);long gone=VehicleSteps.removed(this,today);
             if(!trips.isEmpty()){TextView vh=tx("IN A VEHICLE",10,muted,true);vh.setLetterSpacing(.08f);LinearLayout.LayoutParams vhp=lp(-1,-2);vhp.topMargin=dp(12);c.addView(vh,vhp);
@@ -445,6 +468,7 @@ public class MainActivity extends Activity {
                     r.addView(tx(hm.format(new Date(t.start))+" – "+(t.open?"now":hm.format(new Date(t.end)))+(t.ignored?" · counted":String.format(Locale.US," · %,d left out",t.removed)),12,ink,false),new LinearLayout.LayoutParams(0,-2,1));
                     if(!t.ignored&&t.removed>0){TextView w=tx("I was walking",12,lime,true);w.setPadding(dp(10),dp(8),dp(4),dp(8));w.setOnClickListener(v->{VehicleSteps.ignoreTrip(this,t.start);toast("Those steps count again");forgetTabs();renderPageNow();});r.addView(w);}}}}
         long at=hs.getLong("healthSyncedAt",0);
+        TextView ord=tx("Change the order of sources  ›",13,lime,true);ord.setGravity(Gravity.CENTER_VERTICAL);ord.setFocusable(true);c.addView(ord,lp(-1,40));ord.setOnClickListener(v->navigate("Sources"));
         TextView syncRow=tx(HealthSync.isRunning()?"Syncing…":"Sync now"+(connected&&hcOn&&at>0?"  ·  last "+new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(at)):""),13,lime,true);syncRow.setGravity(Gravity.CENTER_VERTICAL);syncRow.setFocusable(true);syncRow.setBackground(rippleOn(Color.TRANSPARENT,10));c.addView(syncRow,lp(-1,48));
         syncRow.setOnClickListener(v->syncSteps(syncRow));
     }
@@ -462,8 +486,9 @@ public class MainActivity extends Activity {
             dialog().setTitle("No step source allowed").setMessage("Nothing can be synced: "+(!DaySteps.sensorPresent(this)?"this phone has no step sensor":"step counting (Physical activity) isn't allowed")+", and Health Connect steps are "+(DaySteps.hcSteps(this)?"not connected":"turned off")+". Only steps from Kadamm sessions count until you allow one.")
                 .setNegativeButton("Not now",null).setPositiveButton(DaySteps.sensorPresent(this)?"Allow step counting":"Step sources",(d,w)->{if(DaySteps.sensorPresent(this))requestStepPermission();else navigate("Health");}).show();return;}
         label.setText("Syncing…");long before=DaySteps.todayTotal(this);
-        Runnable report=()->{if(isFinishing())return;long after=DaySteps.todayTotal(this),hcLive=DaySteps.healthLiveToday(this),ph=DaySteps.phoneOn(this,todayKey());
-            String from=hcLive==after&&hcLive>=0?"Health Connect":ph==after&&phoneOk?"the phone":"sessions";
+        Runnable report=()->{if(isFinishing())return;long after=DaySteps.todayTotal(this);
+            String err=getSharedPreferences("kadamm_health",MODE_PRIVATE).getString("syncError",null);if(err!=null){toast("The sync didn't finish: "+err);if(resumed)renderPageNow();return;}
+            java.util.List<String> names=new java.util.ArrayList<>();for(java.util.Map.Entry<String,Long> e:DaySteps.todayBySource(this,"mergedUsed").entrySet())if(e.getValue()>0)names.add(e.getKey().equals(SourceOrder.PHONE)?"the phone":HealthSync.label(e.getKey()));String from=names.isEmpty()?"the phone":String.join(" and ",names);
             toast(String.format(Locale.US,"Synced: %,d steps, from %s",after,from)+(after>before?String.format(Locale.US," (+%,d)",after-before):"")+(hcOk?"":" (HC steps off)"));
             if(resumed)renderPageNow();};
         Runnable afterPhone=()->{if(hcOk){syncing=true;try{HealthSync.refresh(this,()->{syncing=false;runOnUiThread(report);});}catch(Throwable t){syncing=false;report.run();}}else report.run();};
@@ -534,7 +559,7 @@ public class MainActivity extends Activity {
         TextView of=tx(sSteps<0?"  no step data":String.format(Locale.US,"  of %,d steps · %d%%",goal,Math.round(sSteps*100f/Math.max(1,goal))),12,muted,false);big.addView(of);
         ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(Math.max(1,goal));bar.setProgress((int)Math.max(0,Math.min(goal,sSteps)));bar.setProgressTintList(android.content.res.ColorStateList.valueOf(lime));bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(raised));
         LinearLayout.LayoutParams bp=lp(-1,8);bp.topMargin=dp(8);bp.bottomMargin=dp(6);sel.addView(bar,bp);
-        double km=Math.max(totalDistanceOn(h,sk),sk.equals(todayKey())?DaySteps.distanceToday(this)[0]:DaySteps.stepKm(this,Math.max(0,sSteps)));long ms=durationOn(h,sk);int count=countOn(h,sk,null);
+        double km=Math.max(totalDistanceOn(h,sk),sk.equals(todayKey())?DaySteps.distanceToday(this)[0]:DaySteps.distanceOn(this,sk,sSteps,0));long ms=durationOn(h,sk);int count=countOn(h,sk,null);
         detailRow(sel,"DISTANCE",String.format(Locale.US,"%.2f km",km),"ACTIVE TIME",formatDuration(ms));
         long dayKcal=0;for(int i=0;i<h.length();i++){JSONObject o=h.optJSONObject(i);if(o!=null&&dateKey(o).equals(sk))dayKcal+=o.optLong("calories",Math.round(o.optDouble("distanceKm",0)*65));}detailRow(sel,"SESSION CALORIES",dayKcal+" kcal active","SESSIONS",String.valueOf(count));
         // Sessions live behind one stacked card; this day's are opened there.
@@ -594,7 +619,7 @@ public class MainActivity extends Activity {
         }else c.addView(tx("Adds data from your watch's app, Google Fit and other health apps, and fills in 30 past days.",12,muted,false));
         settingSwitch(c,"Use Health Connect steps","Adds steps from your watch and health apps. Turn off to count with this phone only; useful when another app counts steps while you ride.","hcSteps",true,
             "Stop using Health Connect steps?","Kadamm will count only with this phone's step sensor and your sessions. Steps from other apps, including any counted in a vehicle, won't be added, and minute-by-minute charts will use Kadamm's own data. You can turn it back on any time.",
-            "Use Health Connect steps?","Kadamm will add steps from your watch and health apps, taking the most complete count each day (never adding sources together).",()->refreshHealth(true));
+            "Use Health Connect steps?","Kadamm will add steps from your watch and health apps, each 15 minutes from one source, so nothing is counted twice.",()->refreshHealth(true));
         settingSwitch(ph,"Leave out steps in vehicles","Steps the phone counts from road vibration in a car, bus, train or on a bike are left out of your day. Walking still counts, even during a trip.","skipVehicleSteps",true,
             "Count steps in vehicles?","Steps the phone counts while you ride will count toward your goal again.","Leave out steps in vehicles?","Steps counted while Android sees you in a vehicle or on a bike, slower than walking pace, are left out.",()->{VehicleSteps.recompute(this);forgetTabs();});
         settingSwitch(c,"Heart rate from a watch","Reads heart rate a watch writes to Health Connect for each session: zones and a more exact effort.","hcHeart",true,
@@ -604,6 +629,7 @@ public class MainActivity extends Activity {
         Button imp=button("Import past walks and steps",raised,ink);LinearLayout.LayoutParams ip=lp(-1,46);ip.topMargin=dp(8);c.addView(imp,ip);imp.setOnClickListener(v->navigate("Import"));
         open.setOnClickListener(v->{try{startActivity(new Intent(this,HealthConnectActivity.class));}catch(Exception e){toast("Health Connect could not be opened");}});
 
+        Button srcs=button("Data sources and their order",raised,ink);LinearLayout.LayoutParams srp=lp(-1,46);srp.topMargin=dp(8);c.addView(srcs,srp);srcs.setOnClickListener(v->navigate("Sources"));
         LinearLayout n=card();n.addView(tx("How today's total is worked out",15,ink,true));stepBreakdown(n);
     }
     private void renderGoals(){
@@ -612,7 +638,7 @@ public class MainActivity extends Activity {
         LinearLayout sum=card();sum.addView(tx("TODAY AGAINST YOUR GOALS",10,muted,true));
         goalProgress(sum,"Steps",DaySteps.todayTotal(this),st.getInt("stepGoal",10000),lime,String.format(Locale.US,"%,d / %,d",DaySteps.todayTotal(this),st.getInt("stepGoal",10000)));
         goalProgress(sum,"Distance",Math.round(DaySteps.distanceToday(this)[0]*1000),st.getInt("distanceGoalM",5000),orange(),String.format(Locale.US,"%.2f / %.1f km",DaySteps.distanceToday(this)[0],st.getInt("distanceGoalM",5000)/1000f));
-        goalProgress(sum,"Move minutes",todayDuration(h)/60000,st.getInt("activeGoalMin",30),violet,String.format(Locale.US,"%d / %d min",todayDuration(h)/60000,st.getInt("activeGoalMin",30)));
+        goalProgress(sum,"Move minutes",DaySteps.moveMinutesToday(this),st.getInt("activeGoalMin",30),violet,String.format(Locale.US,"%d / %d min",DaySteps.moveMinutesToday(this),st.getInt("activeGoalMin",30)));
         goalCard("Daily steps","Your main goal. The outer ring fills toward it.","▶",lime,"stepGoal",10000,1000,50000,500,new int[]{6000,8000,10000,12000,15000},v->String.format(Locale.US,"%,d steps",v),v->(v/1000)+"k");
         goalCard("Daily distance","From GPS sessions and indoor estimates.","↗",orange(),"distanceGoalM",5000,500,30000,500,new int[]{3000,5000,8000,10000},v->String.format(Locale.US,"%.1f km",v/1000f),v->(v/1000)+" km");
         goalCard("Brisk minutes","Minutes at 100 or more steps a minute, a moderate walk. The middle (green) ring on Home.","◷",green(),"briskGoalMin",30,10,120,5,new int[]{20,30,45,60},v->v+" min a day",v->v+" min");
@@ -1825,18 +1851,74 @@ public class MainActivity extends Activity {
         LinearLayout src=metricCard("SOURCES","","Kadamm reads what these apps share into Health Connect. Google is closing Google Fit's own data access in 2026; Google Fit, Samsung Health and Zepp all share into Health Connect instead, so that's the one path that keeps working.");
         sourceRow(src,"Samsung Health",installed("com.sec.android.app.shealth")?(hc?"Connected":"Installed · connect Health Connect"):"Not installed",hc&&installed("com.sec.android.app.shealth"),"Steps by day, walks and runs, heart rate");
         sourceRow(src,"Zepp (Amazfit)",installed("com.huami.watch.hmwatchmanager")?"Installed":"Not installed",false,"In Zepp: Profile → Add accounts → Health Connect, then allow Steps and Exercise");
+        sourceRow(src,"Vivo Health",installed("com.vivo.exhealth")||installed("com.vivo.health")?"Installed":"Not installed",false,"In Health Connect › App permissions › Vivo Health, choose Allow all");
         sourceRow(src,"Google Fit",installed("com.google.android.apps.fitness")?"Installed":"Not installed",false,"In Google Fit: Profile → Settings → Manage connected apps → Health Connect");
         LinearLayout rc=card();rc.addView(tx("How far back",15,ink,true));rc.addView(tx("Past 30 days need no extra permission; further back asks Health Connect for \"past data\".",11,muted,false));
         LinearLayout chips=row();LinearLayout.LayoutParams cp=lp(-1,38);cp.topMargin=dp(10);rc.addView(chips,cp);int[] opts={30,180,365,730};String[] lab={"30 days","6 months","1 year","2 years"};
         for(int i=0;i<4;i++){int v=opts[i];boolean on=v==importDays;Button b=button(lab[i],on?lime:raised,on?accentOn:ink);b.setTextSize(12);b.setPadding(0,0,0,0);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);if(i>0)p.leftMargin=dp(6);chips.addView(b,p);b.setOnClickListener(x->{importDays=v;renderPageNow();});}
         Button go=button("Import "+lab[java.util.Arrays.binarySearch(opts,importDays)],lime,accentOn);go.setTextSize(15);LinearLayout.LayoutParams gp=lp(-1,50);gp.topMargin=dp(14);rc.addView(go,gp);
-        go.setOnClickListener(v->confirmChange("Import "+lab[java.util.Arrays.binarySearch(opts,importDays)].toLowerCase(Locale.US)+"?","Kadamm will add walks and runs from Health Connect as sessions marked with their source, skipping any that overlap your Kadamm sessions, and fill in daily steps for those days (keeping the larger figure). You can remove imported sessions later.",this::runImport,null));
+        go.setOnClickListener(v->confirmChange("Import "+lab[java.util.Arrays.binarySearch(opts,importDays)].toLowerCase(Locale.US)+"?","Kadamm will add walks and runs from Health Connect as sessions marked with their source, skipping any that overlap your Kadamm sessions, and fill in daily steps for days that have none. You can remove imported sessions later.",this::runImport,null));
         long at=getSharedPreferences("kadamm_settings",MODE_PRIVATE).getLong("importedAt",0);
         if(at>0){TextView last=tx("Last import: "+new SimpleDateFormat("d MMM, h:mm a",Locale.getDefault()).format(new Date(at)),11,muted,false);LinearLayout.LayoutParams lp2=lp(-1,-2);lp2.topMargin=dp(8);rc.addView(last,lp2);}
         int imported=0;JSONArray h=history();for(int i=0;i<h.length();i++){JSONObject o=h.optJSONObject(i);if(o!=null&&o.optBoolean("imported",false))imported++;}
         if(imported>0){LinearLayout ic=card();ic.addView(tx(imported+" imported sessions in History",14,ink,true));Button rm=button("Remove imported sessions",raised,critical);LinearLayout.LayoutParams rp=lp(-1,44);rp.topMargin=dp(10);ic.addView(rm,rp);final int cnt=imported;
             rm.setOnClickListener(v->dialog().setTitle("Remove "+cnt+" imported sessions?").setMessage("They'll be deleted from Kadamm (not from the other apps). Your own sessions stay.").setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,x)->{JSONArray all=history();java.util.Set<Long> ids=new java.util.HashSet<>();for(int i=0;i<all.length();i++){JSONObject o=all.optJSONObject(i);if(o!=null&&o.optBoolean("imported",false))ids.add(o.optLong("id"));}Snapshot.deleteSessions(this,ids);toast(cnt+" removed");renderPageNow();}).show());}
         Button perms=button("Health Connect permissions",raised,ink);LinearLayout.LayoutParams pp=lp(-1,46);pp.topMargin=dp(12);content.addView(perms,pp);perms.setOnClickListener(v->startActivity(new Intent(this,HealthConnectActivity.class)));
+    }
+    // ---- Data sources ----
+    private static final String[][] SOURCE_APPS={{SourceOrder.ZEPP,"Zepp (Amazfit)"},{SourceOrder.VIVO,"Vivo Health"},{"com.sec.android.app.shealth","Samsung Health"},{SourceOrder.FIT,"Google Fit"}};
+    private boolean sourceDetails;
+    /** Every source with its status and one-tap fix, the order they're trusted in, and what the last syncs did. */
+    private void renderSources(){
+        brand("YOUR DATA","Data sources","Where your figures come from, and which source counts first.");LinearLayout holder=col();content.addView(holder);String forPage=page;
+        holder.addView(withTop(tx("Reading…",13,muted,false),16));
+        SyncManager.report(this,o->{if(!forPage.equals(page)||holder.getParent()!=content)return;holder.removeAllViews();LinearLayout real=content;content=holder;try{drawSources(o);}finally{content=real;}});
+    }
+    private void drawSources(JSONObject o){
+        SharedPreferences hp=getSharedPreferences("kadamm_health",MODE_PRIVATE);JSONObject apps=o.optJSONObject("apps");if(apps==null)apps=new JSONObject();long now=System.currentTimeMillis();
+        LinearLayout top=card();long at=hp.getLong("healthSyncedAt",0);String err=hp.getString("syncError",null),newest=null;long newestAt=0;
+        for(java.util.Iterator<String> it=apps.keys();it.hasNext();){String k=it.next();long l=Math.min(now,apps.optJSONObject(k).optLong("last"));if(!k.equals(SourceOrder.PHONE)&&l>newestAt){newestAt=l;newest=k;}}
+        top.addView(tx(err!=null?"The last sync didn't finish":at>0?"Synced "+ago(now-at):"Not synced yet",16,err!=null?warning:ink,true));
+        top.addView(withTop(tx(err!=null?err+". Kadamm tries again by itself.":newest!=null?"Newest data: "+HealthSync.label(newest)+", "+ago(now-newestAt)+".":"No app has shared anything in the last 30 days.",12,muted,false),4));
+        if(o.optInt("conflicts")>0)top.addView(withTop(tx(String.format(Locale.US,"Today %d times two or more sources reported the same 15 minutes; one was used each time.",o.optInt("conflicts")),12,muted,false),4));
+        Button sync=button("Sync now",lime,accentOn);LinearLayout.LayoutParams sp=lp(-1,46);sp.topMargin=dp(12);top.addView(sync,sp);sync.setOnClickListener(v->{sync.setText("Syncing…");sync.setEnabled(false);HealthSync.refresh(this,()->{if("Sources".equals(page)&&resumed)renderPageNow();});});
+        // One card per source: apps on this phone, then any other that shares.
+        java.util.LinkedHashSet<String> list=new java.util.LinkedHashSet<>();for(String[] a:SOURCE_APPS)if(installed(a[0])||a[0].equals(SourceOrder.ZEPP)||apps.has(a[0]))list.add(a[0]);
+        for(Pro.App a:Pro.healthApps(this))if(Pro.watchApp(a))list.add(a.pkg);for(java.util.Iterator<String> it=apps.keys();it.hasNext();)list.add(it.next());list.add(SourceOrder.PHONE);list.remove(getPackageName());
+        for(String pkg:list)sourceCard(pkg,apps.optJSONObject(pkg),now);
+        // Order
+        LinearLayout oc=card();oc.addView(tx("Which source counts first",16,ink,true));oc.addView(withTop(tx("When two sources report the same time, the higher one is used. Lower ones fill the times it has nothing for. By default a watch comes first and Google Fit, which repeats other apps, last.",12,muted,false),4));
+        SharedPreferences st=getSharedPreferences("kadamm_settings",MODE_PRIVATE);String chosen=st.getString("sourceOrder","");SourceOrder order=SyncEngine.Companion.order(chosen);java.util.List<String> sorted=new java.util.ArrayList<>(list);sorted.sort((x,y)->Integer.compare(order.rank(x),order.rank(y)));
+        for(int i=0;i<sorted.size();i++){final int at0=i;String name=HealthSync.label(sorted.get(i));LinearLayout r=row();LinearLayout.LayoutParams rp=lp(-1,48);rp.topMargin=dp(6);oc.addView(r,rp);r.addView(tx((i+1)+".  "+name,14,ink,false),new LinearLayout.LayoutParams(0,-2,1));
+            for(int d=-1;d<=1;d+=2){final int to=i+d;Button b=button(d<0?"↑":"↓",raised,to<0||to>=sorted.size()?muted:ink);b.setContentDescription("Move "+name+(d<0?" up":" down"));b.setEnabled(to>=0&&to<sorted.size());LinearLayout.LayoutParams bp=lp(48,44);bp.leftMargin=dp(6);r.addView(b,bp);
+                b.setOnClickListener(v->{java.util.Collections.swap(sorted,at0,to);saveOrder(String.join(",",sorted));});}}
+        if(!chosen.isEmpty()){TextView reset=tx("Back to the default order",13,lime,true);reset.setGravity(Gravity.CENTER_VERTICAL);oc.addView(reset,lp(-1,44));reset.setOnClickListener(v->saveOrder(""));}
+        // Guide
+        LinearLayout g=card();g.addView(tx("Turn on sharing",16,ink,true));g.addView(withTop(tx("Amazfit: in Zepp, open Profile › 3rd-party account linking (or Add accounts) › Health Connect and allow everything you want here. Open Zepp near the watch so it syncs.\n\nVivo Health: in Health Connect, open App permissions › Vivo Health (shown as Origin Health on some phones) and choose Allow all.\n\nGoogle Fit isn't needed: it repeats what these apps already share.",12,ink,false),6));
+        Button hc=button("Open Health Connect",raised,ink);LinearLayout.LayoutParams hcp=lp(-1,46);hcp.topMargin=dp(12);g.addView(hc,hcp);hc.setOnClickListener(v->{if(!Pro.openAppPermissions(this,""))startActivity(new Intent(this,HealthConnectActivity.class));});
+        JSONArray more=o.optJSONArray("more");if(more!=null&&more.length()>0){LinearLayout m=card();m.addView(tx("Also recorded",16,ink,true));for(int i=0;i<more.length();i++){JSONArray x=more.optJSONArray(i);double v=x.optDouble(1);breakdownRow(m,x.optString(0),String.format(Locale.US,v<100?"%.1f %s":"%,.0f %s",v,x.optString(2)),false,x.optString(3)+" · "+x.optString(4));}}
+        // What the syncs did, for finding out why something is missing.
+        LinearLayout dc=card();TextView dt=tx(sourceDetails?"Sync details  ⌃":"Sync details  ⌄",14,lime,true);dt.setGravity(Gravity.CENTER_VERTICAL);dc.addView(dt,lp(-1,40));dt.setOnClickListener(v->{sourceDetails=!sourceDetails;renderPageNow();});
+        if(sourceDetails){SimpleDateFormat f=new SimpleDateFormat("d MMM, h:mm a",Locale.getDefault());JSONArray cu=o.optJSONArray("cursors"),lg=o.optJSONArray("log");
+            for(int i=0;cu!=null&&i<cu.length();i++){JSONObject x=cu.optJSONObject(i);breakdownRow(dc,x.optString("metric")+(x.optString("source").equals("phone_sensor")?" (phone)":""),x.optString("state"),false,(x.optLong("at")>0?"Last read "+f.format(new Date(x.optLong("at"))):"Never read")+(x.optString("error").isEmpty()?"":" · "+x.optString("error")));}
+            dc.addView(withTop(tx("LOG",10,muted,true),14));for(int i=0;lg!=null&&i<lg.length();i++){JSONArray x=lg.optJSONArray(i);dc.addView(withTop(tx(f.format(new Date(x.optLong(0)))+"  "+x.optString(2),11,"E".equals(x.optString(1))?warning:muted,false),4));}}
+    }
+    private void saveOrder(String v){getSharedPreferences("kadamm_settings",MODE_PRIVATE).edit().putString("sourceOrder",v).apply();renderPageNow();HealthSync.refresh(this,()->{forgetTabs();if("Sources".equals(page)&&resumed)renderPageNow();});}
+    private void sourceCard(String pkg,JSONObject got,long now){
+        boolean phone=pkg.equals(SourceOrder.PHONE),here=phone?DaySteps.sensorPresent(this):installed(pkg);String name=HealthSync.label(pkg);Pro.App app=null;for(Pro.App a:Pro.healthApps(this))if(a.pkg.equals(pkg))app=a;
+        if(pkg.equals(SourceOrder.ZEPP))name="Zepp (Amazfit watch)";if(app!=null&&name.equals(pkg.substring(pkg.lastIndexOf('.')+1)))name=app.label;
+        String state,fix=null;int col=positive;Runnable go=null;long last=got==null?0:Math.min(now,got.optLong("last"));
+        if(phone){boolean ok=DaySteps.ready(this);state=!here?"No step sensor on this phone":ok?"Counting":"Not allowed";col=ok?positive:warning;if(here&&!ok){fix="Allow step counting";go=this::requestStepPermission;}}
+        else if(!here&&got==null){state="Not installed on this phone";col=muted;fix="Get "+HealthSync.label(pkg);go=()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("market://details?id="+pkg)));}catch(Exception e){toast("Couldn't open the Play Store");}};}
+        else if(app!=null&&app.blocked()){state="Not allowed to share";col=warning;fix="Allow sharing";final String n=app.label;go=()->{if(Pro.openAppPermissions(this,pkg))toast("Find "+n+" and turn on Allow all");};}
+        else if(!getSharedPreferences("kadamm_health",MODE_PRIVATE).getBoolean("healthConnected",false)){state="Kadamm can't read Health Connect";col=warning;fix="Allow Kadamm";go=()->startActivity(new Intent(this,HealthConnectActivity.class));}
+        else if(got==null){state="Allowed, nothing shared in 30 days";col=warning;Intent l=getPackageManager().getLaunchIntentForPackage(pkg);if(l!=null){fix="Open "+HealthSync.label(pkg);go=()->startActivity(l);}}
+        else if(app!=null&&app.partly()){state="Sharing some measures";fix="Allow the rest";go=()->Pro.openAppPermissions(this,pkg);}
+        else state="Sharing";
+        LinearLayout c=card();c.addView(tx(name,16,ink,true));c.addView(withTop(tx((col==muted?"○  ":"●  ")+state+(last>0&&!phone?" · newest "+ago(now-last):""),13,col,true),4));
+        if(got!=null&&!phone){JSONArray m=got.optJSONArray("m");java.util.List<String> x=new java.util.ArrayList<>();for(int i=0;i<m.length();i++)x.add(m.optJSONArray(i).optString(0)+String.format(Locale.US," %,d",m.optJSONArray(i).optInt(1)));c.addView(withTop(tx("Records in 30 days: "+String.join(" · ",x),12,muted,false),6));}
+        if(app!=null&&!app.allowed.isEmpty()){java.util.List<String> no=new java.util.ArrayList<>();for(String[] r:Pro.READS)if(!app.wants.contains(r[0]))no.add(r[1]);if(!no.isEmpty())c.addView(withTop(tx("This app doesn't offer: "+String.join(", ",no)+".",12,muted,false),4));}
+        if(fix!=null){final Runnable g=go;Button b=button(fix,raised,ink);LinearLayout.LayoutParams bp=lp(-1,44);bp.topMargin=dp(12);c.addView(b,bp);b.setOnClickListener(v->g.run());}
     }
     private void sourceRow(LinearLayout parent,String name,String state,boolean ok,String how){
         LinearLayout r=col();r.setPadding(0,dp(10),0,dp(2));parent.addView(r);LinearLayout top=row();r.addView(top,lp(-1,-2));
@@ -2265,7 +2347,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
     /** Vector icon for each symbol used across the app. */
     private int iconRes(String g){
         switch(g){
-            case "Goals":return R.drawable.ic_flag;case "Routes":return R.drawable.ic_place;case "Notifications":return R.drawable.ic_bell;case "Permissions":return R.drawable.ic_settings;case "Auto":return R.drawable.ic_run;case "Storage":return R.drawable.ic_storage;case "Reports":return R.drawable.ic_chart;case "Body":return R.drawable.ic_heart;case "Labs":return R.drawable.ic_lab;case "Achievements":return R.drawable.ic_trophy;case "Health":return R.drawable.ic_heart;case "ShareApp":case "Wraps":return R.drawable.ic_share;case "Places":return R.drawable.ic_my_location;case "Trainer":return R.drawable.ic_bolt;case "Import":return R.drawable.ic_download;case "WatchSetup":return R.drawable.ic_timer;
+            case "Goals":return R.drawable.ic_flag;case "Routes":return R.drawable.ic_place;case "Notifications":return R.drawable.ic_bell;case "Permissions":return R.drawable.ic_settings;case "Auto":return R.drawable.ic_run;case "Storage":return R.drawable.ic_storage;case "Reports":return R.drawable.ic_chart;case "Body":return R.drawable.ic_heart;case "Labs":return R.drawable.ic_lab;case "Achievements":return R.drawable.ic_trophy;case "Health":return R.drawable.ic_heart;case "Sources":return R.drawable.ic_storage;case "ShareApp":case "Wraps":return R.drawable.ic_share;case "Places":return R.drawable.ic_my_location;case "Trainer":return R.drawable.ic_bolt;case "Import":return R.drawable.ic_download;case "WatchSetup":return R.drawable.ic_timer;
             case "Today":case "◷home":return R.drawable.ic_home;case "History":case "▦":return R.drawable.ic_calendar;case "Profile":case "◉p":return R.drawable.ic_person;
             case "↗":return R.drawable.ic_place;case "⚡\uFE0E":return R.drawable.ic_flame;case "◷":return R.drawable.ic_timer;case "▶":return R.drawable.ic_walk;case "◉":return R.drawable.ic_walk;
             case "»":return R.drawable.ic_run;case "★":return R.drawable.ic_bolt;case "≈":return R.drawable.ic_chart;case "◎":return R.drawable.ic_flag;case "＋":return R.drawable.ic_heart;case "⇅":return R.drawable.ic_ruler;
@@ -2315,7 +2397,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         SharedPreferences hp=getSharedPreferences("kadamm_health",MODE_PRIVATE),st=getSharedPreferences("kadamm_settings",MODE_PRIVATE);boolean hc=today.equals(hp.getString("healthDate",""))&&hp.getBoolean("healthConnected",false);
         LinearLayout sh=row();LinearLayout.LayoutParams sp=lp(-1,-2);sp.topMargin=dp(22);content.addView(sh,sp);
         TextView sec=tx("TODAY AT A GLANCE",10,muted,true);sec.setLetterSpacing(.08f);sh.addView(sec,new LinearLayout.LayoutParams(0,-2,1));
-        sh.addView(tx(hc?"● Health Connect + phone":"● Phone sensor + sessions",10,positive,true));
+        String lastSrc=hp.getString("healthOrigin","");sh.addView(tx(hc?(hp.contains("syncError")?"● Sync didn't finish":"● Synced from "+(lastSrc.isEmpty()?"this phone":HealthSync.label(lastSrc))+" "+new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(hp.getLong("healthSyncedAt",0)))):"● Phone sensor + sessions",10,hc&&hp.contains("syncError")?warning:positive,true));
         dailyDistanceValue=null;dailyDistanceProgress=null;todayWalkDistance=null;todayRunDistance=null;
         // Distance and active calories: whole day, never the resting burn.
         double[] dist=DaySteps.distanceToday(this);int distTarget=st.getInt("distanceGoalM",5000);
@@ -2397,16 +2479,22 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
     private String healthPrint(){return healthPrint(true);}
     /** withSteps=false leaves out today's live step count: Home updates it every second without a rebuild. */
     private String healthPrint(boolean withSteps){SharedPreferences h=getSharedPreferences("kadamm_health",MODE_PRIVATE);StringBuilder b=new StringBuilder();
-        for(String k:new String[]{"healthDays","vitals","minuteDays","healthSources","healthOrigin","healthStatus","healthSourceTotals"}){String v=h.getString(k,"");if(k.equals("vitals"))v=v.replaceAll("\"at\":\\d+","");b.append(v.length()).append(':').append(v.hashCode()).append('|');}
+        for(String k:new String[]{"healthDays","vitals","minuteDays","healthSources","healthOrigin","healthStatus","healthSourceTotals","healthMetres","healthKcalDays","mergedUsed"}){String v=h.getString(k,"");if(k.equals("vitals"))v=v.replaceAll("\"at\":\\d+","");b.append(v.length()).append(':').append(v.hashCode()).append('|');}
         b.append(h.getLong("healthDayTotal",-1)).append('|').append(h.getBoolean("healthConnected",false)).append('|').append(withSteps?DaySteps.todayTotal(this):0).append('|').append(history().length());return b.toString();}
+    private static final int ROUTE_CONSENT=7411;
+    private java.io.Closeable syncWatch;private long shownRev=-1;private String shownPrint="";
+    /** Follows the sync while the app is open: the page is drawn again when a sync, whatever started it, changed something. */
+    private void followSync(){
+        if(syncWatch!=null)return;shownPrint=healthPrint(false);
+        syncWatch=SyncManager.observe(st->{if(st.getRunning()||st.getRevision()==shownRev)return;shownRev=st.getRevision();String now=healthPrint(false);boolean changed=!now.equals(shownPrint);shownPrint=now;StepsWidget.refresh(this);if((changed||"WatchSetup".equals(page))&&resumed&&!dragging&&java.util.Arrays.asList("Health","Today","Body","Profile","Trainer","WatchSetup","History","Goals").contains(page)){int y=scroller.getScrollY();renderPageNow();scroller.post(()->scroller.scrollTo(0,y));}});
+    }
     private void refreshHealth(boolean force){
         long now=android.os.SystemClock.elapsedRealtime();if(!force&&now-lastHealthRefresh<120000)return;lastHealthRefresh=now;
-        try{HealthImport.auto(this);}catch(Throwable ignored){}Weather.fill(this);
-        String before=healthPrint();
-        try{HealthSync.refresh(this,()->{StepsWidget.refresh(this);String after=healthPrint();boolean changed=!before.equals(after);if(!changed&&!"WatchSetup".equals(page)){syncing=false;return;}if(resumed&&!dragging&&("Health".equals(page)||"Today".equals(page)||"Body".equals(page)||"Profile".equals(page)||"Trainer".equals(page)||"WatchSetup".equals(page))){int y=scroller.getScrollY();renderPageNow();scroller.post(()->scroller.scrollTo(0,y));}syncing=false;});}catch(Throwable ignored){}
+        Weather.fill(this);
+        HealthSync.refresh(this,()->syncing=false);
     }
     @Override protected void onResume(){
-        super.onResume();CrashGuard.recover=this::recoverFromError;Pro.forgetApps();resumed=true;checkForUpdateOnce();WidgetTick.schedule(this);handler.removeCallbacks(refresh);handler.post(refresh);startStepCounting();refreshHealth(true);handler.postDelayed(()->{SessionMetrics.warm(this,history());if(!SessionMetrics.ready())SessionMetrics.whenReady(()->{if(resumed&&!dragging&&tabIndex(page)>=0){int y=scroller.getScrollY();renderPageNow();scroller.post(()->scroller.scrollTo(0,y));}});},300);handler.postDelayed(()->{WearBridge.pushToday(this);WearBridge.pushLive(this);WearBridge.ping(this);},4000);SleepTracker.register(this);handler.removeCallbacks(bodyTick);handler.postDelayed(bodyTick,2000);
+        super.onResume();CrashGuard.recover=this::recoverFromError;Pro.forgetApps();resumed=true;checkForUpdateOnce();WidgetTick.schedule(this);handler.removeCallbacks(refresh);handler.post(refresh);startStepCounting();followSync();refreshHealth(true);handler.postDelayed(()->{SessionMetrics.warm(this,history());if(!SessionMetrics.ready())SessionMetrics.whenReady(()->{if(resumed&&!dragging&&tabIndex(page)>=0){int y=scroller.getScrollY();renderPageNow();scroller.post(()->scroller.scrollTo(0,y));}});},300);handler.postDelayed(()->{WearBridge.pushToday(this);WearBridge.pushLive(this);WearBridge.ping(this);},4000);SleepTracker.register(this);handler.removeCallbacks(bodyTick);handler.postDelayed(bodyTick,2000);
         // Back from another app: rebuild only when something you may have changed there (a permission, battery, Health
         // Connect access) actually changed; otherwise the page is shown as it was, with no wait.
         String perms=permissionPrint();boolean permsChanged=lastPerms!=null&&!perms.equals(lastPerms);lastPerms=perms;
@@ -2445,7 +2533,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         Intent i=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT,"Kadamm problem report").putExtra(Intent.EXTRA_TEXT,r);
         try{startActivity(Intent.createChooser(i,"Share problem report"));}catch(Exception e){toast("No app to share with");}
     }
-    @Override protected void onPause(){
+    @Override protected void onPause(){if(syncWatch!=null){try{syncWatch.close();}catch(java.io.IOException ignored){}syncWatch=null;}
         CrashGuard.recover=null;resumed=false;DriveSync.soonSpaced(this,10);handler.removeCallbacks(refresh);if(stepListening){((SensorManager)getSystemService(SENSOR_SERVICE)).unregisterListener(stepListener);stepListening=false;}
         super.onPause();
     }
@@ -2895,7 +2983,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
     // ---- Privacy policy (the same text as PRIVACY.md) ----
     private static final String[][] PRIVACY={
         {"In short","Kadamm has no server, no ads and no tracking. What it records stays on your phone. If you connect Google, a copy goes to your own Google Drive, and nobody else, including the person who makes Kadamm, can see it."},
-        {"What Kadamm records","Steps from your phone's motion sensor. Your walks and runs: time, distance, pace, and the route from your phone's location while a session is recording. What you enter yourself, such as weight, goals, lab results and blood pressure. With your permission, steps, heart rate, sleep and other measurements from Health Connect or your watch."},
+        {"What Kadamm records","Steps from your phone's motion sensor. Your walks and runs: time, distance, pace, and the route from your phone's location while a session is recording. What you enter yourself, such as weight, goals, lab results and blood pressure. With your permission, steps, heart rate, sleep, workouts and other measurements from Health Connect or your watch, such as blood oxygen, weight, blood glucose, water and food if an app records them there. Kadamm keeps its own copy of them on your phone for up to 400 days."},
         {"Where it is kept","In Kadamm's private storage on your phone. If you create an account with an email, it exists only on that phone, and only a salted hash of the password is kept."},
         {"Google account and Drive","Connecting Google is optional. Kadamm asks for one permission: to read and write its own hidden app folder in your Google Drive. It saves your backup there and reads it back when you sign in on another phone. It can't see any of your other files. It also reads your account's name and email to show who is signed in. Google data is used only for this backup. It is never sold, shared, used for ads or read by people. Kadamm's use of information received from Google APIs follows the Google API Services User Data Policy, including the Limited Use requirements."},
         {"What leaves your phone","Maps come from OpenStreetMap, which sees the area of the map you open. The weather for a session comes from Open-Meteo, which is sent the session's place and day. Street names come from your phone's own address lookup, usually Google's. Kadamm checks GitHub for new versions. None of these requests include your name, email, steps or health data. If your phone's own backup is switched on, Android may also include Kadamm's data in it. Anything you share or send, such as a picture of a walk, goes only where you choose."},
@@ -2903,7 +2991,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         {"Not medical advice","Kadamm's health figures are for your own information and aren't a diagnosis."},
         {"Questions","Open an issue at github.com/vrajchauhan10/Kadamm. If this policy changes, the new text appears here and on that page with its date."}};
     private void showPrivacy(){
-        LinearLayout c=col();c.setPadding(dp(22),dp(4),dp(22),dp(8));c.addView(tx("Last updated 13 December 2026",11,muted,false));
+        LinearLayout c=col();c.setPadding(dp(22),dp(4),dp(22),dp(8));c.addView(tx("Last updated 20 December 2026",11,muted,false));
         for(String[] s:PRIVACY){TextView h=tx(s[0],15,ink,true);LinearLayout.LayoutParams hp=lp(-1,-2);hp.topMargin=dp(16);c.addView(h,hp);TextView t=tx(s[1],13,muted,false);t.setLineSpacing(0,1.2f);LinearLayout.LayoutParams p=lp(-1,-2);p.topMargin=dp(4);c.addView(t,p);}
         android.widget.ScrollView sv=new android.widget.ScrollView(this);sv.addView(c);dialog().setTitle("Privacy policy").setView(sv).setPositiveButton("Close",null).show();
     }
@@ -3140,7 +3228,8 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
         }
         if(o.optBoolean("distanceEstimated",false)){TextView estimate=tx("Indoor distance is estimated from your configured stride length.",11,warning,false);LinearLayout.LayoutParams ep=lp(-1,-2);ep.topMargin=dp(12);c.addView(estimate,ep);TextView correction=tx("Correct with treadmill distance",13,lime,true);c.addView(correction,lp(-1,42));correction.setOnClickListener(v->correctDistance(o));}
         TextView note=tx(o.optString("activityLabel","").isEmpty()?"Session saved on this device":o.optString("activityLabel")+" · saved on this device",11,muted,false);LinearLayout.LayoutParams np=lp(-1,-2);np.topMargin=dp(12);c.addView(note,np);
-        if(o.has("hcSteps")){TextView hc=tx(String.format(Locale.US,"Health Connect during this session: %,d steps",o.optLong("hcSteps"))+(o.has("hcActiveKcal")?String.format(Locale.US," · %d active kcal",o.optLong("hcActiveKcal")):""),11,positive,true);LinearLayout.LayoutParams hcp=lp(-1,-2);hcp.topMargin=dp(4);c.addView(hc,hcp);}
+        if(o.optBoolean("askRoute",false)&&!o.optString("importId","").isEmpty()){TextView r=tx("Show this workout's route  ›",13,lime,true);r.setGravity(Gravity.CENTER_VERTICAL);c.addView(r,lp(-1,44));r.setOnClickListener(v->startActivityForResult(new Intent(this,HealthConnectActivity.class).putExtra("route",o.optString("importId")).putExtra("session",o.optLong("id")),ROUTE_CONSENT));}
+        if(o.has("hcSteps")){TextView hc=tx(String.format(Locale.US,"Other sources during this session: %,d steps",o.optLong("hcSteps"))+(o.has("hcActiveKcal")?String.format(Locale.US," · %d active kcal",o.optLong("hcActiveKcal")):""),11,positive,true);LinearLayout.LayoutParams hcp=lp(-1,-2);hcp.topMargin=dp(4);c.addView(hc,hcp);}
     }
 
     private void renderAnalysis(JSONObject o){
@@ -3766,7 +3855,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));GradientDrawable sb=new GradientDr
     }
     private static final String[][] BACKUP={{"kadamm_history","sessions"},{"kadamm_routes","routes"},{DaySteps.PREFS,"days"},{"kadamm_health","healthDays"}};
     @Override protected void onActivityResult(int request,int result,Intent data){
-        super.onActivityResult(request,result,data);if(ShareStudio.result(this,request,result,data))return;if(request==GOOGLE_ACCOUNT||request==GOOGLE_CONSENT){googleResult(request,result,data);return;}if(result!=RESULT_OK||data==null||data.getData()==null)return;Uri uri=data.getData();
+        super.onActivityResult(request,result,data);if(ShareStudio.result(this,request,result,data))return;if(request==GOOGLE_ACCOUNT||request==GOOGLE_CONSENT){googleResult(request,result,data);return;}if(request==ROUTE_CONSENT){if(result==RESULT_OK)renderPageNow();else toast("The route wasn't shared");return;}if(result!=RESULT_OK||data==null||data.getData()==null)return;Uri uri=data.getData();
         if(request==PHOTO_REQUEST){savePhoto(uri);return;}
         if(request==EXPORT_REQUEST){
             android.content.Context ctx=getApplicationContext();toast("Saving the backup…");

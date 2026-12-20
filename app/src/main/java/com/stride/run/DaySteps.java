@@ -334,7 +334,7 @@ final class DaySteps {
             if(dead!=null)for(Iterator<String> it=dead.keys();it.hasNext();){String d=it.next();if(dead.optLong(d)<=0||d.equals(today))continue;days.remove(d);for(JSONObject m:mine)m.remove(d);}
             SharedPreferences.Editor e=p.edit().putString("days",days.toString());for(int i=0;i<parts.length;i++)e.putString(names[i],mine[i].toString());e.apply();
             // Health Connect's live figure adds the steps since its last sync; the ones just joined in aren't new steps.
-            long gained=days.optLong(today,0)-todayBefore;SharedPreferences h=c.getSharedPreferences("kadamm_health",Context.MODE_PRIVATE);long at=h.getLong("healthPhoneAtSync",-1);if(gained>0&&at>=0)h.edit().putLong("healthPhoneAtSync",at+gained).apply();
+            long gained=days.optLong(today,0)-todayBefore;SharedPreferences h=c.getSharedPreferences("kadamm_health",Context.MODE_PRIVATE);long at=h.getLong("healthPhoneAtSync",-1);if(gained>0&&at>=0)h.edit().putLong("healthPhoneAtSync",at+gained).putLong("mergedPhoneAt",h.getLong("mergedPhoneAt",at)+gained).apply();
         }
     }
 
@@ -415,11 +415,24 @@ final class DaySteps {
     static boolean watchFresh(Context c){return System.currentTimeMillis()-c.getSharedPreferences("kadamm_health",Context.MODE_PRIVATE).getLong("watchDaysAt",0)<WATCH_FRESH_MS;}
     /** Watch first for a day: the watch's count unless the phone's is over 1.5x it. */
     private static long watchFirst(long watch,long other){return other>watch*1.5?other:watch;}
-    /** Today's steps: the most complete whole-day count. Session steps are part of it, never added on top. */
+    /**
+     * Today from every source, each 15 minutes from the one highest in your order (HealthMerge), plus what this phone
+     * has counted since that was worked out. The phone's own count until the first sync of the day.
+     */
+    static long mergedToday(Context c){
+        SharedPreferences h=c.getSharedPreferences("kadamm_health",Context.MODE_PRIVATE);long phone=phoneOn(c,todayKey());
+        if(!todayKey().equals(h.getString("mergedDate","")))return phone;return h.getLong("mergedToday",0)+Math.max(0,phone-h.getLong("mergedPhoneAt",0));
+    }
+    /** Steps of today by source: what each counted alone ("mergedRaw") or what it gave to the total ("mergedUsed"). */
+    static Map<String,Long> todayBySource(Context c,String key){
+        Map<String,Long> out=new java.util.LinkedHashMap<>();SharedPreferences h=c.getSharedPreferences("kadamm_health",Context.MODE_PRIVATE);if(!todayKey().equals(h.getString("mergedDate","")))return out;
+        JSONObject o=json(c,"kadamm_health",key);for(Iterator<String> it=o.keys();it.hasNext();){String k=it.next();out.put(k,o.optLong(k));}return out;
+    }
+    /** Today's steps. Session steps are part of it, never added on top. */
     static long todayTotal(Context c){
         String today=todayKey();
-        long w=watchOn(c,today);if(w>=0&&watchFresh(c)){long other=Math.max(phoneOn(c,today),Math.max(healthLiveToday(c),sessionOn(c,today)));return watchFirst(w,other);}
-        return Math.max(phoneOn(c,today),Math.max(healthLiveToday(c),sessionOn(c,today)));
+        long w=watchOn(c,today);if(w>=0&&watchFresh(c)){long other=Math.max(mergedToday(c),sessionOn(c,today));return watchFirst(w,other);}
+        return Math.max(mergedToday(c),sessionOn(c,today));
     }
     /** Estimated calories from today's Kadamm sessions, including the one in progress. */
     static long sessionCaloriesToday(Context c){
@@ -460,23 +473,29 @@ final class DaySteps {
         long outside=stepsOutsideSessionsToday(c);
         return new double[]{sessions+stepKm(c,outside),outside>0?1:0};
     }
+    /** A past day's distance in km: measured by a source, else its steps at your stride length, never less than its sessions. */
+    static double distanceOn(Context c,String day,long steps,double sessionKm){
+        double hc=json(c,"kadamm_health","healthMetres").optDouble(day,0)/1000,est=stepKm(c,Math.max(0,steps));return Math.max(sessionKm,hc>0&&hc>=est*.5?hc:est);
+    }
     /**
      * Today's active calories: what moving burned, without the resting metabolism that Health Connect's
      * "total calories" includes (that figure is over 1,000 kcal by midday even sitting still). Sessions use their
      * MET estimate; everyday steps cost about 0.5 kcal per kg per km of walking, the same net rate {@link Calories}
-     * gives a 5 km/h walk. Health Connect's active-calories figure is used when it is higher.
+     * gives a 5 km/h walk. A source's measured active calories are used instead when it has them.
      */
     static long activeKcalToday(Context c){
         double est=sessionCaloriesToday(c)+stepKm(c,stepsOutsideSessionsToday(c))*Calories.weightKg(c)*.5;
         SharedPreferences h=c.getSharedPreferences("kadamm_health",Context.MODE_PRIVATE);
-        if(healthSyncedToday(c)&&h.contains("healthActiveKcal"))est=Math.max(est,h.getFloat("healthActiveKcal",0));
+        // Measured beats estimated, unless it's under half the estimate: that source saw only part of the day.
+        if(healthSyncedToday(c)&&h.contains("healthActiveKcal")){double m=h.getFloat("healthActiveKcal",0);if(m>=est*.5)est=m;}
         return Math.round(est);
     }
     /** "phone", "health", "sessions" or "none": where today's figure comes from. */
     static String todaySource(Context c){
         String today=todayKey();
-        long w=watchOn(c,today);if(w>=0&&watchFresh(c)){long other=Math.max(phoneOn(c,today),Math.max(healthLiveToday(c),sessionOn(c,today)));if(watchFirst(w,other)==w)return "watch";}long live=healthLiveToday(c),phone=phoneOn(c,today);
-        if(live>=0&&live>=phone)return "health";
+        long w=watchOn(c,today);if(w>=0&&watchFresh(c)){long other=Math.max(mergedToday(c),sessionOn(c,today));if(watchFirst(w,other)==w)return "watch";}long live=healthLiveToday(c);
+        Map<String,Long> used=todayBySource(c,"mergedUsed");long apps=0;for(Map.Entry<String,Long> e:used.entrySet())if(!e.getKey().equals(SourceOrder.PHONE))apps+=e.getValue();
+        if(live>=0&&apps>0&&apps*2>=mergedToday(c))return "health";
         if(ready(c)&&startedAt(c)>0)return "phone";
         if(live>=0)return "health";
         return sessionOn(c,today)>0?"sessions":"none";
@@ -490,7 +509,10 @@ final class DaySteps {
         // Steps counted in a vehicle are left out of the phone's days (VehicleSteps).
         try{JSONObject veh=VehicleSteps.enabled(c)?json(c,PREFS,"vehRemoved"):new JSONObject();
             for(java.util.Iterator<String> it=veh.keys();it.hasNext();){String k=it.next();Long v=out.get(k);if(v!=null)out.put(k,Math.max(0,v-veh.optLong(k)));}}catch(Exception ignored){}
-        if(hcSteps(c))merge(out,json(c,"kadamm_health","healthDays"));
+        // From 12.0 a day's total is the sources' merge, which replaces the phone's own count. Days before it keep the most
+        // complete count they were shown with, so goals and streaks already earned don't move.
+        String since=c.getSharedPreferences("kadamm_health",Context.MODE_PRIVATE).getString("engineSince","9999");JSONObject hd=json(c,"kadamm_health","healthDays"),older=json(c,"kadamm_health","frozenDays");boolean on=hcSteps(c);
+        for(Iterator<String> it=hd.keys();it.hasNext();){String k=it.next();long v=hd.optLong(k);Long o=out.get(k);if(k.compareTo(since)>=0||!older.has(k)&&!"9999".equals(since))out.put(k,v);else if(on&&(o==null||v>o))out.put(k,v);}
         merge(out,json(c,"kadamm_health","restoredDays"));   // finished days from your other phone (Snapshot)
         Map<String,Long> bySession=sessionSteps(c);
         for(Map.Entry<String,Long> e:bySession.entrySet()){Long old=out.get(e.getKey());if(old==null||e.getValue()>old)out.put(e.getKey(),e.getValue());}

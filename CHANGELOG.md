@@ -1,5 +1,15 @@
 # Changelog
 
+## 12.0.0 (versionCode 86)
+New sync. Every reading is stored on the phone and every screen shows the same figures made from it.
+- **Steps from several sources are put together by time:** each 15 minutes comes from one source, the highest in your order that has data then. Before, a day showed only the highest single total, so a morning on the watch and an evening on the phone lost one of them. Nothing is counted twice. Days from before this version keep their totals.
+- **Data sources page** (menu): each app's status with a fix button, your own order of sources, guides for Zepp and Vivo Health, and the details of the last syncs.
+- **Late data arrives on its day:** steps, sleep, heart rate and workouts a watch hands over within 30 days are picked up by themselves, as are corrections and deletions.
+- **Pull down to sync** on Home, History, Health, Body and Data sources, and Home shows which source the last sync was from.
+- A failed sync now says so, keeps what it had, and tries again by itself.
+- Also reads blood glucose, body fat, height, water, food, resting energy, elevation, speed and power when an app shares them.
+- A deleted imported workout no longer comes back.
+
 ## 11.4.0 (versionCode 85)
 Built for years of history. Tried with 20,000 made-up sessions (57 MB, 3,078 days): 11.3.1 ran out of memory and couldn't open; 11.4.0 opens in about 0.55 s.
 - **Sessions live in a database**, one row each, instead of one long text that was read and rewritten whole every time. Saving or changing a session writes only that one. Routes, heart rate and timelines are stored compressed and read when a session is opened.

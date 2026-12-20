@@ -29,6 +29,16 @@ class HealthConnectActivity : ComponentActivity() {
         else showStatus("Permission not granted. Kadamm keeps counting with your phone's step sensor, and you can connect later.")
     }
 
+    /** Android asks for each workout's route separately (extra "route": the workout's id, "session": Kadamm's). */
+    private val routeLauncher = registerForActivityResult(androidx.health.connect.client.contracts.ExerciseRouteRequestContract()) { route ->
+        val id = intent.getLongExtra("session", 0)
+        if (route != null && route.route.isNotEmpty()) {
+            val s = Sessions.find(this, id); if (s != null) Snapshot.patchSessions(this, mapOf(id to org.json.JSONObject().put("route", HealthConnectSource.route(route, s.optLong("startTimeMs"), "Run" == s.optString("type")).toString()).put("askRoute", false)))
+            setResult(RESULT_OK)
+        }
+        finish()
+    }
+
     private fun dp(value: Float) = (value * resources.displayMetrics.density + .5f).toInt()
 
     private fun action(label: String, primary: Boolean, onClick: () -> Unit) = TextView(this).apply {
@@ -53,6 +63,7 @@ class HealthConnectActivity : ComponentActivity() {
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(theme.background))
         window.statusBarColor = theme.background
         window.navigationBarColor = theme.background
+        intent.getStringExtra("route")?.let { if (savedInstanceState == null) routeLauncher.launch(it); return }
         window.decorView.systemUiVisibility =
             if (theme.dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
 
@@ -93,7 +104,7 @@ class HealthConnectActivity : ComponentActivity() {
         })
         // The health apps on this phone, so you can switch on their sharing to Health Connect.
         val apps = listOf(
-            "com.huami.watch.hmwatchmanager" to "Zepp", "com.sec.android.app.shealth" to "Samsung Health", "com.fitbit.FitbitMobile" to "Fitbit",
+            "com.huami.watch.hmwatchmanager" to "Zepp", "com.vivo.exhealth" to "Vivo Health", "com.vivo.health" to "Vivo Health", "com.sec.android.app.shealth" to "Samsung Health", "com.fitbit.FitbitMobile" to "Fitbit",
             "com.garmin.android.apps.connectmobile" to "Garmin Connect", "com.google.android.apps.fitness" to "Google Fit", "com.mi.health" to "Mi Fitness",
             "com.xiaomi.wearable" to "Mi Fitness", "com.huawei.health" to "Huawei Health", "com.ouraring.oura" to "Oura", "com.withings.wiscale2" to "Withings",
             "fi.polar.polarflow" to "Polar Flow", "com.oplus.healthservice" to "OPPO Health", "com.heytap.health" to "HeyTap Health"
@@ -162,11 +173,11 @@ class HealthConnectActivity : ComponentActivity() {
 
     private fun syncSteps() {
         val hc = client ?: return
-        showStatus("Syncing today's step records…")
+        showStatus("Bringing in your health data…")
         lifecycleScope.launch {
             try {
-                statusText.text = HealthSync.sync(applicationContext, hc)
-                try { WatchHealth.read(applicationContext, hc, hc.permissionController.getGrantedPermissions()) } catch (_: Exception) { }
+                SyncManager.request(applicationContext).await()
+                statusText.text = getSharedPreferences("kadamm_health", MODE_PRIVATE).getString("healthStatus", "")
                 setResult(RESULT_OK)
             } catch (error: Exception) {
                 showStatus("Sync failed. Check Health Connect permissions and try again. ${error.message ?: ""}")

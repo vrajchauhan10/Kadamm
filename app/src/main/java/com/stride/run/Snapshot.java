@@ -42,7 +42,7 @@ final class Snapshot {
     private static final Map<String,List<String>> ONLY=new HashMap<>();
     static{
         ONLY.put(DaySteps.PREFS,Arrays.asList("days","hours","vehRemoved","vehRemovedHours","sits2"));
-        ONLY.put("kadamm_health",Arrays.asList("healthDays","minuteDays","watchDays","watchFloors","bpManual","restoredDays","vitalsArchive"));
+        ONLY.put("kadamm_health",Arrays.asList("healthDays","minuteDays","watchDays","watchFloors","bpManual","restoredDays","vitalsArchive","healthMetres","healthKcalDays"));
     }
     private static final Set<String> PHONE_ONLY=new HashSet<>(Arrays.asList("stepPermAsked","stepPermDenied","locAsked","notifyAsked","batteryAsked","accessHiddenUntil","introAt",
         "problemAt","problemSeen","importedAt","importedDays","sessionsSent","summarySent","weeklySent","inactiveNudgeAt","apiSince"));
@@ -83,6 +83,12 @@ final class Snapshot {
             for(int i=0;i<edited.length();i++){JSONObject o=edited.optJSONObject(i);if(o==null)continue;long id=o.optLong("id");if(have.contains(id))put.put(id,o);else if(addNew&&added.add(id))put.put(id,o);}
             if(!added.isEmpty())undeleted(c,"sessions",added);Sessions.change(put.values(),java.util.Collections.emptySet());
         }
+    }
+    /** Sets only these fields of these sessions, on the copy saved now: a rename made while a sync was reading stays. */
+    static void patchSessions(Context c,Map<Long,JSONObject> fields)throws Exception{
+        synchronized(HISTORY){List<JSONObject> put=new java.util.ArrayList<>();
+            for(Map.Entry<Long,JSONObject> e:fields.entrySet()){JSONObject s=Sessions.copy(c,e.getKey());if(s==null)continue;for(Iterator<String> i=e.getValue().keys();i.hasNext();){String k=i.next();s.put(k,e.getValue().get(k));}put.add(s);}
+            Sessions.change(put,java.util.Collections.emptySet());}
     }
     // ---- Writing ----
     private static final String HERE="@@KADAMM-SESSIONS@@";
@@ -242,7 +248,7 @@ final class Snapshot {
     }
     private static void joinHealth(Context c,JSONObject in,JSONObject totals,JSONObject dead,boolean other)throws Exception{
         SharedPreferences h=p(c,"kadamm_health");SharedPreferences.Editor e=h.edit();String today=DaySteps.todayKey();
-        for(String k:new String[]{"healthDays","watchDays","watchFloors","restoredDays"}){JSONObject mine=obj(h.getString(k,"{}")),a=in==null?new JSONObject():obj(text(in,k));
+        for(String k:new String[]{"healthDays","watchDays","watchFloors","restoredDays","healthMetres","healthKcalDays"}){JSONObject mine=obj(h.getString(k,"{}")),a=in==null?new JSONObject():obj(text(in,k));
             // Another phone's totals for finished days. Health Connect on this phone may know less, and rewrites healthDays.
             if(k.equals("restoredDays")&&other&&totals!=null)for(Iterator<String> i=totals.keys();i.hasNext();){String d=i.next();if(d.compareTo(today)<0)a.put(d,Math.max(a.optLong(d),totals.optLong(d)));}
             for(Iterator<String> i=a.keys();i.hasNext();){String d=i.next();if(a.optLong(d)>mine.optLong(d,-1))mine.put(d,a.optLong(d));}
