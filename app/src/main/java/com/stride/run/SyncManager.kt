@@ -86,10 +86,10 @@ class SyncEngine(context: Context, private val store: HealthStore, private val s
                 states[src.name] = SourceState(states[src.name]?.lastSuccess ?: 0, failed[src.name], b.until)
             }
         }
-        // Settings that change how days are merged: the recent ones are worked out again.
+        // Settings that change how days are merged (the leading number: the rules themselves): the recent ones are worked out again.
         val hcSteps = DaySteps.hcSteps(app); val heart = settings.getBoolean("hcHeart", true); val chosen = settings.getString("sourceOrder", "") ?: ""; val order = order(chosen)
         val trips = if (VehicleSteps.enabled(app)) VehicleSteps.recompute(app).filter { !it.ignored }.map { longArrayOf(it.start, it.end) } else emptyList()
-        val sign = "$chosen|$hcSteps|${VehicleSteps.enabled(app)}|$heart"; if (prefs.getString("mergeSign", sign) != sign) dao.dirty((0L..35L).map { DirtyRow(today.minusDays(it).toString()) })
+        val sign = "2|$chosen|$hcSteps|${VehicleSteps.enabled(app)}|$heart"; if (prefs.getString("mergeSign", sign) != sign) dao.dirty((0L..35L).map { DirtyRow(today.minusDays(it).toString()) })
         prefs.edit().putString("mergeSign", sign).apply(); dao.dirty(listOf(DirtyRow(today.toString())))
         if (zones[today.toString()] != zone) { zones[today.toString()] = zone; dao.put(DayRow(today.toString(), zone.id)) }   // also after landing in another time zone
         val due = dao.dirtyDays().filter { it <= today.toString() }; val patches = HashMap<Long, JSONObject>(); val oldest = today.minusDays(31).toString()

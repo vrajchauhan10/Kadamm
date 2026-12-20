@@ -51,6 +51,8 @@ class HealthView(private val context: Context, private val store: HealthStore, p
             // Some apps relaying through Google Fit send times ahead of the clock: not real yet.
             rows = rows.filter { it.start <= now + 600000L && (m != Metric.SLEEP || it.end <= now + 600000L) }
             if (m == Metric.STEPS) { val apps = rows.filter { it.pkg != SourceOrder.PHONE }; d.apps = HealthMerge.sum(apps, from, to, order, now); if (!hcSteps) rows = rows - apps.toSet() }
+            // Health Connect steps are off, usually because a phone app counts rides: its distance and calories come from the same count. A watch's stay.
+            if (!hcSteps && (m == Metric.DISTANCE || m == Metric.ACTIVE_KCAL || m == Metric.TOTAL_KCAL)) rows = rows.filter { SourceOrder.tier(it.pkg) == 1 || it.device == 1 }
             if (rows.isEmpty()) continue
             when (m.dedup) {
                 Dedup.SLOT -> if (m.agg == Agg.SUM) {

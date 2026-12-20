@@ -8,6 +8,7 @@ New sync. Every reading is stored on the phone and every screen shows the same f
 - **Pull down to sync** on Home, History, Health, Body and Data sources, and Home shows which source the last sync was from.
 - A failed sync now says so, keeps what it had, and tries again by itself.
 - Also reads blood glucose, body fat, height, water, food, resting energy, elevation, speed and power when an app shares them.
+- With steps from other apps turned off, their distance and calories are left out too; a watch's are still used.
 - A deleted imported workout no longer comes back.
 
 ## 11.4.0 (versionCode 85)

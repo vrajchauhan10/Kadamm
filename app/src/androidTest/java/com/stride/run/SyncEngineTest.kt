@@ -82,6 +82,11 @@ class SyncEngineTest {
         allSources(); sync(); c.getSharedPreferences("kadamm_settings", Context.MODE_PRIVATE).edit().putString("sourceOrder", SourceOrder.PHONE + "," + SourceOrder.ZEPP).commit(); sync()
         assertEquals(12 * 90L + 4 * 100L + 4 * 80L, total())   // phone 9–12, watch 8–9, Vivo 12–13
     }
+    @Test fun otherAppsStepsOffLeavesOutTheirDistanceButNotAWatchs() {
+        c.getSharedPreferences("kadamm_settings", Context.MODE_PRIVATE).edit().putBoolean("hcSteps", false).commit(); allSources()
+        hc.put(HealthRecord(Metric.DISTANCE, SourceOrder.VIVO, "dv", at(12), at(12, 15), 900.0)); hc.put(HealthRecord(Metric.DISTANCE, SourceOrder.ZEPP, "dz", at(8), at(8, 15), 500.0)); sync()
+        assertEquals(12 * 90L, total()); assertEquals(500L, JSONObject(prefs().getString("healthMetres", "{}")!!).optLong(day.toString()))
+    }
     @Test fun sameSyncTwiceChangesNothing() { allSources(); sync(); val before = prefs().getString("healthDays", ""); assertEquals(1, sync().changedDays); assertEquals(before, prefs().getString("healthDays", "")) }
     @Test fun lateBackdatedRecordsUpdateTheirDay() {
         allSources(); sync(); walk(hc, SourceOrder.ZEPP, 18, 19, 200); val r = sync()
