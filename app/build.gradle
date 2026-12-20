@@ -1,4 +1,4 @@
-plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
+plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android'; id 'com.google.devtools.ksp' }
 
 def appVersion = new Properties()
 file('../version.properties').withInputStream { appVersion.load(it) }
@@ -12,6 +12,7 @@ android {
         targetSdk 35
         versionCode appVersion.getProperty('versionCode').toInteger()
         versionName appVersion.getProperty('versionName')
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         // -Pstress: a second app beside the real one ("Kadamm TEST", tests/stress.sh), to try very long histories safely.
         if (project.hasProperty('stress')) applicationIdSuffix '.stress'
         manifestPlaceholders = [appLabel: project.hasProperty('stress') ? 'Kadamm TEST' : 'Kadamm',
@@ -26,9 +27,22 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = '17' }
+    sourceSets { androidTest.assets.srcDirs += files("$projectDir/schemas") }
 }
 
+// The database's shape per version, so a migration can be tested against the real older one.
+ksp { arg('room.schemaLocation', "$projectDir/schemas") }
+
 dependencies {
+    implementation 'androidx.room:room-runtime:2.6.1'
+    implementation 'androidx.room:room-ktx:2.6.1'
+    ksp 'androidx.room:room-compiler:2.6.1'
+    implementation 'androidx.work:work-runtime-ktx:2.9.1'
+    testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation 'androidx.room:room-testing:2.6.1'
+    androidTestImplementation 'androidx.work:work-testing:2.9.1'
     implementation 'androidx.health.connect:connect-client:1.1.0-alpha12'
     implementation 'androidx.activity:activity-ktx:1.9.3'
     implementation 'com.google.android.gms:play-services-location:21.3.0'
