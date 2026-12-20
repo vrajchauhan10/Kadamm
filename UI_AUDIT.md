@@ -30,15 +30,15 @@ Screenshots are in `tests/screens/` (not in git, as they show personal data).
 
 | Screen | What's there | Problems | Screenshot |
 |---|---|---|---|
-| Home | Header, goal capsule, up to 14 sections, map, start box | Very long; three equal goals compete with the step count; distance is violet; sections share one look | `v12_home`, `v12_home2`, `v12_glance` |
+| Home | Header, goal capsule, 11 optional sections, map, start box | Very long; three equal goals compete with the step count; distance is violet; sections share one look | `v12_home`, `v12_home2`, `v12_glance` |
 | History | Month arrows, 3 tiles, line chart, calendar, sessions | Closest to the target already; days without data are drawn as 0 on the line | `v12_history` |
-| Menu | Profile, today, 18 rows in 6 groups, theme buttons, Start | Rows open with a tap on any part; three overlapping entries (Step sources, Data sources, Connect your watch); same icon for Data sources and Storage | `v12_drawer` |
+| Menu | Profile, today, 20 rows in 5 groups, theme buttons, Start | Rows already open with a tap on any part, but the KADAMM heading does nothing; three overlapping entries (Step sources, Data sources, Connect your watch); same icon for Data sources and Storage | `v12_drawer` |
 | Step sources | Sensor, Health Connect, switches, buttons | Stock switches; overlaps with Data sources | `v12_steps1` |
 | Data sources | Status cards, order, guide, log | Dense text; ↑/↓ buttons | `v12_sources1` to `4`, `v12_order` |
 | Profile, Goals, Notifications, Permissions, Auto, Storage, Import | Settings as cards of text, switches and buttons | No common settings row; units can't be chosen | no screenshot |
 | Map, live session, session detail | OpenStreetMap drawn by `RouteView`, panel at the bottom | Panel is opaque; map tiles have their own colours | no screenshot |
 | Health Connect permission screen | Own activity, coloured in code | Styled, but not from the shared components. No cause for the reported black screen was found in code | no screenshot |
-| Body, Labs, Trainer, Reports, Wraps, Achievements, Routes, Places | Charts and cards | Nine chart styles across the app | no screenshot |
+| Body, Labs, Trainer, Reports, Wraps, Achievements, Routes, Places | Charts and cards | Nine separately written chart views across the app | no screenshot |
 | Widgets and notifications | `RemoteViews` layouts | Android doesn't allow live blur, Compose or custom drawing there: only a tinted imitation | no screenshot |
 
 ### Nav, pills and chips
