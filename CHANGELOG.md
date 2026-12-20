@@ -6,8 +6,11 @@ Glass redesign in Jetpack Compose.
 - A moving background behind every page, and a floating glass dock whose pill slides between Home, History and Profile. The pages themselves have the new colours, font and glass cards; their new layouts follow.
 - Glass side menu with every row clickable, also the KADAMM heading.
 - Confirmations, warnings, lists, date and time pickers and bottom sheets are glass over a blurred page. A button that deletes or discards is red.
-- Syncing shows: a circle fills as you pull down, spins until the sync has ended, then says how it went.
+- Syncing shows: a circle drops in from the top with a bounce, fills as you pull and spins until the sync has ended. Then it gets its tick and its line writes "Updated".
 - New sign-in pages on the same background.
+- New Home: steps in one big ring, the week as small rings, calories and distance, and today's goals, with your own sections below. The arrow after the week opens the new Week page, a chart with arrows to earlier weeks.
+- New Sleep page (menu, Home's Sleep tile and Body): a score in a ring, arrows and a calendar for other nights, one tip you can vote on, the stages through the night (touch to read a moment), what made the score, seven nights, and tonight's need. The score uses only what was measured: without stages or enough nights, those parts are left out.
+- Sleep times can be added for any night, not only the last one.
 - Older phones: fixed crashes when recording on Android 8 to 11, at start-up tasks on Android 8, and when making a replay video on Android 8 and 9.
 
 ## 12.0.0 (versionCode 86)

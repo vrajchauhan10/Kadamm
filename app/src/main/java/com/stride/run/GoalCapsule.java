@@ -1,6 +1,5 @@
 package com.stride.run;
 
-import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -11,8 +10,6 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
-import android.view.View;
-import android.view.animation.LinearInterpolator;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -24,7 +21,7 @@ import java.util.Locale;
  * the bottom (teal, worth up to 60 %), brisk minutes the middle (coral, up to 25 %) and distance the top (indigo,
  * up to 15 %). Each layer stops growing at its own goal, so 100 % means all three are met: a perfect day, with
  * bubbles. Layer surfaces are waves with their own rhythm, so the colours meet in curves rather than lines.
- * Used by the Home card (animated) and the home-screen widget (a still frame).
+ * Used by the home-screen widget.
  */
 final class GoalCapsule {
     static final int[] COLORS={Color.rgb(34,211,238),Color.rgb(251,113,133),Color.rgb(52,211,153)};
@@ -98,31 +95,5 @@ final class GoalCapsule {
     static Bitmap bitmap(Context c,Day d,int wDp,int hDp){
         float dp=c.getResources().getDisplayMetrics().density;Bitmap b=Bitmap.createBitmap((int)(wDp*dp),(int)(hDp*dp),Bitmap.Config.ARGB_8888);
         draw(new Canvas(b),b.getWidth(),b.getHeight(),d.share,1.2f,true,dp);return b;
-    }
-
-    /**
-     * The animated capsule: the waves roll for a few seconds when it appears or a value changes, then settle, so
-     * the screen can go idle (better for battery, and for screen readers that wait for stillness).
-     */
-    static final class CapsuleView extends View {
-        private final boolean dark;private final double[] shown=new double[3],target=new double[3];private float phase;private ValueAnimator drift,level;
-        CapsuleView(Context c,boolean dark){super(c);this.dark=dark;setContentDescription("Daily goals capsule");}
-        void set(Day d){
-            double[] from=shown.clone();System.arraycopy(d.share,0,target,0,3);boolean same=true;for(int i=0;i<3;i++)if(Math.abs(target[i]-shown[i])>.05)same=false;if(same)return;
-            if(isAttachedToWindow())startDrift();
-            if(level!=null)level.cancel();level=ValueAnimator.ofFloat(0,1);level.setDuration(1100);level.setInterpolator(new android.view.animation.DecelerateInterpolator(2f));
-            level.addUpdateListener(a->{float f=(float)a.getAnimatedValue();for(int i=0;i<3;i++)shown[i]=from[i]+(target[i]-from[i])*f;invalidate();});level.start();
-        }
-        @Override protected void onAttachedToWindow(){super.onAttachedToWindow();startDrift();}
-        @Override protected void onDetachedFromWindow(){if(drift!=null)drift.cancel();if(level!=null)level.cancel();super.onDetachedFromWindow();}
-        @Override public void onVisibilityAggregated(boolean visible){super.onVisibilityAggregated(visible);if(visible)startDrift();else if(drift!=null)drift.pause();}
-        private void startDrift(){
-            float scale=1f;try{scale=android.provider.Settings.Global.getFloat(getContext().getContentResolver(),"animator_duration_scale",1f);}catch(Exception ignored){}
-            if(scale<=0)return;if(drift!=null){if(drift.isPaused())drift.resume();return;}
-            float from=phase;drift=ValueAnimator.ofFloat(from,from+(float)(Math.PI*2)*.85f);drift.setDuration(8000);drift.setInterpolator(new android.view.animation.DecelerateInterpolator(1.4f));
-            drift.addListener(new android.animation.AnimatorListenerAdapter(){@Override public void onAnimationEnd(android.animation.Animator a){drift=null;}});
-            long[] drawn={0};drift.addUpdateListener(a->{phase=(float)a.getAnimatedValue();long now=android.os.SystemClock.uptimeMillis();if(now-drawn[0]>=30){drawn[0]=now;invalidate();}});drift.start();
-        }
-        @Override protected void onDraw(Canvas c){GoalCapsule.draw(c,getWidth(),getHeight(),shown,phase,dark,getResources().getDisplayMetrics().density);}
     }
 }

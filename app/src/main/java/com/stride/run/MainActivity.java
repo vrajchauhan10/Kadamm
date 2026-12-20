@@ -10,9 +10,24 @@ import android.graphics.Color;
 import com.stride.run.glass.GlassDrawable;
 import com.stride.run.glass.GlassPopup;
 import com.stride.run.glass.GlassShell;
+import com.stride.run.glass.HomeActions;
+import com.stride.run.glass.HomeNow;
+import com.stride.run.glass.HomeStat;
+import com.stride.run.glass.HomeTop;
+import com.stride.run.glass.ScoreLine;
+import com.stride.run.glass.SleepActions;
+import com.stride.run.glass.SleepDay;
+import com.stride.run.glass.SleepNight;
+import com.stride.run.glass.SleepPage;
+import com.stride.run.glass.Stage;
+import com.stride.run.glass.StageSpan;
 import com.stride.run.glass.SyncLook;
 import com.stride.run.glass.Tone;
 import com.stride.run.glass.ViewColors;
+import com.stride.run.glass.WeekActions;
+import com.stride.run.glass.WeekData;
+import com.stride.run.glass.WeekDay;
+import com.stride.run.glass.WeekPage;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.ColorDrawable;
@@ -53,8 +68,8 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private static final int PERMISSIONS=100;
     private static final String APP_VERSION="13.0.0";private int dailyGoal(){return getSharedPreferences("kadamm_settings",MODE_PRIVATE).getInt("stepGoal",10000);}
     private int bg,panel,raised,lime,violet,accentOn,ink,muted,line,focus,positive,warning,critical; private boolean darkTheme=true;
-    private SharedPreferences prefs; private FrameLayout root; private FrameLayout shell; private LinearLayout content,drawer;  private ScrollView scroller; private TextView timer,distance,pace,steps,status,start,todayCount,todayDistance,dailyStepValue,dailyGoalMessage,accuracyLabel,activityModeLabel,todayActiveTime,todayWalkDistance,todayRunDistance,todayCaloriesValue;private ProgressBar dailyGoalProgress,dailyDistanceProgress; private TextView dailyDistanceValue;private View dailyGoalCard; private RouteView route; private Handler handler=new Handler(Looper.getMainLooper()); private String page="Today",activityType="Walk",activityRange="7D"; private Calendar shownMonth=Calendar.getInstance(),selectedDate=Calendar.getInstance(); private JSONObject lastSession; private float gestureDownX,gestureDownY;private long gestureDownAt;
-    private static final int STEP_PERMISSION=101;private ProgressRingView ring;private TextView heroPercent,heroRemaining,heroDistance,heroSource,heroStart,heroNote;private View trackCard;private LinearLayout trackStats,trackEnd;private TextView heroSessions;private TextView liveSpeed,liveElev,liveKcal;private Map<String,Long> dayTotals;private double idleLat,idleLon;private float idleAcc;private boolean hasIdle,stepListening,stepSetupShown,resumed,syncing;private long lastHealthRefresh;
+    private SharedPreferences prefs; private FrameLayout root; private FrameLayout shell; private LinearLayout content,drawer;  private ScrollView scroller; private TextView timer,distance,pace,steps,status,start,accuracyLabel,activityModeLabel;private RouteView route; private Handler handler=new Handler(Looper.getMainLooper()); private String page="Today",activityType="Walk",activityRange="7D"; private Calendar shownMonth=Calendar.getInstance(),selectedDate=Calendar.getInstance(); private JSONObject lastSession; private float gestureDownX,gestureDownY;private long gestureDownAt;
+    private static final int STEP_PERMISSION=101;private LinearLayout trackBox,trackStats,trackEnd;private TextView liveSpeed,liveElev,liveKcal;private Map<String,Long> dayTotals;private double idleLat,idleLon;private float idleAcc;private boolean hasIdle,stepListening,stepSetupShown,resumed,syncing;private long lastHealthRefresh;
     private final SensorEventListener stepListener=new SensorEventListener(){@Override public void onSensorChanged(SensorEvent e){DaySteps.ingest(MainActivity.this,e.values[0]);}@Override public void onAccuracyChanged(Sensor sensor,int accuracy){}};
     private final Runnable refresh=()->{updateLive();handler.postDelayed(this.refresh,1000);};
     @Override public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("stride_state",MODE_PRIVATE);if((getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)android.os.StrictMode.setThreadPolicy(new android.os.StrictMode.ThreadPolicy.Builder().detectNetwork().detectCustomSlowCalls().penaltyLog().build());RecorderService.recover(this);applyTheme();buildShell();if(getIntent()!=null&&getIntent().getStringExtra("page")!=null)page=pageFrom(getIntent());handleDayIntent(getIntent());if(getIntent()!=null&&getIntent().getBooleanExtra("startWalk",false)&&!prefs.getBoolean("active",false)&&LocalAccount.loggedIn(this)){activityType="Walk";root.post(this::onRecord);}AutoTrack.sync(this);VehicleSteps.importLedger(this);renderPage();handler.post(refresh);if(!LocalAccount.loggedIn(this)&&!LocalAccount.guest(this))showAuth(LocalAccount.exists(this));else{SharedPreferences ip=getSharedPreferences("kadamm_settings",MODE_PRIVATE);long now0=System.currentTimeMillis();
@@ -115,7 +130,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         return super.dispatchTouchEvent(ev);
     }
     // ---- Pull down to sync ----
-    private static final java.util.List<String> PULL_PAGES=java.util.Arrays.asList("Today","History","Health","Body","Sources");
+    private static final java.util.List<String> PULL_PAGES=java.util.Arrays.asList("Today","History","Health","Body","Sources","Sleep");
     private boolean pullReady,pulling;
     /** At the top of a page with synced figures, dragging down syncs. Returns true while it has the gesture. */
     private boolean pullToSync(MotionEvent ev,int a,float dx,float dy){
@@ -128,23 +143,24 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         if(!pulling)return false;boolean far=dy>dp(110);
         if(a==MotionEvent.ACTION_MOVE){glass.pull(dy/dp(90),far);return true;}
         pulling=false;pullReady=false;if(a!=MotionEvent.ACTION_UP||!far){hidePull();return true;}
-        syncAsked();DaySteps.sample(this,()->HealthSync.refresh(this,()->{syncEnded();if(resumed&&"Sources".equals(page))renderPageNow();}));
+        syncAsked();DaySteps.sample(this,()->HealthSync.refresh(this,()->{syncEnded();if(resumed&&("Sources".equals(page)||"Sleep".equals(page)))renderPageNow();}));
         return true;
     }
     private void hidePull(){if(!pulling)glass.setSync(SyncLook.Hidden);}
     /** The capsule at the top shows every sync while the app is open; one you asked for also says how it ended. */
+    /** A sync you pulled for, or the one on opening the app, writes "Updated"; those every two minutes just leave. */
     private boolean syncWanted;private long syncShownAt;
     private void syncAsked(){syncWanted=true;syncShownAt=android.os.SystemClock.uptimeMillis();glass.setSync(SyncLook.Running);handler.removeCallbacks(syncCheck);handler.postDelayed(syncCheck,6000);}
     /** The circle never outlives the work, whichever way that ended. */
     private final Runnable syncCheck=new Runnable(){public void run(){if(glass.getSync()!=SyncLook.Running)return;if(!SyncManager.running())syncEnded();handler.postDelayed(this,2000);}};
-    private void syncStarted(){if(glass.getSync()==SyncLook.Running)return;syncWanted=false;handler.postDelayed(()->{if(SyncManager.running()&&resumed&&!pulling&&glass.getSync()!=SyncLook.Running){syncShownAt=android.os.SystemClock.uptimeMillis();glass.setSync(SyncLook.Running);}},300);}
+    private void syncStarted(){if(glass.getSync()==SyncLook.Running)return;handler.postDelayed(()->{if(SyncManager.running()&&resumed&&!pulling&&glass.getSync()!=SyncLook.Running){syncShownAt=android.os.SystemClock.uptimeMillis();glass.setSync(SyncLook.Running);}},300);}
     private void syncEnded(){
         if(glass.getSync()!=SyncLook.Running)return;
         // Long enough to be seen, even when there was little to read.
         handler.postDelayed(()->{
             if(SyncManager.running()||glass.getSync()!=SyncLook.Running)return;boolean failed=getSharedPreferences("kadamm_health",MODE_PRIVATE).getString("syncError",null)!=null;
-            SyncLook end=failed?SyncLook.Failed:SyncLook.Done;if(!syncWanted&&!failed){glass.setSync(SyncLook.Hidden);return;}
-            glass.setSync(end);handler.postDelayed(()->{if(glass.getSync()==end)glass.setSync(SyncLook.Hidden);},1400);
+            if(!syncWanted&&!failed){glass.setSync(SyncLook.Hidden);return;}SyncLook end=failed?SyncLook.Failed:SyncLook.Done;
+            glass.setSync(end);handler.postDelayed(()->{if(glass.getSync()==end)glass.setSync(SyncLook.Hidden);},failed?3000:1900);
         },Math.max(0,700-(android.os.SystemClock.uptimeMillis()-syncShownAt)));
     }
     // ---- Goal celebration ----
@@ -170,7 +186,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         Button share=button("Share",raised,ink),ok=button("Keep going",positive,accentOn);ok.setTextSize(15);share.setTextSize(15);
         btns.addView(share,new LinearLayout.LayoutParams(0,-1,1));LinearLayout.LayoutParams okp=new LinearLayout.LayoutParams(0,-1,1);okp.leftMargin=dp(10);btns.addView(ok,okp);
         Runnable close=()->{FrameLayout l=celebrateLayer;celebrateLayer=null;if(l!=null)l.animate().alpha(0f).setDuration(200).withEndAction(()->root.removeView(l)).start();};
-        ok.setOnClickListener(v->close.run());celebrateLayer.setOnClickListener(v->close.run());share.setOnClickListener(v->{close.run();if(heroShare!=null&&heroShare.isAttachedToWindow())heroShare.postDelayed(heroShare::performClick,350);else shareSheet("Share your goal",todayShareText(),null,null);});
+        ok.setOnClickListener(v->close.run());celebrateLayer.setOnClickListener(v->close.run());share.setOnClickListener(v->{close.run();if(home!=null&&home.getHero().isAttachedToWindow())home.getHero().postDelayed(this::shareToday,350);else shareSheet("Share your goal",todayShareText(),null,null);});
         ConfettiView shower=ConfettiView.shower(this);celebrateLayer.addView(shower,new FrameLayout.LayoutParams(-1,-1));
         celebrateLayer.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
         if(reducedMotion()){shower.setVisibility(View.GONE);return;}
@@ -268,7 +284,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         drawerSection("TRACK");
         drawerAction("Today","◷","Today",null);drawerAction("History","▦","History",sessions.length()+(sessions.length()==1?" session":" sessions"));int nr=Insights.routes(this).length();drawerAction("Routes","↗","Routes",nr==0?null:nr+(nr==1?" route":" routes"));drawerAction("Places","place","Places",null);
         drawerSection("HEALTH");
-        drawerAction("Body","♥","Body",watchData()?"Watch":"Phone");{int nrep=HealthReports.all(this).size();drawerAction("Lab results","♥","Labs",nrep==0?"Add":nrep+(nrep==1?" test":" tests"));}drawerAction("Kadamm Trainer","bolt","Trainer",null);
+        drawerAction("Body","♥","Body",watchData()?"Watch":"Phone");drawerAction("Sleep","sleep","Sleep",null);{int nrep=HealthReports.all(this).size();drawerAction("Lab results","♥","Labs",nrep==0?"Add":nrep+(nrep==1?" test":" tests"));}drawerAction("Kadamm Trainer","bolt","Trainer",null);
         drawerSection("PROGRESS");
         drawerAction("Reports","≈","Reports",null);drawerAction("Wraps","share","Wraps",null);int earned=0;for(Progress.Badge bd:Progress.badges(SessionMetrics.ready()?this:null,history(),DaySteps.allDayTotals(this),dailyGoal()))if(bd.earned())earned++;drawerAction("Achievements","★","Achievements",earned+" badges");drawerAction("Goals & targets","◎","Goals",String.format(Locale.US,"%,d steps",goal));
         drawerSection("DATA & DEVICES");
@@ -370,23 +386,24 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         goingBack=false;
     }
     private void goBack(){String to=backStack.isEmpty()?("Detail".equals(page)?"History":"Today"):backStack.pop();Integer y=scrollMemory.get(to);restoreScroll=y==null?-1:y;goingBack=true;page=to;closeDrawer();renderPage();}
-    private String backLabel(){String to=backStack.isEmpty()?("Detail".equals(page)?"History":"Today"):backStack.peek();return "DaySummary".equals(to)?"Day summary":"Import".equals(to)?"Import":"Sources".equals(to)?"Data sources":"Detail".equals(to)?"Session":"Auto".equals(to)?"Auto tracking":"Body".equals(to)?"Body":"Labs".equals(to)?"Lab results":"WatchSetup".equals(to)?"Watch":"LabEdit".equals(to)?"Lab result":"Today".equals(to)?"Home":to;}
-    private void renderPageInner(){trackBack();if(!"Sessions".equals(page)&&!"Detail".equals(page)&&!"DaySummary".equals(page))recentDays=7;if(replayAnim!=null){replayAnim.cancel();replayAnim=null;}if(!page.equals(renderedPage)&&scroller!=null)scroller.scrollTo(0,0);renderedPage=page;content.removeAllViews();showDock();if(page.equals("Today"))renderToday();else if(page.equals("History"))renderHistory();else if(page.equals("Profile"))renderProfile();else if(page.equals("Goals"))renderGoals();else if(page.equals("Health"))renderHealth();else if(page.equals("Routes"))renderRoutes();else if(page.equals("Notifications"))renderNotifications();else if(page.equals("Reports"))renderReports();else if(page.equals("Achievements"))renderAchievements();else if(page.equals("Permissions"))renderPermissions();else if(page.equals("Auto"))renderAutoTracking();else if(page.equals("Storage"))renderStorage();else if(page.equals("Places"))renderPlaces();else if(page.equals("Sessions"))renderSessions();else if(page.equals("DaySummary"))renderDaySummary();else if(page.equals("Trainer"))renderTrainer();else if(page.equals("Import"))renderImport();else if(page.equals("Body"))renderBody();else if(page.equals("Labs"))renderLabs();else if(page.equals("WatchSetup"))renderWatchSetup();else if(page.equals("Sources"))renderSources();else if(page.equals("LabEdit"))renderLabEdit();else if(page.equals("Wraps"))renderWraps();else renderDetail(lastSession);if(content.getChildCount()>0)signatureAtEnd();}
+    private String backLabel(){String to=backStack.isEmpty()?("Detail".equals(page)?"History":"Today"):backStack.peek();return "DaySummary".equals(to)?"Day summary":"Import".equals(to)?"Import":"Sources".equals(to)?"Data sources":"Detail".equals(to)?"Session":"Auto".equals(to)?"Auto tracking":"Body".equals(to)?"Body":"Labs".equals(to)?"Lab results":"WatchSetup".equals(to)?"Watch":"LabEdit".equals(to)?"Lab result":"Today".equals(to)?"Home":"Week".equals(to)?"Your week":to;}
+    private void renderPageInner(){trackBack();if(!"Sleep".equals(page))sleepFrom=null;if(!"Sessions".equals(page)&&!"Detail".equals(page)&&!"DaySummary".equals(page))recentDays=7;if(replayAnim!=null){replayAnim.cancel();replayAnim=null;}if(!page.equals(renderedPage)&&scroller!=null)scroller.scrollTo(0,0);renderedPage=page;content.removeAllViews();showDock();if(page.equals("Today"))renderToday();else if(page.equals("History"))renderHistory();else if(page.equals("Profile"))renderProfile();else if(page.equals("Goals"))renderGoals();else if(page.equals("Health"))renderHealth();else if(page.equals("Routes"))renderRoutes();else if(page.equals("Notifications"))renderNotifications();else if(page.equals("Reports"))renderReports();else if(page.equals("Achievements"))renderAchievements();else if(page.equals("Permissions"))renderPermissions();else if(page.equals("Auto"))renderAutoTracking();else if(page.equals("Storage"))renderStorage();else if(page.equals("Places"))renderPlaces();else if(page.equals("Sessions"))renderSessions();else if(page.equals("DaySummary"))renderDaySummary();else if(page.equals("Trainer"))renderTrainer();else if(page.equals("Import"))renderImport();else if(page.equals("Body"))renderBody();else if(page.equals("Labs"))renderLabs();else if(page.equals("WatchSetup"))renderWatchSetup();else if(page.equals("Sources"))renderSources();else if(page.equals("LabEdit"))renderLabEdit();else if(page.equals("Wraps"))renderWraps();else if(page.equals("Week"))renderWeek();else if(page.equals("Sleep"))renderSleep();else renderDetail(lastSession);if(content.getChildCount()>0)signatureAtEnd();}
     private void brand(String eyebrow,String headline,String sub){LinearLayout brand=row();content.addView(brand,lp(-1,48));LinearLayout.LayoutParams bbp=lp(-2,48);bbp.leftMargin=-dp(8);brand.addView(brandButton(),bbp);if(tabIndex(page)<0){brand.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));boolean narrowBack=getResources().getConfiguration().screenWidthDp<400;TextView bk=tx(narrowBack?"‹":"‹  "+backLabel(),narrowBack?20:13,ink,true);bk.setGravity(Gravity.CENTER);bk.setPadding(narrowBack?0:dp(14),0,narrowBack?0:dp(16),narrowBack?dp(2):0);bk.setBackground(rippleOn(raised,18));bk.setContentDescription("Back to "+backLabel());bk.setOnClickListener(v->goBack());brand.addView(bk,narrowBack?lp(40,40):lp(-2,36));}TextView e=tx(eyebrow.toUpperCase(Locale.US),10,muted,true);LinearLayout.LayoutParams ep=lp(-1,25);ep.topMargin=dp(8);content.addView(e,ep);TextView h=tx(headline,29,ink,true);content.addView(h);if(sub!=null){TextView s=tx(sub,13,muted,false);LinearLayout.LayoutParams sp=lp(-1,-2);sp.topMargin=dp(5);sp.bottomMargin=dp(16);content.addView(s,sp);}else content.addView(new View(this),lp(-1,8));}
     private LinearLayout card(){LinearLayout c=col();c.setPadding(dp(16),dp(16),dp(16),dp(16));c.setBackground(panelShape(16));LinearLayout.LayoutParams p=lp(-1,-2);p.topMargin=dp(12);content.addView(c,p);return c;}
+    private GlassDrawable glass(int radius,Tone t){return new GlassDrawable(darkTheme,dp(radius+8),getResources().getDisplayMetrics().density,t);}
+    /** The tone a palette colour belongs to, for code that still passes colours. */
+    private Tone toneOf(int color){for(Tone t:Tone.values())if(ViewColors.metric(darkTheme,t)==color)return t;return color==positive?Tone.Goals:color==warning||color==critical?Tone.Calories:Tone.Steps;}
     /** The glass every card is made of, with a little more rounding than its number says. */
-    private android.graphics.drawable.Drawable panelShape(int radius){return new GlassDrawable(darkTheme,dp(radius+8),getResources().getDisplayMetrics().density,Tone.Steps);}
-    private void renderToday(){JSONArray hist=history();dayTotals=DaySteps.allDayTotals(this);loadIdleLocation();renderHeader();renderProblemCard();renderStepSetup();renderAccessCard(true);homeSection("badges",()->renderBadgeBanner(hist));renderHero(hist);homeSection("body",()->deferBodyToday(hist));homeSection("labs",this::renderHealthReportHome);homeSection("coach",this::renderCoach);homeSection("hourly",this::renderStepsByHour);homeSection("spread",this::renderSpread);homeSection("trainer",()->renderTrainerCard(hist));homeSection("plan",()->renderPlan(hist));homeSection("quality",this::renderMovementQuality);homeSection("sitting",this::renderSittingBreaks);homeSection("tiles",()->renderBento(hist));renderDistanceGoal(hist);
-        LinearLayout mapCard=card();if(!homeShows("route"))mapCard.setVisibility(View.GONE);trackCard=mapCard;LinearLayout head=row();TextView title=tx("Live route",16,ink,true);head.addView(title,new LinearLayout.LayoutParams(0,dp(26),1));status=tx("● READY",10,lime,true);head.addView(status);mapCard.addView(head);FrameLayout mapFrame=new FrameLayout(this);LinearLayout.LayoutParams mfp=lp(-1,190);mfp.topMargin=dp(8);mapCard.addView(mapFrame,mfp);route=new RouteView(this);route.setTheme(bg,raised,lime,darkTheme);route.setContentDescription("Map. Tap to open full screen");route.setOnClickListener(v->openMapView());mapFrame.addView(route,new FrameLayout.LayoutParams(-1,-1));android.widget.ImageView follow=icon(R.drawable.ic_my_location,ink,10);follow.setBackground(rippleOn(raised,12));FrameLayout.LayoutParams flp=new FrameLayout.LayoutParams(dp(42),dp(42),Gravity.RIGHT|Gravity.TOP);flp.setMargins(0,dp(10),dp(10),0);mapFrame.addView(follow,flp);follow.setContentDescription("Follow my location");follow.setOnClickListener(v->{route.setFollowLocation(true);if(prefs.getBoolean("gpsFix",false))route.setCurrentLocation(prefs.getFloat("latitude",0),prefs.getFloat("longitude",0),prefs.getFloat("accuracy",0));else toast("Waiting for a reliable GPS fix");});LinearLayout mapMeta=row();mapCard.addView(mapMeta,lp(-1,26));accuracyLabel=tx("GPS accuracy · waiting for signal",10,muted,false);mapMeta.addView(accuracyLabel,new LinearLayout.LayoutParams(0,dp(26),1));TextView standard=tx("Tap map to explore",10,lime,true);mapMeta.addView(standard);TextView mapHint=tx("© OpenStreetMap contributors · satellite tiles are not available from this map source",9,muted,false);mapCard.addView(mapHint);
-        // Track an activity: four clear choices, one Start button; live numbers only while a session runs.
-        boolean running=prefs.getBoolean("active",false);LinearLayout box=card();
+    private android.graphics.drawable.Drawable panelShape(int radius){return glass(radius,Tone.Steps);}
+    private void renderToday(){JSONArray hist=history();dayTotals=DaySteps.allDayTotals(this);loadIdleLocation();renderHeader();renderProblemCard();renderHero(hist);addGlass(home().getCards());renderAccessCard(true);homeSection("badges",()->renderBadgeBanner(hist));homeSection("tiles",()->renderGlance(hist));homeSection("body",()->deferBodyToday(hist));homeSection("labs",this::renderHealthReportHome);homeSection("coach",this::renderCoach);homeSection("hourly",this::renderStepsByHour);homeSection("spread",this::renderSpread);homeSection("trainer",()->renderTrainerCard(hist));homeSection("plan",()->renderPlan(hist));homeSection("quality",this::renderMovementQuality);homeSection("sitting",this::renderSittingBreaks);
+        LinearLayout mapCard=card();if(!homeShows("route"))mapCard.setVisibility(View.GONE);LinearLayout head=row();TextView title=tx("Live route",16,ink,true);head.addView(title,new LinearLayout.LayoutParams(0,dp(26),1));status=tx("● READY",10,lime,true);head.addView(status);mapCard.addView(head);FrameLayout mapFrame=new FrameLayout(this);LinearLayout.LayoutParams mfp=lp(-1,190);mfp.topMargin=dp(8);mapCard.addView(mapFrame,mfp);route=new RouteView(this);route.setTheme(bg,raised,lime,darkTheme);route.setContentDescription("Map. Tap to open full screen");route.setOnClickListener(v->openMapView());mapFrame.addView(route,new FrameLayout.LayoutParams(-1,-1));android.widget.ImageView follow=icon(R.drawable.ic_my_location,ink,10);follow.setBackground(rippleOn(raised,12));FrameLayout.LayoutParams flp=new FrameLayout.LayoutParams(dp(42),dp(42),Gravity.RIGHT|Gravity.TOP);flp.setMargins(0,dp(10),dp(10),0);mapFrame.addView(follow,flp);follow.setContentDescription("Follow my location");follow.setOnClickListener(v->{route.setFollowLocation(true);if(prefs.getBoolean("gpsFix",false))route.setCurrentLocation(prefs.getFloat("latitude",0),prefs.getFloat("longitude",0),prefs.getFloat("accuracy",0));else toast("Waiting for a reliable GPS fix");});LinearLayout mapMeta=row();mapCard.addView(mapMeta,lp(-1,26));accuracyLabel=tx("GPS accuracy · waiting for signal",10,muted,false);mapMeta.addView(accuracyLabel,new LinearLayout.LayoutParams(0,dp(26),1));TextView standard=tx("Tap map to explore",10,lime,true);mapMeta.addView(standard);TextView mapHint=tx("© OpenStreetMap contributors · satellite tiles are not available from this map source",9,muted,false);mapCard.addView(mapHint);
+        // The session being recorded, with its live numbers. Starting one is the button at the top of Home.
+        boolean running=prefs.getBoolean("active",false);LinearLayout box=card();box.setVisibility(running?View.VISIBLE:View.GONE);trackBox=box;
         LinearLayout th=row();box.addView(th);LinearLayout tt=col();th.addView(tt,new LinearLayout.LayoutParams(0,-2,1));
         tt.addView(tx(running?"Session in progress":"Start an activity",17,ink,true));
         activityModeLabel=tx(running?"Detected automatically · tap to correct":"Outdoor or indoor · walk or run detected",11,muted,false);tt.addView(activityModeLabel);
         if(running){LinearLayout g1=row();LinearLayout.LayoutParams g1p=lp(-1,-2);g1p.topMargin=dp(12);box.addView(g1,g1p);
             activityChoice(g1,"Walking","Correct the type",R.drawable.ic_walk,prefs.getString("activityMode","outdoor"),"Walk");activityChoice(g1,"Running","Correct the type",R.drawable.ic_run,prefs.getString("activityMode","outdoor"),"Run");}
-        else{LinearLayout how=row();how.setPadding(dp(12),dp(10),dp(12),dp(10));how.setBackground(shape(blend(panel,lime,darkTheme?.12f:.07f),14));LinearLayout.LayoutParams hwp=lp(-1,-2);hwp.topMargin=dp(12);box.addView(how,hwp);
-            android.widget.ImageView hi=icon(R.drawable.ic_bolt,lime,4);how.addView(hi,lp(24,24));TextView ht=tx("Pick outdoor or indoor when you start. Kadamm tells walking from running by itself and colours the route to match.",11,ink,false);LinearLayout.LayoutParams htp2=new LinearLayout.LayoutParams(0,-2,1);htp2.leftMargin=dp(10);how.addView(ht,htp2);}
         TextView autoRow=tx((AutoTrack.enabled(this)?"●  Auto-record walks is on":"○  Auto-record walks and runs")+"  ›",12,AutoTrack.enabled(this)?positive:lime,true);autoRow.setGravity(Gravity.CENTER_VERTICAL);autoRow.setFocusable(true);autoRow.setBackground(rippleOn(Color.TRANSPARENT,10));LinearLayout.LayoutParams arp=lp(-1,40);arp.topMargin=dp(6);box.addView(autoRow,arp);autoRow.setOnClickListener(v->navigate("Auto"));
         trackStats=col();LinearLayout.LayoutParams tsp=lp(-1,-2);tsp.topMargin=dp(12);box.addView(trackStats,tsp);trackStats.setVisibility(running?View.VISIBLE:View.GONE);
         timer=tx("00:00",38,ink,false);timer.setTypeface(Typeface.create("monospace",0));trackStats.addView(timer,lp(-1,55));trackStats.addView(tx("ELAPSED TIME",10,muted,true));
@@ -417,19 +434,11 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     }
     private void renderActivityInsights(JSONArray all){LinearLayout c=card();LinearLayout hd=row();hd.addView(tx("Activity overview",16,ink,true),new LinearLayout.LayoutParams(0,dp(28),1));c.addView(hd);c.addView(tx("Completed sessions · local workout data",11,muted,false));LinearLayout ranges=row();LinearLayout.LayoutParams rlp=lp(-1,38);rlp.topMargin=dp(10);c.addView(ranges,rlp);for(String range:new String[]{"7D","30D","12M","ALL"}){boolean selected=range.equals(activityRange);Button b=button(range,selected?lime:raised,selected?accentOn:ink);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-1,1);if(ranges.getChildCount()>0)bp.leftMargin=dp(5);ranges.addView(b,bp);b.setOnClickListener(v->{activityRange=range;renderPage();});}
         JSONArray visible=sessionsInRange(all,activityRange);double km=distanceAll(visible);long duration=0,totalSteps=0;for(int i=0;i<visible.length();i++){JSONObject o=visible.optJSONObject(i);if(o!=null){duration+=o.optLong("durationMs");if(o.optBoolean("stepsAvailable",false))totalSteps+=o.optInt("steps");}}LinearLayout row1=row();LinearLayout.LayoutParams st=lp(-1,58);st.topMargin=dp(15);c.addView(row1,st);summaryValue(row1,"SESSIONS",String.valueOf(visible.length()));summaryValue(row1,"DISTANCE",String.format(Locale.US,"%.2f km",km));LinearLayout row2=row();c.addView(row2,lp(-1,52));summaryValue(row2,"TIME",formatDuration(duration));summaryValue(row2,"VERIFIED STEPS",String.format(Locale.US,"%,d",totalSteps));TextView chartTitle=tx("Distance",10,muted,true);LinearLayout.LayoutParams ct=lp(-1,20);ct.topMargin=dp(9);c.addView(chartTitle,ct);ActivityChartView chart=new ActivityChartView(this,visible,activityRange,chartTheme());LinearLayout.LayoutParams ch=lp(-1,128);ch.topMargin=dp(3);c.addView(chart,ch);}
-    private void renderDailyInsights(JSONArray all){
-        Map<String,Long> totals=dayTotals==null?DaySteps.allDayTotals(this):dayTotals;int goal=dailyGoal();long sum=0;int hit=0;
-        for(int i=0;i<7;i++){Calendar d=Calendar.getInstance();d.add(Calendar.DAY_OF_YEAR,-i);Long v=totals.get(dateKey(d));if(v!=null){sum+=v;if(v>=goal)hit++;}}
-        LinearLayout weekly=card();LinearLayout wh=row();wh.addView(tx("This week",16,ink,true),new LinearLayout.LayoutParams(0,dp(26),1));wh.setGravity(Gravity.CENTER_VERTICAL);wh.addView(tx(hit+" of 7 goals",11,hit>0?positive:muted,true));LinearLayout.LayoutParams wsp=lp(36,36);wsp.leftMargin=dp(4);wh.addView(shareCardIcon("this week","Share your week",String.format(Locale.US,"My week on Kadamm: %,d steps in 7 days, goal reached on %d of 7 days.",sum,hit)),wsp);weekly.addView(wh);
-        weekly.addView(tx(String.format(Locale.US,"%,d steps in the last 7 days · dashed line is your %,d goal",sum,goal),11,muted,false));
-        WeeklyActivityView chart=new WeeklyActivityView(this,totals,goal,chartTheme());LinearLayout.LayoutParams cp=lp(-1,150);cp.topMargin=dp(8);weekly.addView(chart,cp);
-        renderStreakCard(totals,goal);
-        renderStepSources();
-    }
+    private void renderDailyInsights(JSONArray all){renderStreakCard(dayTotals==null?DaySteps.allDayTotals(this):dayTotals,dailyGoal());renderStepSources();}
     /** Goal streak: the current run as a linked chain of the last 14 days, best and total, and the next milestone. */
     private void renderStreakCard(Map<String,Long> totals,int goal){
         int[] st=DaySteps.streaks(totals,goal);long todayN=DaySteps.todayTotal(this);boolean todayDone=todayN>=goal;
-        LinearLayout c=card();c.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{blend(panel,flame(),darkTheme?.16f:.09f),panel}){{setCornerRadius(dp(16));setStroke(dp(1),blend(line,flame(),.25f));}});
+        LinearLayout c=card();c.setBackground(glass(16,Tone.Calories));
         c.setOnClickListener(v->{scrollToCalendar=true;shownMonth=Calendar.getInstance();navigate("History");});c.setContentDescription("Goal streak. Opens the calendar in History");LinearLayout head=row();c.addView(head);
         android.widget.ImageView ic=icon(R.drawable.ic_flame,accentOn,8);ic.setBackground(shape(flame(),14));head.addView(ic,lp(44,44));
         LinearLayout ht=col();LinearLayout.LayoutParams htp=new LinearLayout.LayoutParams(0,-2,1);htp.leftMargin=dp(12);head.addView(ht,htp);
@@ -469,7 +478,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         boolean stepsOk=DaySteps.sensorPresent(this)&&DaySteps.permitted(this),notify=notificationsAllowed(),health=getSharedPreferences("kadamm_health",MODE_PRIVATE).getBoolean("healthConnected",false);
         android.os.PowerManager pm=(android.os.PowerManager)getSystemService(POWER_SERVICE);boolean battery=pm!=null&&pm.isIgnoringBatteryOptimizations(getPackageName());
         int missing=(location?0:1)+(stepsOk?0:1)+(notify?0:1)+(battery?0:1);
-        LinearLayout c=card();c.setPadding(dp(14),dp(12),dp(14),dp(12));GradientDrawable g=shape(panel,16);g.setStroke(dp(1),line);c.setBackground(ripple(g));c.setFocusable(true);c.setOnClickListener(v->navigate("Permissions"));
+        LinearLayout c=card();c.setPadding(dp(14),dp(12),dp(14),dp(12));c.setFocusable(true);c.setOnClickListener(v->navigate("Permissions"));
         LinearLayout h=row();c.addView(h);h.addView(tx(missing==0?"Ready to track":missing+(missing==1?" thing to fix":" things to fix"),13,missing==0?positive:warning,true),new LinearLayout.LayoutParams(0,-2,1));h.addView(tx("›",20,muted,false));
         LinearLayout pills=row();LinearLayout.LayoutParams pp=lp(-1,-2);pp.topMargin=dp(8);c.addView(pills,pp);
         String[] names={"GPS","Steps","Alerts","Battery","Health"};boolean[] ok={location,stepsOk,notify,battery,health};
@@ -534,7 +543,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         if(phoneOk)DaySteps.sample(this,()->runOnUiThread(afterPhone));else afterPhone.run();
     }
     private void healthRow(LinearLayout c,String label,String value,int state){LinearLayout r=row();LinearLayout.LayoutParams p=lp(-1,34);c.addView(r,p);r.addView(tx(label,10,muted,true),new LinearLayout.LayoutParams(0,-2,1));r.addView(tx("●  "+value,11,state,true));}
-    private TextView metric(LinearLayout parent,String label,String value,String unit){LinearLayout c=col();c.setPadding(dp(12),dp(13),dp(8),dp(9));c.setBackground(panelShape(14));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(94),1);if(parent.getChildCount()>0)p.leftMargin=dp(8);parent.addView(c,p);c.addView(tx(label,9,muted,true));TextView v=tx(value,24,ink,true);LinearLayout.LayoutParams vp=lp(-1,34);vp.topMargin=dp(4);c.addView(v,vp);c.addView(tx(unit,10,muted,false));if(label.startsWith("TODAY"))todayCount=v;else if(label.equals("DISTANCE"))todayDistance=v;else if(label.equals("ACTIVE TIME"))todayActiveTime=v;else if(label.equals("WALKING"))todayWalkDistance=v;else if(label.equals("RUNNING"))todayRunDistance=v;return v;}
     private TextView value(LinearLayout parent,String label,String val){LinearLayout c=col();LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);parent.addView(c,p);c.addView(tx(label,9,muted,true));TextView v=tx(val,17,ink,false);v.setTypeface(Typeface.create("monospace",0));LinearLayout.LayoutParams vp=lp(-1,34);vp.topMargin=dp(5);c.addView(v,vp);return v;}
     private Button button(String s,int color,int textColor){Button b=new Button(this);b.setStateListAnimator(null);b.setElevation(0);b.setText(s);b.setTextSize(13);b.setTypeface(Fonts.bold());b.setAllCaps(false);b.setTextColor(textColor);GradientDrawable base=shape(color,11);base.setStroke(dp(1),line);b.setBackground(ripple(base));b.setOnFocusChangeListener((v,has)->{GradientDrawable d=shape(color,11);d.setStroke(dp(has?2:1),has?focus:line);b.setBackground(ripple(d));});return b;}private Button smallChoice(String s,boolean selected){int selectedColor="Run".equals(s)?violet:lime;Button b=button(s,selected?selectedColor:raised,selected?accentOn:ink);return b;}
     private void renderHistory(){
@@ -678,9 +686,9 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         goalProgress(sum,"Steps",DaySteps.todayTotal(this),st.getInt("stepGoal",10000),lime,String.format(Locale.US,"%,d / %,d",DaySteps.todayTotal(this),st.getInt("stepGoal",10000)));
         goalProgress(sum,"Distance",Math.round(DaySteps.distanceToday(this)[0]*1000),st.getInt("distanceGoalM",5000),orange(),String.format(Locale.US,"%.2f / %.1f km",DaySteps.distanceToday(this)[0],st.getInt("distanceGoalM",5000)/1000f));
         goalProgress(sum,"Move minutes",DaySteps.moveMinutesToday(this),st.getInt("activeGoalMin",30),violet,String.format(Locale.US,"%d / %d min",DaySteps.moveMinutesToday(this),st.getInt("activeGoalMin",30)));
-        goalCard("Daily steps","Your main goal. The outer ring fills toward it.","▶",lime,"stepGoal",10000,1000,50000,500,new int[]{6000,8000,10000,12000,15000},v->String.format(Locale.US,"%,d steps",v),v->(v/1000)+"k");
+        goalCard("Daily steps","Your main goal: the big ring on Home.","▶",lime,"stepGoal",10000,1000,50000,500,new int[]{6000,8000,10000,12000,15000},v->String.format(Locale.US,"%,d steps",v),v->(v/1000)+"k");
         goalCard("Daily distance","From GPS sessions and indoor estimates.","↗",orange(),"distanceGoalM",5000,500,30000,500,new int[]{3000,5000,8000,10000},v->String.format(Locale.US,"%.1f km",v/1000f),v->(v/1000)+" km");
-        goalCard("Brisk minutes","Minutes at 100 or more steps a minute, a moderate walk. The middle (green) ring on Home.","◷",green(),"briskGoalMin",30,10,120,5,new int[]{20,30,45,60},v->v+" min a day",v->v+" min");
+        goalCard("Brisk minutes","Minutes at 100 or more steps a minute, a moderate walk.","◷",green(),"briskGoalMin",30,10,120,5,new int[]{20,30,45,60},v->v+" min a day",v->v+" min");
         goalCard("Indoor stride length","Turns treadmill steps into distance. Walk 10 m, count your steps, and divide.","⇅",teal(),"strideLengthCm",72,40,130,1,new int[]{65,72,80},v->String.format(Locale.US,"%.2f m per step",v/100f),v->v+" cm");
         goalCard("Body weight","Used to estimate the calories of your sessions. Stays on this phone.","◉p",indigo(),"weightKg",70,35,180,1,new int[]{55,65,75,85},v->v+" kg",v->v+" kg");
         goalCard("Age","Sets your maximum heart rate (208 − 0.7 × age) for heart-rate zones when a watch adds heart rate. Stays on this phone.","♥",critical,"ageYears",30,12,90,1,new int[]{25,30,40,50},v->v+" years",v->v+" years");
@@ -894,7 +902,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private static final int[] COACH_COLORS={0xFF22D3EE,0xFFFB7185,0xFF60A5FA};
     private int coachColor(int i){return COACH_COLORS[i%3];}
     private String coachIcon(String id){switch(id){case "steps":return "👟";case "brisk":return "⚡";case "sit":return "🪑";case "long":return "⏱";case "km":return "📍";case "beat":return "🏆";case "evening":return "🌙";case "twice":return "✌";case "hours":return "⏰";case "cadence":return "🎵";default:return "🌅";}}
-    private void coachBackground(LinearLayout c,boolean done){int a=done?positive:violet;GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{blend(panel,a,darkTheme?.26f:.14f),blend(panel,GoalCapsule.COLORS[0],darkTheme?.10f:.06f),panel});g.setCornerRadius(dp(20));g.setStroke(dp(1),blend(line,a,.35f));c.setBackground(g);}
+    private void coachBackground(LinearLayout c,boolean done){c.setBackground(glass(20,done?Tone.Goals:Tone.Steps));}
     /** The coach's face and name: a gradient avatar, "Coach Kadamm", and what it does. */
     private void coachHeader(LinearLayout c,TrainerCoach.Day cd,boolean big){
         LinearLayout r=row();r.setGravity(Gravity.CENTER_VERTICAL);c.addView(r,lp(-1,-2));
@@ -1313,7 +1321,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             cell.addView(new MetricViews.Ring(this,chartTheme(),Math.min(1,f),col,"-2".equals(m[3])&&!keys[i].matches("recovery|strain|load|sleep")?"—":m[0]+("%".equals(m[1])?"%":""),"%".equals(m[1])||keys[i].matches("recovery|strain|load|sleep")?"":m[1]),lp(84,84));
             TextView n=tx(bodyName(keys[i]),12,ink,true);n.setGravity(Gravity.CENTER);n.setPadding(0,dp(6),0,0);cell.addView(n);
             TextView s=tx(m[2],10,"-2".equals(m[3])?muted:toneColor(m[3]),false);s.setGravity(Gravity.CENTER);s.setMaxLines(2);cell.addView(s);
-            final String k=keys[i];cell.setOnClickListener(x->openBodyTile());cell.setContentDescription(bodyName(k)+" "+m[0]+" "+m[1]);}
+            final String k=keys[i];cell.setOnClickListener(x->{if(k.equals("sleep"))navigate("Sleep");else openBodyTile();});cell.setContentDescription(bodyName(k)+" "+m[0]+" "+m[1]);}
         // Chosen measures
         // The rings already show Recovery, Strain or Movement load, and Sleep; tiles never repeat them.
         java.util.List<String> pins=pinned();pins.removeAll(java.util.Arrays.asList(keys));pins.removeIf(this::unsupported);LinearLayout grid=null;
@@ -1708,44 +1716,57 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         for(int i=0;i<7;i++){Pro.Load x=Pro.load(this,h,DaySteps.key(d.getTimeInMillis()));wk[i]=Math.max(0,x.load)/21*100;lab[i]=dn[d.get(Calendar.DAY_OF_WEEK)-1];d.add(Calendar.DAY_OF_YEAR,1);}
         LinearLayout.LayoutParams bp=lp(-1,100);bp.topMargin=dp(10);c.addView(new MetricViews.WeekBars(this,chartTheme(),wk,lab,6,MetricViews.ZONE_COLORS[2]),bp);
     }
+    /** Body's short version; everything about the night is on the Sleep page. */
     private void renderSleepCard(){
-        SleepTracker.Night n=SleepTracker.night(this,todayKey());
-        LinearLayout c=metricCard("SLEEP","last night","Sleep comes from the best source for each night: what you add yourself; a watch or app through Health Connect (with light, deep and REM sleep when the watch measures stages); Google's Sleep API on this phone; or the longest overnight stretch your screen stayed off (needs Usage access). Phone sources give duration and timing only and are marked as estimates.\n\nYour sleep need starts at 8 h for adults (the middle of the recommended 7–9 h; 9 h under 18, 7 h 30 m from 65), plus extra after a hard day and to repay a short week. In a typical night about 50–60 % is light sleep, 13–23 % deep and 20–25 % REM.\n\nSleep consistency compares your bedtimes and wake times over the last 14 nights: 100 % is the same time every night; a 30-minute spread scores 75 %.");
-        if(n==null){c.addView(tx("No sleep recorded for last night.",13,ink,false));}
-        else{LinearLayout row=row();c.addView(row,lp(-1,-2));row.addView(valueUnit(Pro.hm(n.asleep),"asleep",28,ink),new LinearLayout.LayoutParams(0,-2,1));TextView src=tx(n.source+(n.estimate?" · estimate":""),11,n.estimate?warning:muted,true);src.setGravity(Gravity.END);row.addView(src);
-            c.addView(tx(SleepTracker.clock(n.bedMin())+" → "+SleepTracker.clock(n.wakeMin())+(n.inBed>n.asleep?" · "+Pro.hm(n.inBed)+" in bed":""),12,muted,false));
-            Pro.SleepNeed need=Pro.sleepNeed(this,history(),todayKey());int diff=n.asleep-need.total;
-            c.addView(tx((diff>=-15?"✓ Met your need of ":"Short of your need of ")+Pro.hm(need.total)+(diff<-15?" by "+Pro.hm(-diff):""),13,diff>=-15?positive:warning,true));
-            if(n.staged&&n.stages!=null){LinearLayout.LayoutParams hp=lp(-1,130);hp.topMargin=dp(10);c.addView(new MetricViews.Hypno(this,chartTheme(),n.stages,n.inBed,n.start),hp);
-                int tot=Math.max(1,n.light+n.deep+n.rem);statGrid(c,new String[][]{{"Deep",Pro.hm(n.deep),Math.round(n.deep*100.0/tot)+"%"},{"REM",Pro.hm(n.rem),Math.round(n.rem*100.0/tot)+"%"},{"Light",Pro.hm(n.light),Math.round(n.light*100.0/tot)+"%"},{"Awake",n.awake+"","min"}},10);}
-            else if(!n.estimate&&"health".equals(n.kind))c.addView(tx("Your watch's app shared this night without stages.",11,muted,false));}
-        // Last 7 nights
-        java.util.List<SleepTracker.Night> ns=SleepTracker.nights(this,7);
-        if(ns.size()>=2){double[] v=new double[7];String[] lab=new String[7];Calendar d=Calendar.getInstance();d.add(Calendar.DAY_OF_YEAR,-6);String[] dn={"S","M","T","W","T","F","S"};
-            for(int i=0;i<7;i++){String k=DaySteps.key(d.getTimeInMillis());lab[i]=dn[d.get(Calendar.DAY_OF_WEEK)-1];for(SleepTracker.Night x:ns)if(x.day.equals(k))v[i]=Math.min(100,x.asleep/600.0*100);d.add(Calendar.DAY_OF_YEAR,1);}
-            TextView t=tx("LAST 7 NIGHTS",10,muted,true);t.setLetterSpacing(.08f);LinearLayout.LayoutParams tp=lp(-1,-2);tp.topMargin=dp(14);c.addView(t,tp);
-            LinearLayout.LayoutParams bp=lp(-1,100);bp.topMargin=dp(6);c.addView(new MetricViews.WeekBars(this,chartTheme(),v,lab,6,violet),bp);
-            double avg=0;for(SleepTracker.Night x:ns)avg+=x.asleep;avg/=ns.size();c.addView(tx("Average "+Pro.hm(Math.round(avg))+" over "+ns.size()+" nights · bars up to 10 h",11,muted,false));}
-        // Tonight's need and when to be in bed for it.
-        Pro.SleepNeed tn=Pro.sleepNeed(this,history(),DaySteps.key(System.currentTimeMillis()+86400000L));SleepTracker.Consistency cs0=SleepTracker.consistency(this);
-        LinearLayout nb=col();nb.setPadding(dp(14),dp(12),dp(14),dp(12));nb.setBackground(shape(blend(panel,violet,darkTheme?.16f:.08f),14));LinearLayout.LayoutParams nbp=lp(-1,-2);nbp.topMargin=dp(14);c.addView(nb,nbp);
-        nb.addView(tx("TONIGHT YOU NEED "+Pro.hm(tn.total).toUpperCase(Locale.US),10,violet,true));
-        StringBuilder why=new StringBuilder(tn.basis);if(tn.strain>0)why.append(" + ").append(tn.strain).append(" min after yesterday's load");if(tn.debt>0)why.append(" + ").append(tn.debt).append(" min to repay this week's sleep debt");
-        nb.addView(tx(why.toString(),12,ink,false));
-        if(cs0.score>=0){int bed=((cs0.avgWake-tn.total-15)%1440+1440)%1440;nb.addView(tx("To wake at your usual "+SleepTracker.clock(cs0.avgWake)+", be in bed by "+SleepTracker.clock(bed)+" (15 minutes to fall asleep).",12,muted,false));}
-        SleepTracker.Consistency cs=cs0;
-        TextView ct=tx(cs.score>=0?String.format(Locale.US,"Sleep consistency %d %% · usually %s → %s (bedtime ±%.0f min, wake ±%.0f min)",cs.score,SleepTracker.clock(cs.avgBed),SleepTracker.clock(cs.avgWake),cs.sdBed,cs.sdWake):"Sleep consistency needs 5 nights ("+cs.nights+" so far).",13,cs.score>=75?positive:cs.score>=0?ink:muted,cs.score>=0);ct.setPadding(0,dp(12),0,0);c.addView(ct);
-        LinearLayout bs=row();LinearLayout.LayoutParams bsp=lp(-1,44);bsp.topMargin=dp(12);c.addView(bs,bsp);
-        Button add=button(n!=null&&"manual".equals(n.kind)?"Edit last night":"Add last night",raised,ink);bs.addView(add,new LinearLayout.LayoutParams(0,-1,1));add.setOnClickListener(x->addSleep());
-        if(!SleepTracker.usageAccess(this)&&(n==null||n.estimate)){Button ua=button("Estimate from phone",raised,ink);LinearLayout.LayoutParams up=new LinearLayout.LayoutParams(0,-1,1);up.leftMargin=dp(10);bs.addView(ua,up);
-            ua.setOnClickListener(x->dialog().setTitle("Estimate sleep from your phone").setMessage("Kadamm can estimate sleep from the longest stretch your screen stays off overnight. Android calls this Usage access: on the next screen, find Kadamm and turn it on. Kadamm only reads when the screen turned on and off, never which apps you used.").setNegativeButton("Not now",null).setPositiveButton("Open setting",(d,w)->{try{startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));}catch(Exception e){toast("Couldn't open the setting");}}).show());}
+        SleepTracker.Night n=SleepTracker.night(this,todayKey());LinearLayout c=metricCard("SLEEP","last night",null);c.setBackground(glass(16,Tone.Sleep));
+        if(n==null)c.addView(tx("No sleep recorded for last night.",13,ink,false));
+        else{SleepScore s=SleepTracker.score(this,history(),n);LinearLayout r=row();r.setGravity(Gravity.CENTER_VERTICAL);c.addView(r,lp(-1,-2));r.addView(valueUnit(Pro.hm(n.asleep),"asleep",28,ink),new LinearLayout.LayoutParams(0,-2,1));r.addView(tx(s.total+" · "+SleepScore.word(s.total),15,violet,true));
+            c.addView(tx(SleepTracker.clock(n.bedMin())+" to "+SleepTracker.clock(n.wakeMin())+" · "+n.source+(n.estimate?" · estimate":""),12,n.estimate?warning:muted,false));}
+        c.addView(withTop(tx("Open sleep  ›",13,lime,true),10));c.setOnClickListener(v->navigate("Sleep"));
     }
-    private void addSleep(){
-        Calendar bed=Calendar.getInstance();bed.add(Calendar.DAY_OF_YEAR,-1);bed.set(Calendar.HOUR_OF_DAY,23);bed.set(Calendar.MINUTE,0);Calendar wake=Calendar.getInstance();wake.set(Calendar.HOUR_OF_DAY,7);wake.set(Calendar.MINUTE,0);
+    // ---- The sleep page ----
+    private SleepPage sleepPage;private String sleepDay;
+    private Calendar calOf(String day){Calendar d=Calendar.getInstance();try{d.setTime(DaySteps.parseDay(day));}catch(Exception ignored){}d.set(Calendar.HOUR_OF_DAY,12);return d;}
+    private void renderSleep(){
+        if(sleepPage==null)sleepPage=new SleepPage(this,new SleepActions(){
+            @Override public void move(int by){Calendar d=calOf(sleepDay);d.add(Calendar.DAY_OF_YEAR,by);go(dateKey(d));}
+            @Override public void go(String key){if(key.compareTo(todayKey())<=0){sleepDay=key;showSleep();}}
+            @Override public void pick(){Calendar d=calOf(sleepDay);android.app.DatePickerDialog p=new android.app.DatePickerDialog(MainActivity.this,GlassPopup.theme(darkTheme),(v,y,m,x)->{Calendar to=Calendar.getInstance();to.set(y,m,x);go(dateKey(to));},d.get(Calendar.YEAR),d.get(Calendar.MONTH),d.get(Calendar.DAY_OF_MONTH));p.getDatePicker().setMaxDate(System.currentTimeMillis());picker(p);}
+            @Override public void edit(){addSleep(sleepDay);}
+            @Override public void estimate(){askUsageAccess();}
+            @Override public void rate(String kind,boolean good){SleepTracker.mute(MainActivity.this,kind,!good);}
+        });
+        if(sleepDay==null||!"Sleep".equals(sleepFrom))sleepDay=todayKey();sleepFrom="Sleep";
+        brand("YOUR NIGHTS","Sleep",null);sleepPage.setDark(darkTheme);showSleep();addGlass(sleepPage.getView());
+    }
+    /** "Sleep" while that page stays open, so it opens on last night but a redraw keeps the day you chose. */
+    private String sleepFrom;
+    private void showSleep(){
+        String key=sleepDay,today=todayKey();JSONArray h=history();SleepTracker.Night n=SleepTracker.night(this,key);SleepNight night=null;
+        if(n!=null){int need=Pro.sleepNeed(this,h,key).total,off=SleepTracker.offUsual(this,n);SleepScore s=SleepTracker.score(this,h,n);String[] tip=SleepScore.advice(n.asleep,need,n.staged,n.light,n.deep,n.rem,n.awake,off,SleepTracker.muted(this));
+            java.util.List<ScoreLine> lines=new java.util.ArrayList<>();for(SleepScore.Part p:s.parts)lines.add(new ScoreLine(p.name,p.points,p.why));
+            java.util.List<StageSpan> spans=new java.util.ArrayList<>();java.util.Map<Stage,Integer> mins=new java.util.LinkedHashMap<>();
+            if(n.staged){mins.put(Stage.Deep,n.deep);mins.put(Stage.Rem,n.rem);mins.put(Stage.Light,n.light);mins.put(Stage.Awake,n.awake);
+                if(n.stages!=null)for(int i=0;i<n.stages.length();i++){JSONArray x=n.stages.optJSONArray(i);if(x!=null)spans.add(new StageSpan(x.optInt(0),x.optInt(1),Stage.of(x.optInt(2))));}}
+            night=new SleepNight(s.total,SleepScore.word(s.total),lines,n.start,n.end,n.asleep,n.inBed,need,n.source,n.estimate,"manual".equals(n.kind),spans,mins,tip[0],tip[1]);}
+        // Seven nights ending at today, or centred on an older night so the chosen one is always in view.
+        Calendar from=calOf(key);from.add(Calendar.DAY_OF_YEAR,3);if(dateKey(from).compareTo(today)>0)from=calOf(today);from.add(Calendar.DAY_OF_YEAR,-6);java.util.List<WeekDay> week=new java.util.ArrayList<>();
+        for(int i=0;i<7;i++){Calendar d=(Calendar)from.clone();d.add(Calendar.DAY_OF_YEAR,i);String k=dateKey(d);SleepTracker.Night x=SleepTracker.night(this,k);week.add(new WeekDay(k,new SimpleDateFormat("EEEEE",Locale.getDefault()).format(d.getTime()),new SimpleDateFormat("EEEE, d MMMM",Locale.getDefault()).format(d.getTime()),x==null?null:(Long)(long)x.asleep,k.equals(today),false));}
+        Pro.SleepNeed tn=Pro.sleepNeed(this,h,DaySteps.key(System.currentTimeMillis()+86400000L));SleepTracker.Consistency cs=SleepTracker.consistency(this);
+        StringBuilder why=new StringBuilder(tn.basis);if(tn.strain>0)why.append(" + ").append(tn.strain).append(" min after a hard day");if(tn.debt>0)why.append(" + ").append(tn.debt).append(" min to make up this week's short nights");
+        if(cs.score>=0)why.append(". To wake at your usual ").append(SleepTracker.clock(cs.avgWake)).append(", be in bed by ").append(SleepTracker.clock(cs.avgWake-tn.total-15));
+        String regular=cs.score>=0?String.format(Locale.US,"Consistency %d%%: usually %s to %s",cs.score,SleepTracker.clock(cs.avgBed),SleepTracker.clock(cs.avgWake)):"Consistency needs 5 nights ("+cs.nights+" so far)";
+        Calendar y=calOf(today);y.add(Calendar.DAY_OF_YEAR,-1);String title=key.equals(today)?"Today":key.equals(dateKey(y))?"Yesterday":new SimpleDateFormat("EEE, d MMM",Locale.getDefault()).format(calOf(key).getTime());
+        sleepPage.setDay(new SleepDay(key,title,night,key.equals(today),false,week,SleepScore.hm(tn.total),why.toString(),regular,!SleepTracker.usageAccess(this)));
+    }
+    private void askUsageAccess(){dialog().setTitle("Estimate sleep from your phone").setMessage("Kadamm can estimate sleep from the longest stretch your screen stays off overnight. Android calls this Usage access: on the next screen, find Kadamm and turn it on. Kadamm only reads when the screen turned on and off, never which apps you used.").setNegativeButton("Not now",null).setPositiveButton("Open setting",(d,w)->{try{startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));}catch(Exception e){toast("Couldn't open the setting");}}).show();}
+    /** Asks bedtime and wake time for the night that ended on {@code day}. */
+    private void addSleep(String day){
+        Calendar bed=calOf(day);bed.add(Calendar.DAY_OF_YEAR,-1);bed.set(Calendar.HOUR_OF_DAY,23);bed.set(Calendar.MINUTE,0);Calendar wake=calOf(day);wake.set(Calendar.HOUR_OF_DAY,7);wake.set(Calendar.MINUTE,0);
         picker(new android.app.TimePickerDialog(this,GlassPopup.theme(darkTheme),(v1,h1,m1)->{bed.set(Calendar.HOUR_OF_DAY,h1);bed.set(Calendar.MINUTE,m1);if(h1<15){bed.add(Calendar.DAY_OF_YEAR,1);}
             picker(new android.app.TimePickerDialog(this,GlassPopup.theme(darkTheme),(v2,h2,m2)->{wake.set(Calendar.HOUR_OF_DAY,h2);wake.set(Calendar.MINUTE,m2);long s=bed.getTimeInMillis(),e=wake.getTimeInMillis();
                 if(e<=s||e-s>16*3600000L||e>System.currentTimeMillis()+60000L){toast("Wake time must be after bedtime, within 16 hours, and not in the future");return;}
-                SleepTracker.addManual(this,todayKey(),s,e);WatchHealth.writeSleep(this,s,e,msg->toast(msg==null?"Saved, and shared to Health Connect":msg));renderPageNow();},7,0,false){{setTitle("When did you wake up?");}});
+                SleepTracker.addManual(this,day,s,e);WatchHealth.writeSleep(this,s,e,msg->toast(msg==null?"Saved, and shared to Health Connect":msg));renderPageNow();},7,0,false){{setTitle("When did you wake up?");}});
         },23,0,false){{setTitle("When did you fall asleep?");}});
     }
     private void renderHeartCard(){
@@ -2289,7 +2310,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));
     private String idlePrint(){return System.identityHashCode(timer)+"|"+prefs.getLong("elapsed",0)+"|"+prefs.getFloat("distance",0)+"|"+prefs.getInt("steps",0)+"|"+prefs.getString("activityMode","")+"|"+prefs.getString("currentType",activityType)+"|"+prefs.getBoolean("manualType",false)+"|"+(prefs.getBoolean("gpsFix",false)&&android.os.SystemClock.elapsedRealtime()-prefs.getLong("lastFixElapsed",0)<12000)+"|"+hasIdle+"|"+idleLat+"|"+idleLon+"|"+idleAcc+"|"+prefs.getString("route","").length();}
     /** Sets a label only when its words changed: setting the same words again still redraws the screen. */
     private static void label(TextView t,String s){if(!s.contentEquals(t.getText()))t.setText(s);}
-    private void updateLive(){if(prefs==null)return;StepsWidget.refresh(this);if(resumed)refreshHealth(false);maybeCelebrate();updateMiniBar();updateLiveOverlay();boolean active=prefs.getBoolean("active",false),paused=prefs.getBoolean("paused",false);JSONArray all=history();if(timer!=null&&(active||!idlePrint().equals(idleShown))){idleShown=active?"":idlePrint();long ms=prefs.getLong("elapsed",0);timer.setText(formatDuration(ms));double km=prefs.getFloat("distance",0);distance.setText(String.format(Locale.US,"%.2f km",km));long ps=km>0?Math.round(ms/1000d/km):0;pace.setText(km>0?String.format(Locale.US,"%d:%02d /km",ps/60,ps%60):"— /km");steps.setText(String.format(Locale.US,"%,d",prefs.getInt("steps",0)));if(liveSpeed!=null){float kmh=active&&!paused?prefs.getFloat("speedKmh",0):0;liveSpeed.setText(kmh>0?String.format(Locale.US,"%.1f km/h",kmh):"— km/h");liveElev.setText(active&&prefs.getBoolean("hasElevation",false)?String.format(Locale.US,"%.0f m",prefs.getFloat("elevGainM",0)):"— m");liveKcal.setText(String.format(Locale.US,"~%d kcal",Calories.live(this)));}boolean moving=prefs.getBoolean("moving",false);long fixAge=android.os.SystemClock.elapsedRealtime()-prefs.getLong("lastFixElapsed",0);boolean indoor="indoor".equals(prefs.getString("activityMode","outdoor"));boolean gps=indoor||(prefs.getBoolean("gpsFix",false)&&fixAge<12000);boolean indoorSel="indoor".equals(prefs.getString("activityMode","outdoor"));start.setText(active?(paused?"▶  Resume":"Ⅱ  Pause"):"▶  Start activity");if(trackStats!=null){trackStats.setVisibility(active?View.VISIBLE:View.GONE);trackEnd.setVisibility(active?View.VISIBLE:View.GONE);}String type=prefs.getString("currentType",activityType);status.setText(active?(paused?"● PAUSED":!indoor&&!gps?"● GPS SIGNAL WEAK":!moving?(indoor?"● WAITING FOR STEPS":(prefs.getInt("steps",0)<10?"● WAITING FOR STEPS":"● STOPPED · STILL RECORDING")):"● YOU’RE "+(type.equals("Run")?"RUNNING":"WALKING")):"● READY");status.setTextColor(active&&paused?muted:active&&!gps&&!indoor?warning:active&&!moving?warning:active?positive:lime);route.setRoute(prefs.getString("route","[]"));route.setEmptyMessage(indoor?"Indoor session · distance comes from your steps":"Your route draws here once GPS locks on");if(gps&&!indoor)route.setCurrentLocation(prefs.getFloat("latitude",0),prefs.getFloat("longitude",0),prefs.getFloat("accuracy",0));else if(!active&&!indoor&&hasIdle)route.setCurrentLocation(idleLat,idleLon,idleAcc);else route.clearCurrentLocation();if(accuracyLabel!=null)accuracyLabel.setText(indoor?"Indoor mode · distance estimated from phone steps":gps?String.format(Locale.US,"GPS accuracy · ±%.0f m",prefs.getFloat("accuracy",0)):!active?(hasIdle?"Last known location · GPS locks on when you start":"Location appears here when you start"):"GPS signal weak or unavailable · last route point kept");if(activityModeLabel!=null)activityModeLabel.setText(!active?"Outdoor or indoor · walk or run detected":prefs.getBoolean("manualType",false)?(indoor?"Indoor · ":"Outdoor · ")+type+" (set by you)":(indoor?"Indoor · detected ":"Outdoor · detected ")+type.toLowerCase(Locale.US)+(" · tap to correct"));}updateHero(all);if(dailyDistanceProgress!=null){int target=getSharedPreferences("kadamm_settings",MODE_PRIVATE).getInt("distanceGoalM",5000);double meters=totalDistanceOn(all,todayKey())*1000;dailyDistanceProgress.setMax(target);dailyDistanceProgress.setProgress((int)Math.min(target,meters));dailyDistanceProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(meters>=target?positive:violet));label(dailyDistanceValue,String.format(Locale.US,"%.2f / %.1f km",meters/1000f,target/1000f));}if(todayCount!=null){label(todayCount,String.valueOf(countOn(all,todayKey(),"Walk")+(active&&"Walk".equals(prefs.getString("currentType","Walk"))?1:0)));label(todayDistance,String.format(Locale.US,"%.2f",totalDistanceOn(all,todayKey())));}}
+    private void updateLive(){if(prefs==null)return;StepsWidget.refresh(this);if(resumed)refreshHealth(false);maybeCelebrate();updateMiniBar();updateLiveOverlay();boolean active=prefs.getBoolean("active",false),paused=prefs.getBoolean("paused",false);JSONArray all=history();if(timer!=null&&(active||!idlePrint().equals(idleShown))){idleShown=active?"":idlePrint();long ms=prefs.getLong("elapsed",0);timer.setText(formatDuration(ms));double km=prefs.getFloat("distance",0);distance.setText(String.format(Locale.US,"%.2f km",km));long ps=km>0?Math.round(ms/1000d/km):0;pace.setText(km>0?String.format(Locale.US,"%d:%02d /km",ps/60,ps%60):"— /km");steps.setText(String.format(Locale.US,"%,d",prefs.getInt("steps",0)));if(liveSpeed!=null){float kmh=active&&!paused?prefs.getFloat("speedKmh",0):0;liveSpeed.setText(kmh>0?String.format(Locale.US,"%.1f km/h",kmh):"— km/h");liveElev.setText(active&&prefs.getBoolean("hasElevation",false)?String.format(Locale.US,"%.0f m",prefs.getFloat("elevGainM",0)):"— m");liveKcal.setText(String.format(Locale.US,"~%d kcal",Calories.live(this)));}boolean moving=prefs.getBoolean("moving",false);long fixAge=android.os.SystemClock.elapsedRealtime()-prefs.getLong("lastFixElapsed",0);boolean indoor="indoor".equals(prefs.getString("activityMode","outdoor"));boolean gps=indoor||(prefs.getBoolean("gpsFix",false)&&fixAge<12000);boolean indoorSel="indoor".equals(prefs.getString("activityMode","outdoor"));start.setText(active?(paused?"▶  Resume":"Ⅱ  Pause"):"▶  Start activity");if(trackStats!=null){trackBox.setVisibility(active?View.VISIBLE:View.GONE);trackStats.setVisibility(active?View.VISIBLE:View.GONE);trackEnd.setVisibility(active?View.VISIBLE:View.GONE);}String type=prefs.getString("currentType",activityType);status.setText(active?(paused?"● PAUSED":!indoor&&!gps?"● GPS SIGNAL WEAK":!moving?(indoor?"● WAITING FOR STEPS":(prefs.getInt("steps",0)<10?"● WAITING FOR STEPS":"● STOPPED · STILL RECORDING")):"● YOU’RE "+(type.equals("Run")?"RUNNING":"WALKING")):"● READY");status.setTextColor(active&&paused?muted:active&&!gps&&!indoor?warning:active&&!moving?warning:active?positive:lime);route.setRoute(prefs.getString("route","[]"));route.setEmptyMessage(indoor?"Indoor session · distance comes from your steps":"Your route draws here once GPS locks on");if(gps&&!indoor)route.setCurrentLocation(prefs.getFloat("latitude",0),prefs.getFloat("longitude",0),prefs.getFloat("accuracy",0));else if(!active&&!indoor&&hasIdle)route.setCurrentLocation(idleLat,idleLon,idleAcc);else route.clearCurrentLocation();if(accuracyLabel!=null)accuracyLabel.setText(indoor?"Indoor mode · distance estimated from phone steps":gps?String.format(Locale.US,"GPS accuracy · ±%.0f m",prefs.getFloat("accuracy",0)):!active?(hasIdle?"Last known location · GPS locks on when you start":"Location appears here when you start"):"GPS signal weak or unavailable · last route point kept");if(activityModeLabel!=null)activityModeLabel.setText(!active?"Outdoor or indoor · walk or run detected":prefs.getBoolean("manualType",false)?(indoor?"Indoor · ":"Outdoor · ")+type+" (set by you)":(indoor?"Indoor · detected ":"Outdoor · detected ")+type.toLowerCase(Locale.US)+(" · tap to correct"));}updateHero(all);if("Week".equals(page)&&weekPage!=null&&weekBack==0&&weekShown!=DaySteps.todayTotal(this))showWeek();}
     private JSONArray history(){return DaySteps.sessions(this);}
     static void saveSession(JSONObject s){synchronized(Snapshot.HISTORY){try{Sessions.save(s);}catch(Exception e){android.util.Log.e("KadammSessions","not saved",e);}}}
     private String todayKey(){return DaySteps.todayKey();}private String dateKey(Calendar c){return DaySteps.key(c.getTimeInMillis());}private String dateKey(JSONObject o){return o.optString("day",o.optString("date",""));}
@@ -2299,100 +2320,80 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));
     private double distanceAll(JSONArray a){double n=0;for(int i=0;i<a.length();i++)n+=a.optJSONObject(i).optDouble("distanceKm");return n;}private long stepsAll(JSONArray a){long n=0;for(int i=0;i<a.length();i++){JSONObject s=a.optJSONObject(i);if(s!=null&&s.optBoolean("stepsAvailable",false))n+=s.optInt("steps");}return n;}
     private String monthName(){return new SimpleDateFormat("MMMM yyyy",Locale.getDefault()).format(shownMonth.getTime());}private boolean isSameDate(Calendar a,Calendar b){return a.get(Calendar.YEAR)==b.get(Calendar.YEAR)&&a.get(Calendar.DAY_OF_YEAR)==b.get(Calendar.DAY_OF_YEAR);}private String formatDuration(long ms){long s=ms/1000;return s>=3600?String.format(Locale.US,"%d:%02d:%02d",s/3600,(s/60)%60,s%60):String.format(Locale.US,"%02d:%02d",s/60,s%60);}private void toast(String s){android.widget.Toast.makeText(this,s,android.widget.Toast.LENGTH_SHORT).show();}
     // ---- Today: header, hero ring and bento metrics ----
-    private void renderHeader(){
-        LinearLayout top=row();content.addView(top,lp(-1,48));LinearLayout.LayoutParams bbp=lp(-2,48);bbp.leftMargin=-dp(8);top.addView(brandButton(),bbp);
-        top.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
-        String source=DaySteps.todaySource(this);boolean live="phone".equals(source)||"health".equals(source)||"watch".equals(source);
-        // Narrow phones (under 400 dp, e.g. 360 dp at a large display size) get a dot instead of the words, so the
-        // profile picture always fits at the right.
-        boolean narrow=getResources().getConfiguration().screenWidthDp<400;
-        TextView chip=tx(narrow?(live?"●":"○"):live?"●  Steps live":"○  Set up steps",narrow?12:10,live?positive:warning,true);chip.setPadding(dp(narrow?9:11),0,dp(narrow?9:11),0);chip.setGravity(Gravity.CENTER);chip.setBackground(rippleOn(raised,14));chip.setFocusable(true);chip.setContentDescription("Step sources");chip.setOnClickListener(v->navigate("Health"));top.addView(chip,lp(-2,28));
-        android.widget.ImageView gear=icon(R.drawable.ic_settings,muted,12);gear.setContentDescription("Goals and targets");gear.setFocusable(true);gear.setBackground(rippleOn(Color.TRANSPARENT,24));gear.setOnClickListener(v->navigate("Goals"));LinearLayout.LayoutParams gp=lp(narrow?42:48,48);gp.leftMargin=dp(narrow?0:4);top.addView(gear,gp);FrameLayout me=new FrameLayout(this);me.addView(avatarView(LocalAccount.current(this),32),new FrameLayout.LayoutParams(dp(32),dp(32),Gravity.CENTER));me.addView(new SyncMark(this,17),new FrameLayout.LayoutParams(-1,-1));me.setFocusable(true);me.setContentDescription("Your profile. "+syncText());me.setOnClickListener(v->navigate("Profile"));LinearLayout.LayoutParams mep=lp(44,44);mep.leftMargin=dp(2);top.addView(me,mep);
-        int hour=Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-        TextView e=tx(("Today's insights  ·  "+new SimpleDateFormat("EEEE, d MMMM",Locale.getDefault()).format(new Date())).toUpperCase(Locale.getDefault()),10,muted,true);e.setLetterSpacing(.08f);LinearLayout.LayoutParams ep=lp(-1,-2);ep.topMargin=dp(6);content.addView(e,ep);
-        content.addView(tx(hour<12?"Good morning":hour<17?"Good afternoon":"Good evening",28,ink,true));
-        heroNote=tx("",13,muted,false);LinearLayout.LayoutParams np=lp(-1,-2);np.topMargin=dp(3);np.bottomMargin=dp(4);content.addView(heroNote,np);
+    /** The glass top of Home: greeting, steps, week, calories and distance, goals. Made once, then only its figures change. */
+    private HomeTop home;
+    private HomeTop home(){
+        if(home!=null)return home;
+        return home=new HomeTop(this,new HomeActions(){
+            @Override public void menu(){openDrawer();}
+            @Override public void start(){if(prefs.getBoolean("active",false))openLive();else onRecord();}
+            @Override public void share(){shareToday();}
+            @Override public void allowSteps(){requestStepPermission();}
+            @Override public void day(String key){weekDay=key;weekBack=0;navigate("Week");}
+            @Override public void open(String to){if("Week".equals(to)){weekDay=todayKey();weekBack=0;}navigate(to);}
+        });
     }
-    private void renderStepSetup(){
-        stepSetupShown=false;if(!DaySteps.sensorPresent(this)||DaySteps.permitted(this))return;stepSetupShown=true;
-        LinearLayout c=card();GradientDrawable outline=shape(panel,16);outline.setStroke(dp(1),warning);c.setBackground(outline);
-        c.addView(tx("Turn on all-day step counting",16,ink,true));
-        c.addView(tx("Kadamm can count every step with this phone's own motion sensor. No watch and no other app needed. Android asks for Physical activity access first.",12,muted,false));
-        Button allow=button("Allow step counting",lime,accentOn);LinearLayout.LayoutParams ap=lp(-1,46);ap.topMargin=dp(12);c.addView(allow,ap);allow.setOnClickListener(v->requestStepPermission());
+    private void shareToday(){shareViews("Share today",todayShareText(),java.util.Collections.singletonList(home().getHero()),null);}
+    /** Adds glass content across the whole width of the page; it has its own side margins, so its shadows aren't cut. */
+    private void addGlass(View v){
+        if(v.getParent()!=null)((android.view.ViewGroup)v.getParent()).removeView(v);
+        content.setClipToPadding(false);LinearLayout.LayoutParams p=lp(-1,-2);p.leftMargin=-content.getPaddingLeft();p.rightMargin=-content.getPaddingRight();content.addView(v,p);
+    }
+    private void renderHeader(){
+        HomeTop h=home();h.setDark(darkTheme);h.setLogo(logoRes());
+        int hour=Calendar.getInstance().get(Calendar.HOUR_OF_DAY);LocalAccount.Account a=LocalAccount.current(this);String n=a==null||a.name==null?"":a.name.trim();
+        h.setGreeting(hour<12?"Good morning":hour<17?"Good afternoon":"Good evening");h.setName(n.split("\\s+")[0]);h.setDate(new SimpleDateFormat("EEEE, d MMMM",Locale.getDefault()).format(new Date()));
+        FrameLayout me=new FrameLayout(this);me.addView(avatarView(a,36),new FrameLayout.LayoutParams(dp(36),dp(36),Gravity.CENTER));me.addView(new SyncMark(this,17),new FrameLayout.LayoutParams(-1,-1));me.setFocusable(true);me.setContentDescription("Your profile. "+syncText());me.setOnClickListener(v->navigate("Profile"));h.setAvatar(me);
+        addGlass(h.getHeader());
     }
     private void renderHero(JSONArray hist){
-        LinearLayout c=card();dailyGoalCard=c;c.setBackground(panelShape(20));
-        LinearLayout head=row();head.addView(tx("DAILY GOALS",10,muted,true),new LinearLayout.LayoutParams(0,-2,1));heroSource=tx("",10,positive,true);head.addView(heroSource);heroShare=shareCardIcon("today","Share today",todayShareText());head.addView(heroShare,lp(40,40));c.addView(head);
-        LinearLayout body=row();LinearLayout.LayoutParams bp=lp(-1,-2);bp.topMargin=dp(10);c.addView(body,bp);
-        // The goals capsule: steps, brisk minutes and distance layered into one day's %.
-        capsule=new GoalCapsule.CapsuleView(this,darkTheme);body.addView(capsule,lp(96,214));
-        LinearLayout side=col();LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(0,-2,1);sp.leftMargin=dp(14);body.addView(side,sp);
-        ringRows=new TextView[3];
-        // Steps first and biggest: the day's main number, then brisk minutes and distance under it.
-        stepsBig=tx("—",34,GoalCapsule.COLORS[0],true);side.addView(stepsBig);
-        for(int i=0;i<3;i++){
-            int col=GoalCapsule.COLORS[i];LinearLayout r=col();LinearLayout.LayoutParams rp2=lp(-1,-2);if(i>0)rp2.topMargin=dp(10);side.addView(r,rp2);
-            LinearLayout top=row();r.addView(top,lp(-1,-2));
-            View sw=new View(this);sw.setBackground(shape(col,3));top.addView(sw,lp(9,9));
-            TextView name=tx(GoalCapsule.NAMES[i],13,ink,true);LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-2,-2);np.leftMargin=dp(7);top.addView(name,np);
-            ringRows[i]=tx("",12,muted,false);LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(0,-2,1);vp.leftMargin=dp(6);top.addView(ringRows[i],vp);
-            ringPct[i]=tx("",13,col,true);top.addView(ringPct[i]);
-            FrameLayout track=new FrameLayout(this);track.setBackground(shape(raised,3));LinearLayout.LayoutParams tp=lp(-1,6);tp.topMargin=dp(5);r.addView(track,tp);
-            View fill=new View(this);fill.setBackground(shape(col,3));track.addView(fill,new FrameLayout.LayoutParams(0,-1));goalFills[i]=fill;
-            ringSubs[i]=tx("",11,muted,false);LinearLayout.LayoutParams sp2=lp(-1,-2);sp2.topMargin=dp(3);r.addView(ringSubs[i],sp2);
-        }
-        heroPercent=tx("",1,ink,false);heroRemaining=tx("",13,ink,true);heroDistance=tx("",11,violet,true);
-        heroSessions=tx("",11,muted,false);LinearLayout.LayoutParams hsp=lp(-1,-2);hsp.topMargin=dp(10);c.addView(heroSessions,hsp);
-        dailyGoalMessage=tx("",12,muted,false);LinearLayout.LayoutParams mp=lp(-1,-2);mp.topMargin=dp(12);c.addView(dailyGoalMessage,mp);
-        heroStart=button("▶  Start activity",lime,accentOn);heroStart.setTextSize(15);LinearLayout.LayoutParams hp=lp(-1,50);hp.topMargin=dp(12);c.addView(heroStart,hp);
-        heroStart.setOnClickListener(v->{if(prefs.getBoolean("active",false))openLive();else onRecord();});
-        updateHero(hist);
+        stepSetupShown=DaySteps.sensorPresent(this)&&!DaySteps.permitted(this);HomeTop h=home();h.setWeek(weekDays(mondayOf(0),dayTotals));heroShown="";updateHero(hist);addGlass(h.getHero());
     }
     private int briskGoal(){return getSharedPreferences("kadamm_settings",MODE_PRIVATE).getInt("briskGoalMin",30);}
-    private GoalCapsule.CapsuleView capsule;private TextView stepsBig;private final View[] goalFills=new View[3];private MetricViews.Rings rings;private TextView[] ringRows;private final TextView[] ringSubs=new TextView[3],ringPct=new TextView[3];
-    /** Brisk minutes today: minutes at 100+ steps a minute from Health Connect, or from today's sessions; the larger. */
-    private double briskToday(JSONArray all){
-        JSONObject d=DaySteps.minuteDays(this).optJSONObject(todayKey());double hc=d!=null?d.optDouble("brisk",0):0,ses=0;
-        if(SessionMetrics.ready())for(int i=0;i<all.length();i++){JSONObject o=all.optJSONObject(i);if(o!=null&&todayKey().equals(o.optString("day",""))&&!Insights.vehicle(o)){SessionMetrics m=SessionMetrics.brief(this,o);ses+=(m.zoneS[2]+m.zoneS[3]+m.zoneS[4])/60d;}}
-        return Math.max(hc,ses);
-    }
-    private Object heroFor;private String heroShown="";
+    private String heroShown="";
     private void updateHero(JSONArray all){
-        if(capsule==null||heroPercent==null)return;
-        int goal=dailyGoal();long n=DaySteps.todayTotal(this);boolean data=DaySteps.hasTodayData(this),active=prefs.getBoolean("active",false);double pct=goal>0?n*100d/goal:0;
-        GoalCapsule.Day day=GoalCapsule.today(this);
-        // Called every second: the card is only touched when a figure on it changed, so an idle Home draws nothing.
-        String now=n+"|"+data+active+"|"+day.stepGoal+"|"+day.briskGoal+"|"+day.kmGoal+"|"+day.brisk+"|"+day.km+"|"+DaySteps.todaySource(this)+"|"+DaySteps.activeKcalToday(this)+"|"+DaySteps.permitted(this)+"|"+todayKey();
-        if(heroFor==capsule&&now.equals(heroShown))return;heroFor=capsule;heroShown=now;capsule.set(day);
-        if(stepsBig!=null){android.text.SpannableStringBuilder sb=new android.text.SpannableStringBuilder(data?String.format(Locale.US,"%,d",n):"—");stepsBig.setText(sb);}
-        for(int i=0;i<3;i++){
-            ringRows[i].setText(i==0?String.format(Locale.US,"goal %,d",day.stepGoal):day.value(i)+"  "+day.goal(i));ringPct[i].setText("+"+Math.round(day.share[i])+"%");
-            ringSubs[i].setText(day.pending(i));ringSubs[i].setTextColor(day.done[i]>=1?positive:muted);
-            View f=goalFills[i];double fr=day.done[i];f.post(()->{View tr=(View)f.getParent();FrameLayout.LayoutParams fl=(FrameLayout.LayoutParams)f.getLayoutParams();int w=(int)(tr.getWidth()*fr);if(fl.width!=w){fl.width=w;f.setLayoutParams(fl);}});
-        }
-        int closed=(day.done[0]>=1?1:0)+(day.done[1]>=1?1:0)+(day.done[2]>=1?1:0);int total=day.total();
-        heroPercent.setText(data?String.format(Locale.US,pct>=100||pct==Math.floor(pct)?"%.0f%%":"%.1f%%",pct):"—");heroPercent.setTextColor(data?(pct>=100?positive:ink):muted);
-        heroRemaining.setText(!data?"Steps not counted yet":n>=goal?(n>goal?String.format(Locale.US,"+%,d beyond goal",n-goal):"Goal reached"):String.format(Locale.US,"%,d steps to go",goal-n));
-        String source=DaySteps.todaySource(this);heroSource.setText("watch".equals(source)?"YOUR WATCH":"phone".equals(source)?"PHONE SENSOR":"health".equals(source)?"HEALTH CONNECT":"sessions".equals(source)?"SESSIONS ONLY":"");
-        heroStart.setText(active?"View live session":"▶  Start activity");if(heroSessions!=null){heroSessions.setText(closed==3?"All three goals met: a perfect day ✦":total+"% = "+Math.round(day.share[0])+"% steps + "+Math.round(day.share[1])+"% brisk + "+Math.round(day.share[2])+"% distance · "+closed+" of 3 goals met");heroSessions.setTextColor(closed==3?positive:muted);}
-        if(heroNote!=null)heroNote.setText(!data?"Let's get your steps counting.":pct>=100?"Goal done. Anything from here is a bonus.":pct>=80?"Nearly there. One short walk finishes it.":pct>=50?"Over halfway. Keep the rhythm going.":pct>=10?"Good start. Keep the momentum.":"Every step counts. Let's get moving.");
-        if(n>=goal&&data){
-            if(!todayKey().equals(prefs.getString("goalShownDay",""))){prefs.edit().putString("goalShownDay",todayKey()).apply();if(!reducedMotion())dailyGoalCard.animate().scaleX(1.015f).scaleY(1.015f).setDuration(180).withEndAction(()->dailyGoalCard.animate().scaleX(1f).scaleY(1f).setDuration(180).start()).start();}
-            dailyGoalMessage.setText("");dailyGoalMessage.setVisibility(View.GONE);
-        }else if(data&&n>=Math.ceil(goal*.6)){
-            dailyGoalMessage.setVisibility(View.VISIBLE);dailyGoalMessage.setText(String.format(Locale.US,"You're making progress! %,d steps done, just %,d more to reach your goal.",n,goal-n));dailyGoalMessage.setTextColor(ink);
-        }else{
-            dailyGoalMessage.setVisibility(View.VISIBLE);dailyGoalMessage.setText(data?String.format(Locale.US,"%,d of %,d steps so far today.",n,goal):DaySteps.sensorPresent(this)&&!DaySteps.permitted(this)?"Allow step counting above to see today's steps here.":"Start an activity or connect a step source to see today's steps.");dailyGoalMessage.setTextColor(muted);
-        }
-        if(todayDistance!=null)todayDistance.setText(String.format(Locale.US,"%.2f",DaySteps.distanceToday(this)[0]));
-        if(todayCaloriesValue!=null)todayCaloriesValue.setText(String.format(Locale.US,"%,d",DaySteps.activeKcalToday(this)));
+        if(home==null||!"Today".equals(page))return;
+        boolean data=DaySteps.hasTodayData(this),active=prefs.getBoolean("active",false);GoalCapsule.Day day=GoalCapsule.today(this);String source=DaySteps.todaySource(this);double[] dist=DaySteps.distanceToday(this);long kcal=DaySteps.activeKcalToday(this);
+        SharedPreferences hp=getSharedPreferences("kadamm_health",MODE_PRIVATE);long synced=hp.getLong("healthSyncedAt",0);boolean failed=hp.contains("syncError");
+        // Called every second: the page is only touched when a figure on it changed, so an idle Home draws nothing.
+        String now=day.steps+"|"+data+active+"|"+day.stepGoal+"|"+day.briskGoal+"|"+day.kmGoal+"|"+day.brisk+"|"+dist[0]+"|"+source+"|"+kcal+"|"+DaySteps.permitted(this)+"|"+todayKey()+synced+failed;
+        if(now.equals(heroShown))return;heroShown=now;
+        String from="watch".equals(source)?"Your watch":"phone".equals(source)?"Phone sensor":"health".equals(source)?"Health Connect":"sessions".equals(source)?"Sessions only":"";
+        if(failed)from+=(from.isEmpty()?"":" · ")+"sync didn't finish";else if(!from.isEmpty()&&hp.getBoolean("healthConnected",false)&&synced>=dayMillis(todayKey()))from+=" · synced "+new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(synced));
+        // Without any source there's nothing to show for distance and calories either.
+        home.setNow(new HomeNow(data?day.steps:null,day.stepGoal,from,data?kcal:null,data?dist[0]:null,dist[1]>0,(int)Math.round(day.brisk),day.briskGoal,day.kmGoal,active,DaySteps.sensorPresent(this)&&!DaySteps.permitted(this)));
     }
+    // ---- The week page ----
+    private int weekBack;private String weekDay;private WeekPage weekPage;private long weekShown=-1;
+    /** Monday of the week {@code back} weeks ago. */
+    private Calendar mondayOf(int back){Calendar d=Calendar.getInstance();d.add(Calendar.DAY_OF_YEAR,-(d.get(Calendar.DAY_OF_WEEK)+5)%7-7*back);return d;}
+    private java.util.List<WeekDay> weekDays(Calendar monday,Map<String,Long> totals){
+        java.util.List<WeekDay> out=new java.util.ArrayList<>();String today=todayKey();
+        for(int i=0;i<7;i++){Calendar d=(Calendar)monday.clone();d.add(Calendar.DAY_OF_YEAR,i);String k=dateKey(d);out.add(new WeekDay(k,new SimpleDateFormat("EEEEE",Locale.getDefault()).format(d.getTime()),new SimpleDateFormat("EEEE, d MMMM",Locale.getDefault()).format(d.getTime()),totals==null?null:totals.get(k),k.equals(today),k.compareTo(today)>0));}
+        return out;
+    }
+    private void renderWeek(){
+        if(weekPage==null)weekPage=new WeekPage(this,new WeekActions(){
+            @Override public void move(int by){weekBack=Math.max(0,weekBack-by);weekDay=null;showWeek();}
+            @Override public void day(String key){summaryDay=key;navigate("DaySummary");}
+        });
+        brand("YOUR STEPS","Week",null);weekPage.setDark(darkTheme);showWeek();addGlass(weekPage.getView());
+    }
+    private void showWeek(){
+        Map<String,Long> totals=dayTotals=DaySteps.allDayTotals(this);weekShown=DaySteps.todayTotal(this);Calendar mon=mondayOf(weekBack);java.util.List<WeekDay> days=weekDays(mon,totals);JSONArray h=history();
+        java.util.List<Double> km=new java.util.ArrayList<>();java.util.List<Integer> count=new java.util.ArrayList<>();
+        for(WeekDay d:days){JSONArray on=DaySteps.sessionsOn(this,d.getKey());count.add(on.length());km.add(d.getSteps()==null?null:d.getToday()?(Double)DaySteps.distanceToday(this)[0]:(Double)DaySteps.distanceOn(this,d.getKey(),d.getSteps(),distanceOn(on)));}
+        String first=null;for(String k:totals.keySet())if(first==null||k.compareTo(first)<0)first=k;
+        Calendar end=(Calendar)mon.clone();end.add(Calendar.DAY_OF_YEAR,6);String title=weekBack==0?"This week":weekBack==1?"Last week":new SimpleDateFormat("d MMM",Locale.getDefault()).format(mon.getTime())+" – "+new SimpleDateFormat("d MMM",Locale.getDefault()).format(end.getTime());
+        weekPage.show(new WeekData(title,days,km,count,dailyGoal(),first==null||first.compareTo(dateKey(mon))>=0,weekBack==0),weekDay);weekDay=null;
+    }
+    private double distanceOn(JSONArray sessions){double n=0;for(int i=0;i<sessions.length();i++){JSONObject o=sessions.optJSONObject(i);if(o!=null)n+=o.optDouble("distanceKm",0);}return n;}
     private int hue(int light,int dark){return darkTheme?dark:light;}
     private android.widget.ImageView icon(int res,int tint,int padDp){android.widget.ImageView v=new android.widget.ImageView(this);v.setImageResource(res);v.setImageTintList(android.content.res.ColorStateList.valueOf(tint));v.setPadding(dp(padDp),dp(padDp),dp(padDp),dp(padDp));v.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);return v;}
     /** Vector icon for each symbol used across the app. */
     private int iconRes(String g){
         switch(g){
-            case "Goals":return R.drawable.ic_flag;case "Routes":return R.drawable.ic_place;case "Notifications":return R.drawable.ic_bell;case "Permissions":return R.drawable.ic_settings;case "Auto":return R.drawable.ic_run;case "Storage":return R.drawable.ic_storage;case "Reports":return R.drawable.ic_chart;case "Body":return R.drawable.ic_heart;case "Labs":return R.drawable.ic_lab;case "Achievements":return R.drawable.ic_trophy;case "Health":return R.drawable.ic_heart;case "Sources":return R.drawable.ic_storage;case "ShareApp":case "Wraps":return R.drawable.ic_share;case "Places":return R.drawable.ic_my_location;case "Trainer":return R.drawable.ic_bolt;case "Import":return R.drawable.ic_download;case "WatchSetup":return R.drawable.ic_timer;
+            case "Goals":return R.drawable.ic_flag;case "Routes":return R.drawable.ic_place;case "Notifications":return R.drawable.ic_bell;case "Permissions":return R.drawable.ic_settings;case "Auto":return R.drawable.ic_run;case "Storage":return R.drawable.ic_storage;case "Reports":return R.drawable.ic_chart;case "Body":return R.drawable.ic_heart;case "Labs":return R.drawable.ic_lab;case "Achievements":return R.drawable.ic_trophy;case "Health":return R.drawable.ic_heart;case "Sources":return R.drawable.ic_storage;case "ShareApp":case "Wraps":return R.drawable.ic_share;case "sleep":case "Sleep":return R.drawable.ic_moon;case "Places":return R.drawable.ic_my_location;case "Trainer":return R.drawable.ic_bolt;case "Import":return R.drawable.ic_download;case "WatchSetup":return R.drawable.ic_timer;
             case "Today":case "◷home":return R.drawable.ic_home;case "History":case "▦":return R.drawable.ic_calendar;case "Profile":case "◉p":return R.drawable.ic_person;
             case "↗":return R.drawable.ic_place;case "⚡\uFE0E":return R.drawable.ic_flame;case "◷":return R.drawable.ic_timer;case "▶":return R.drawable.ic_walk;case "◉":return R.drawable.ic_walk;
             case "»":return R.drawable.ic_run;case "★":return R.drawable.ic_bolt;case "≈":return R.drawable.ic_chart;case "◎":return R.drawable.ic_flag;case "＋":return R.drawable.ic_heart;case "⇅":return R.drawable.ic_ruler;
@@ -2409,7 +2410,6 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));
     private int green(){return positive;}
     private int pink(){return ViewColors.metric(darkTheme,Tone.Calories);}
     private int indigo(){return ViewColors.metric(darkTheme,Tone.Water);}
-    private LinearLayout bentoRow(){LinearLayout r=row();LinearLayout.LayoutParams p=lp(-1,118);p.topMargin=dp(10);content.addView(r,p);return r;}
     /** A dashboard tile with its own colour: tinted gradient surface, icon badge, value and unit. */
     private TextView tile(LinearLayout parent,String label,String value,String unit,int color,String icon){
         LinearLayout c=col();c.setPadding(dp(14),dp(14),dp(12),dp(12));
@@ -2424,7 +2424,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));
     /** A glance tile: tinted surface, icon badge, value, a small drawn visual and a one-line explanation. */
     private TextView glance(LinearLayout parent,String label,String value,String unit,int color,String icon,View viz,String foot){
         LinearLayout c=col();c.setPadding(dp(14),dp(14),dp(14),dp(12));
-        GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{blend(panel,color,darkTheme?.20f:.11f),blend(panel,color,darkTheme?.06f:.03f)});g.setCornerRadius(dp(20));g.setStroke(dp(1),blend(line,color,darkTheme?.30f:.22f));c.setBackground(g);
+        c.setBackground(glass(14,toneOf(color)));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);if(parent.getChildCount()>0)p.leftMargin=dp(10);parent.addView(c,p);
         LinearLayout head=row();c.addView(head);
         android.widget.ImageView ic=icon(iconRes(icon),accentOn,6);ic.setBackground(shape(color,10));head.addView(ic,lp(28,28));
@@ -2437,49 +2437,28 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));
     }
     private LinearLayout glanceRow(){LinearLayout r=row();r.setGravity(Gravity.TOP);LinearLayout.LayoutParams p=lp(-1,-2);p.topMargin=dp(10);content.addView(r,p);return r;}
     private String minutes(long min){return min>=60?String.format(Locale.US,"%dh %02dm",min/60,min%60):min+" min";}
-    private void renderBento(JSONArray hist){
-        String today=todayKey();int walks=countOn(hist,today,"Walk"),runs=countOn(hist,today,"Run"),sessions=countOn(hist,today,null);KadammTheme th=chartTheme();
-        SharedPreferences hp=getSharedPreferences("kadamm_health",MODE_PRIVATE),st=getSharedPreferences("kadamm_settings",MODE_PRIVATE);boolean hc=today.equals(hp.getString("healthDate",""))&&hp.getBoolean("healthConnected",false);
-        LinearLayout sh=row();LinearLayout.LayoutParams sp=lp(-1,-2);sp.topMargin=dp(22);content.addView(sh,sp);
-        TextView sec=tx("TODAY AT A GLANCE",10,muted,true);sec.setLetterSpacing(.08f);sh.addView(sec,new LinearLayout.LayoutParams(0,-2,1));
-        String lastSrc=hp.getString("healthOrigin","");sh.addView(tx(hc?(hp.contains("syncError")?"● Sync didn't finish":"● Synced from "+(lastSrc.isEmpty()?"this phone":HealthSync.label(lastSrc))+" "+new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(hp.getLong("healthSyncedAt",0)))):"● Phone sensor + sessions",10,hc&&hp.contains("syncError")?warning:positive,true));
-        dailyDistanceValue=null;dailyDistanceProgress=null;todayWalkDistance=null;todayRunDistance=null;
-        // Distance and active calories: whole day, never the resting burn.
-        double[] dist=DaySteps.distanceToday(this);int distTarget=st.getInt("distanceGoalM",5000);
-        long kcal=DaySteps.activeKcalToday(this);long goalKcal=Math.round(DaySteps.stepKm(this,dailyGoal())*Calories.weightKg(this)*.5);
-        LinearLayout r1=glanceRow();
-        todayDistance=glance(r1,"DISTANCE",String.format(Locale.US,"%.2f",dist[0]),"km",lime,"↗",new MiniChartView(this,th,MiniChartView.PROGRESS,lime,0).progress((float)(dist[0]*1000/Math.max(1,distTarget))),String.format(Locale.US,"%.0f%% of %.1f km%s",dist[0]*100000/Math.max(1,distTarget),distTarget/1000f,dist[1]>0?" · est. from steps":""));
-        todayCaloriesValue=glance(r1,"CALORIES",String.format(Locale.US,"%,d",kcal),"kcal",orange(),"⚡\uFE0E",new MiniChartView(this,th,MiniChartView.PROGRESS,orange(),0).progress(kcal/(float)Math.max(1,goalKcal)),String.format(Locale.US,"active only · ~%,d at goal",goalKcal));
-        // Active time against the move goal; sessions with this week's session minutes.
+    /** "Today at a glance": everything measured today that isn't already at the top of Home. */
+    private void renderGlance(JSONArray hist){
+        String today=todayKey();int walks=countOn(hist,today,"Walk"),runs=countOn(hist,today,"Run"),sessions=countOn(hist,today,null)+(prefs.getBoolean("active",false)?1:0);
+        SharedPreferences hp=getSharedPreferences("kadamm_health",MODE_PRIVATE),st=getSharedPreferences("kadamm_settings",MODE_PRIVATE);boolean hc=today.equals(hp.getString("healthDate",""))&&hp.getBoolean("healthConnected",false),data=DaySteps.hasTodayData(this);
         long moveMin=todayDuration(hist)/60000;if(hc)moveMin=Math.max(moveMin,hp.getInt("healthActiveMin",0));int moveGoal=st.getInt("activeGoalMin",30);
-        long[] weekMin=new long[7];for(int i=0;i<7;i++){Calendar d=Calendar.getInstance();d.add(Calendar.DAY_OF_YEAR,i-6);weekMin[i]=durationOn(hist,dateKey(d))/60000;}weekMin[6]=todayDuration(hist)/60000;
-        LinearLayout r2=glanceRow();
-        todayActiveTime=glance(r2,"ACTIVE TIME",moveMin>=60?String.format(Locale.US,"%dh %02d",moveMin/60,moveMin%60):String.valueOf(moveMin),moveMin>=60?"":"min",green(),"◷",new MiniChartView(this,th,MiniChartView.PROGRESS,green(),0).progress(moveMin/(float)Math.max(1,moveGoal)),moveMin>=moveGoal?"move goal done":String.format(Locale.US,"%d min to your %d min goal",moveGoal-moveMin,moveGoal));
-        glance(r2,"SESSIONS",String.valueOf(sessions+(prefs.getBoolean("active",false)?1:0)),"today",purple(),"▶",new MiniChartView(this,th,MiniChartView.BARS,purple(),0).bars(weekMin,0),walks+" walk · "+runs+" run · minutes, 7 days");
-        // Walking vs running: everyday steps count as walking; running is what sessions recorded as running.
-        double runKm=distanceByType(hist,today,"Run"),walkKm=Math.max(0,dist[0]-runKm);
-        LinearLayout r3=glanceRow();
-        LinearLayout wr=col();wr.setPadding(dp(14),dp(14),dp(14),dp(12));GradientDrawable wg=shape(panel,20);wg.setStroke(dp(1),line);wr.setBackground(wg);r3.addView(wr,new LinearLayout.LayoutParams(0,-2,1));
-        LinearLayout wh=row();wr.addView(wh);
-        LinearLayout wl=col();wh.addView(wl,new LinearLayout.LayoutParams(0,-2,1));wl.addView(tx("● WALKING",10,teal(),true));wl.addView(tx(String.format(Locale.US,"%.2f km",walkKm),20,ink,true));wl.addView(tx(formatDuration(durationByType(hist,today,"Walk"))+" in sessions",10,muted,false));
-        LinearLayout rl=col();rl.setGravity(Gravity.END);wh.addView(rl,new LinearLayout.LayoutParams(0,-2,1));TextView rlt=tx("RUNNING ●",10,pink(),true);rlt.setGravity(Gravity.END);rl.addView(rlt);TextView rlv=tx(String.format(Locale.US,"%.2f km",runKm),20,ink,true);rlv.setGravity(Gravity.END);rl.addView(rlv);TextView rld=tx(formatDuration(durationByType(hist,today,"Run"))+" in sessions",10,muted,false);rld.setGravity(Gravity.END);rl.addView(rld);
-        LinearLayout.LayoutParams sbp=lp(-1,14);sbp.topMargin=dp(10);wr.addView(new MiniChartView(this,th,MiniChartView.SPLIT,teal(),pink()).split((float)walkKm,(float)runKm),sbp);
-        // Streak and the average of the last seven finished days (today is still counting, so it is left out).
-        int[] st2=DaySteps.streaks(dayTotals,dailyGoal());long sum=0;int days=0;long[] last7=new long[7];
-        for(int i=0;i<7;i++){Calendar d=Calendar.getInstance();d.add(Calendar.DAY_OF_YEAR,i-6);Long v=dayTotals.get(dateKey(d));last7[i]=v==null?0:v;}
-        for(int i=1;i<=7;i++){Calendar d=Calendar.getInstance();d.add(Calendar.DAY_OF_YEAR,-i);Long v=dayTotals.get(dateKey(d));if(v!=null&&v>0){sum+=v;days++;}}
-        long avg=days==0?0:sum/days,now=DaySteps.todayTotal(this);
-        LinearLayout r4=glanceRow();
-        glance(r4,"STREAK",String.valueOf(st2[0]),st2[0]==1?"day":"days",flame(),"★",new MiniChartView(this,th,MiniChartView.PROGRESS,flame(),0).progress(st2[1]==0?0:st2[0]/(float)st2[1]),st2[0]>=st2[1]&&st2[0]>0?"your best ever":String.format(Locale.US,"best %d · %d to beat it",st2[1],st2[1]-st2[0]+1));
-        glance(r4,"DAILY AVG",days==0?"—":String.format(Locale.US,"%,d",avg),"",indigo(),"≈",new MiniChartView(this,th,MiniChartView.BARS,indigo(),0).bars(last7,dailyGoal()),days==0?"no finished days yet":String.format(Locale.US,"past 7 days · today %d%% of it",Math.round(now*100f/Math.max(1,avg))));
-        // Floors: Health Connect's count or Kadamm's barometer sessions, whichever is higher; 7 days as bars.
-        double[] fl=Pro.floors(this,hist,today);long[] fw=new long[7];long fsum=0;int fdays=0;
-        for(int i=0;i<7;i++){Calendar d=Calendar.getInstance();d.add(Calendar.DAY_OF_YEAR,i-6);double[] x=Pro.floors(this,hist,dateKey(d));fw[i]=x[0]<0?0:Math.round(x[0]);if(x[0]>=0&&i<6){fsum+=fw[i];fdays++;}}
-        LinearLayout r5=glanceRow();
-        glance(r5,"FLOORS",fl[0]<0?"—":String.valueOf(Math.round(fl[0])),fl[0]<0?"":"today",teal(),"⌃",new MiniChartView(this,th,MiniChartView.PROGRESS,teal(),0).progress(fl[0]<0?0:(float)(fl[0]/10)),fl[0]<0?Pro.floorsMissing(this):fl[1]==1?"from Health Connect · 10 is a good day":fl[1]==3?"from your watch · 10 is a good day":"from your sessions · 10 is a good day");
-        glance(r5,"FLOORS · 7 DAYS",fdays==0?"—":String.format(Locale.US,"%.1f",fsum/(double)fdays),fdays==0?"":"a day",teal(),"▦",new MiniChartView(this,th,MiniChartView.BARS,teal(),0).bars(fw,10),fdays==0?"no floors counted yet":"average of the past 6 days");
+        // Everyday steps count as walking; running is what sessions recorded as running.
+        double[] dist=DaySteps.distanceToday(this);double runKm=distanceByType(hist,today,"Run"),walkKm=Math.max(0,dist[0]-runKm);
+        // The average leaves today out: it's still counting.
+        int[] run=DaySteps.streaks(dayTotals,dailyGoal());long sum=0;int days=0;for(int i=1;i<=7;i++){Calendar d=Calendar.getInstance();d.add(Calendar.DAY_OF_YEAR,-i);Long v=dayTotals.get(dateKey(d));if(v!=null&&v>0){sum+=v;days++;}}
+        double[] fl=Pro.floors(this,hist,today);double fsum=0;int fdays=0;for(int i=1;i<7;i++){Calendar d=Calendar.getInstance();d.add(Calendar.DAY_OF_YEAR,-i);double[] x=Pro.floors(this,hist,dateKey(d));if(x[0]>=0){fsum+=Math.round(x[0]);fdays++;}}
+        java.util.List<HomeStat> out=new java.util.ArrayList<>();
+        out.add(new HomeStat(R.drawable.ic_timer,"Active time",(float)moveMin,"min",0,moveMin>=moveGoal?"move goal done":(moveGoal-moveMin)+" min to your goal",Tone.Goals));
+        SleepTracker.Night night=SleepTracker.night(this,today);
+        out.add(new HomeStat(R.drawable.ic_moon,"Sleep",null,"",0,night==null?"No sleep recorded":(night.estimate?"estimate · ":"")+"score "+SleepTracker.score(this,hist,night).total,Tone.Sleep,night==null?null:night.asleep/60+":"+String.format(Locale.US,"%02d",night.asleep%60)+" h","Sleep"));
+        out.add(new HomeStat(R.drawable.ic_calendar,"Sessions",(float)sessions,"today",0,walks+" walk · "+runs+" run",Tone.Water));
+        out.add(new HomeStat(R.drawable.ic_walk,"Walking",data?(Float)(float)walkKm:null,"km",2,data?formatDuration(durationByType(hist,today,"Walk"))+" in sessions":"No steps counted yet",Tone.Steps));
+        out.add(new HomeStat(R.drawable.ic_run,"Running",(float)runKm,"km",2,formatDuration(durationByType(hist,today,"Run"))+" in sessions",Tone.Calories));
+        out.add(new HomeStat(R.drawable.ic_flame,"Goal streak",(float)run[0],run[0]==1?"day":"days",0,run[0]>0&&run[0]>=run[1]?"your best ever":"best "+run[1],Tone.Calories));
+        out.add(new HomeStat(R.drawable.ic_chart,"Daily average",days==0?null:(Float)(float)(sum/days),"steps",0,days==0?"No finished days yet":"past 7 days",Tone.Water));
+        out.add(new HomeStat(R.drawable.ic_layers,"Floors",fl[0]<0?null:(Float)(float)Math.round(fl[0]),"today",0,fl[0]<0?Pro.floorsMissing(this):fdays==0?"10 is a good day":String.format(Locale.US,"%.1f a day lately",fsum/fdays),Tone.Distance));
+        home().setStats(out);addGlass(home().getGlance());
     }
-    private void renderDistanceGoal(JSONArray hist){}
     private void loadIdleLocation(){
         hasIdle=false;
         try{
@@ -2534,7 +2513,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));
         syncWatch=SyncManager.observe(st->{if(st.getRunning())syncStarted();else syncEnded();if(st.getRunning()||st.getRevision()==shownRev)return;shownRev=st.getRevision();String now=healthPrint(false);boolean changed=!now.equals(shownPrint);shownPrint=now;StepsWidget.refresh(this);if((changed||"WatchSetup".equals(page))&&resumed&&!dragging&&java.util.Arrays.asList("Health","Today","Body","Profile","Trainer","WatchSetup","History","Goals").contains(page)){int y=scroller.getScrollY();renderPageNow();scroller.post(()->scroller.scrollTo(0,y));}});
     }
     private void refreshHealth(boolean force){
-        long now=android.os.SystemClock.elapsedRealtime();if(!force&&now-lastHealthRefresh<120000)return;lastHealthRefresh=now;
+        long now=android.os.SystemClock.elapsedRealtime();if(!force&&now-lastHealthRefresh<120000)return;lastHealthRefresh=now;syncWanted=force;
         Weather.fill(this);
         HealthSync.refresh(this,()->syncing=false);
     }
@@ -2589,7 +2568,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));
     private String sessionLabel(JSONObject o){String name=o.optString("name","").trim();return name.isEmpty()?o.optString("type","Walk"):name;}
     private String sessionTitle(JSONObject o){String name=o.optString("name","").trim();return name.isEmpty()?o.optString("type","Walk")+" complete":name;}
     // ---- Route replay ----
-    private android.widget.ImageView heroShare;private android.animation.ValueAnimator replayAnim;private Runnable replayExit;
+    private android.animation.ValueAnimator replayAnim;private Runnable replayExit;
     /** Play, scrub and speed controls under the session map, and a live caption on the map while it plays. */
     private void replayControls(FrameLayout mapBox,RouteView rv,JSONObject o){
         TextView hud=tx("",12,Color.WHITE,true);hud.setPadding(dp(10),dp(6),dp(10),dp(6));hud.setBackground(shape(Color.argb(225,22,22,26),12));hud.setVisibility(View.GONE);
@@ -3832,7 +3811,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));
         LinearLayout c=card();LinearLayout r=row();c.addView(r);
         android.widget.ImageView ic=icon(R.drawable.ic_chart,accentOn,8);ic.setBackground(shape(indigo(),12));r.addView(ic,lp(38,38));
         LinearLayout t=col();LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,-2,1);tp.leftMargin=dp(12);r.addView(t,tp);t.addView(tx("Reports",15,ink,true));t.addView(tx("Weekly, monthly and custom ranges",11,muted,false));
-        r.addView(tx("›",24,muted,false));c.setFocusable(true);c.setBackground(rippleOn(panel,16));GradientDrawable g=(GradientDrawable)shape(panel,16);g.setStroke(dp(1),line);c.setBackground(ripple(g));c.setOnClickListener(v->navigate("Reports"));
+        r.addView(tx("›",24,muted,false));c.setFocusable(true);c.setOnClickListener(v->navigate("Reports"));
     }
     /** Blue thumb when on, grey when off, so a switch never looks on while it is off. */
     private android.content.res.ColorStateList switchTint(){return new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked},{}},new int[]{lime,darkTheme?Color.rgb(154,160,166):Color.rgb(189,193,198)});}
@@ -4165,7 +4144,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));
         if(pm!=null&&!pm.isIgnoringBatteryOptimizations(getPackageName()))items.add(new Object[]{"Run in the background","Without it, Android pauses Kadamm when closed, so watch data and steps stop syncing for hours.","Allow",(Runnable)()->{try{startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,Uri.parse("package:"+getPackageName())));}catch(Exception e){openAppSettings();}}});
         accessShown=!items.isEmpty();if(items.isEmpty())return;
         SharedPreferences ks=getSharedPreferences("kadamm_settings",MODE_PRIVATE);if(home&&System.currentTimeMillis()<ks.getLong("accessHiddenUntil",0)){accessShown=false;return;}
-        LinearLayout c=card();c.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{blend(panel,lime,darkTheme?.16f:.08f),panel}){{setCornerRadius(dp(16));setStroke(dp(1),blend(line,lime,.35f));}});
+        LinearLayout c=card();c.setBackground(glass(16,Tone.Goals));
         LinearLayout h=row();h.setGravity(Gravity.CENTER_VERTICAL);c.addView(h,lp(-1,-2));TextView t=tx("SET UP ACCESS",10,lime,true);t.setLetterSpacing(.08f);h.addView(t,new LinearLayout.LayoutParams(0,-2,1));
         h.addView(tx(items.size()+(items.size()==1?" step left":" steps left"),11,muted,true));
         if(home){TextView hide=tx("Hide",12,lime,true);hide.setPadding(dp(12),dp(6),dp(4),dp(6));hide.setContentDescription("Hide for a week");hide.setOnClickListener(v->{ks.edit().putLong("accessHiddenUntil",System.currentTimeMillis()+7L*86400000L).apply();toast("Hidden for a week. Permissions are in Profile › App settings.");renderPageNow();});h.addView(hide);}
@@ -4447,7 +4426,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));
     // ---- Achievements: badges and challenges ----
     private void renderBadgeBanner(JSONArray hist){
         boolean full=SessionMetrics.ready();java.util.List<Progress.Badge> fresh=Progress.unseen(this,Progress.badges(full?this:null,hist,dayTotals,dailyGoal()),full);if(fresh.isEmpty())return;
-        LinearLayout c=card();GradientDrawable g=shape(blend(panel,flame(),darkTheme?.18f:.10f),16);g.setStroke(dp(1),blend(line,flame(),.4f));c.setBackground(g);
+        LinearLayout c=card();c.setBackground(glass(16,Tone.Calories));
         LinearLayout r=row();c.addView(r);android.widget.ImageView ic=icon(R.drawable.ic_trophy,accentOn,8);ic.setBackground(shape(flame(),12));r.addView(ic,lp(40,40));
         LinearLayout t=col();LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,-2,1);tp.leftMargin=dp(12);r.addView(t,tp);
         StringBuilder names=new StringBuilder();for(int i=0;i<Math.min(3,fresh.size());i++){if(names.length()>0)names.append(", ");names.append(fresh.get(i).name);}if(fresh.size()>3)names.append(" and "+(fresh.size()-3)+" more");

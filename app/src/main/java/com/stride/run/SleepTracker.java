@@ -150,6 +150,19 @@ final class SleepTracker {
         r.sdBed=sd(b);r.sdWake=sd(w);r.avgBed=(int)Math.round(mean(b));r.avgWake=(int)Math.round(mean(w));
         r.score=(int)Math.round(Math.max(0,Math.min(100,100-(r.sdBed+r.sdWake)/2/1.2)));return r;
     }
+    /** The night's score, with its times compared to the nights of the two weeks before it. */
+    static SleepScore score(Context c,JSONArray hist,Night n){int need=Pro.sleepNeed(c,hist,n.day).total;return SleepScore.of(n.asleep,need,n.staged,n.light,n.deep,n.rem,n.awake,offUsual(c,n));}
+    /** How far this night's bedtime and wake time were from your usual ones (average, minutes); −1 with fewer than 5 nights. */
+    static int offUsual(Context c,Night n){
+        List<Double> b=new ArrayList<>(),w=new ArrayList<>();Calendar d=Calendar.getInstance();try{d.setTime(DaySteps.parseDay(n.day));}catch(Exception e){return -1;}
+        for(int i=0;i<14;i++){d.add(Calendar.DAY_OF_YEAR,-1);Night x=night(c,DaySteps.key(d.getTimeInMillis()));if(x!=null&&x.asleep>=180){b.add((double)x.bedMin());w.add((double)x.wakeMin());}}
+        if(b.size()<5)return -1;return (int)Math.round((Math.abs(n.bedMin()-Vitals.median(b))+Math.abs(n.wakeMin()-Vitals.median(w)))/2);
+    }
+    /** Kinds of advice you turned down in the last 30 days. */
+    static java.util.Set<String> muted(Context c){
+        java.util.Set<String> out=new java.util.HashSet<>();try{JSONObject o=new JSONObject(p(c).getString("adviceNo","{}"));for(java.util.Iterator<String> i=o.keys();i.hasNext();){String k=i.next();if(System.currentTimeMillis()-o.optLong(k)<30L*86400000L)out.add(k);}}catch(Exception ignored){}return out;
+    }
+    static void mute(Context c,String kind,boolean no){try{JSONObject o=new JSONObject(p(c).getString("adviceNo","{}"));if(no)o.put(kind,System.currentTimeMillis());else o.remove(kind);p(c).edit().putString("adviceNo",o.toString()).apply();}catch(Exception ignored){}}
     static double mean(double[] a){double s=0;for(double v:a)s+=v;return s/a.length;}
     static double sd(double[] a){double m=mean(a),s=0;for(double v:a)s+=(v-m)*(v-m);return Math.sqrt(s/a.length);}
     static String clock(int minutes){int m=((minutes%1440)+1440)%1440;int h=m/60;return String.format(Locale.US,"%d:%02d %s",h%12==0?12:h%12,m%60,h<12?"am":"pm");}

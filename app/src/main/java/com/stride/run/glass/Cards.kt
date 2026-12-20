@@ -104,19 +104,25 @@ fun Modifier.glassClick(label: String? = null, role: Role = Role.Button, enabled
 @Composable fun MetricIcon(@DrawableRes icon: Int, tone: Tone, size: Dp = 40.dp) { val p = LocalPalette.current
     Box(Modifier.size(size).background(p.well, CircleShape).border(1.dp, p.metric(tone).copy(alpha = .35f), CircleShape), Alignment.Center) { Image(painterResource(icon), null, Modifier.size(size * .5f), colorFilter = ColorFilter.tint(p.metric(tone))) } }
 
-/** One figure with its icon. A null [value] means there's no data: it shows a dash and [missing], never a zero. */
-@Composable fun StatTile(@DrawableRes icon: Int, label: String, value: Float?, unit: String, tone: Tone, modifier: Modifier = Modifier, decimals: Int = 0, missing: String = "No data yet", onClick: (() -> Unit)? = null) {
+/** One figure with its icon. A null [value] means there's no data: it shows [missing], never a zero. [note]: what the figure covers, such as "est. from steps". [text]: shown instead of a number, such as "7:01". */
+@Composable fun StatTile(@DrawableRes icon: Int, label: String, value: Float?, unit: String, tone: Tone, modifier: Modifier = Modifier, decimals: Int = 0, missing: String = "No data yet", note: String = "", text: String? = null, onClick: (() -> Unit)? = null) {
     val p = LocalPalette.current
     GlassCardCheap(modifier.semantics(mergeDescendants = true) {}, tone, Radius.tile, Space.l, onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            MetricIcon(icon, tone); Spacer(Modifier.width(Space.m))
-            Column(Modifier.weight(1f)) {
-                GlassText(label, style = Type.label, color = p.textMuted, maxLines = 1)
-                if (value == null) GlassText(missing, Modifier.heightIn(min = 34.dp), Type.label) else Row { AnimatedCounter(value, Modifier.alignByBaseline(), Type.figure, decimals); GlassText(unit, Modifier.alignByBaseline().padding(start = 4.dp), Type.heading, maxLines = 1) }
-            }
+        Row(verticalAlignment = Alignment.CenterVertically) { MetricIcon(icon, tone, 36.dp); Spacer(Modifier.width(10.dp)); GlassText(label, style = Type.label, color = p.textMuted, maxLines = 2) }
+        Spacer(Modifier.heightIn(min = Space.s))
+        if (text != null) { GlassText(text, style = Type.figure, maxLines = 1); GlassText(note, style = Type.small, color = p.textMuted, maxLines = 2) }
+        else if (value == null) GlassText(missing, style = Type.label) else {
+            Row { AnimatedCounter(value, Modifier.alignByBaseline(), Type.figure, decimals); GlassText(unit, Modifier.alignByBaseline().padding(start = 5.dp), Type.label, maxLines = 1) }
+            if (note.isNotEmpty()) GlassText(note, style = Type.small, color = p.textMuted, maxLines = 2)
         }
     }
 }
+
+/** A small capsule button with an icon. */
+@Composable fun Chip(@DrawableRes icon: Int, text: String, label: String, onClick: () -> Unit) { val p = LocalPalette.current
+    Box(Modifier.heightIn(min = Space.touch).semantics(mergeDescendants = true) { contentDescription = "$label: $text" }.glassClick(radius = Radius.row, onClick = onClick), Alignment.Center) {
+        Row(Modifier.background(p.well, CircleShape).border(1.dp, p.borderTop.copy(alpha = .3f), CircleShape).padding(horizontal = Space.m, vertical = 7.dp).clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically) {
+            Image(painterResource(icon), null, Modifier.size(16.dp), colorFilter = ColorFilter.tint(p.metric(Tone.Steps))); Spacer(Modifier.width(6.dp)); GlassText(text, style = Type.small, maxLines = 1) } } }
 
 /** A settings capsule. The whole row is the button; [trailing] shows its state (a [UnitChip], a [GlassSwitch], a value). */
 @Composable fun GlassSettingsRow(@DrawableRes icon: Int, title: String, modifier: Modifier = Modifier, subtitle: String? = null, tone: Tone = Tone.Neutral, onClick: (() -> Unit)? = null, trailing: @Composable () -> Unit = {}) {

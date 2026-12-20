@@ -83,10 +83,10 @@ private fun DrawScope.ring(progress: Float, width: Float, track: Color, colors: 
 class Bar(val label: String, val value: Float?, val description: String)
 
 /** Rounded bars that grow in one after another; the selected one is coloured, with its value above. [onBefore]/[onAfter]: the week arrows, null when there's nowhere to go. */
-@Composable fun RoundedBarChart(title: String, bars: List<Bar>, selected: Int, modifier: Modifier = Modifier, height: Dp = 170.dp, format: (Float) -> String = { String.format(Locale.getDefault(), "%,.0f", it) }, onBefore: (() -> Unit)? = null, onAfter: (() -> Unit)? = null, onSelect: (Int) -> Unit) {
+@Composable fun RoundedBarChart(title: String, bars: List<Bar>, selected: Int, modifier: Modifier = Modifier, height: Dp = 170.dp, format: (Float) -> String = { String.format(Locale.getDefault(), "%,.0f", it) }, onBefore: (() -> Unit)? = null, onAfter: (() -> Unit)? = null, arrows: Boolean = true, onSelect: (Int) -> Unit) {
     val p = LocalPalette.current; val top = (bars.maxOfOrNull { it.value ?: 0f } ?: 0f).coerceAtLeast(1f); val still = LocalReducedMotion.current
     Column(modifier) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Arrow("‹", "Previous week", onBefore); GlassText(title, Modifier.weight(1f), Type.heading, align = TextAlign.Center, maxLines = 1); Arrow("›", "Next week", onAfter) }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { if (arrows) Arrow("‹", "Previous week", onBefore); GlassText(title, Modifier.weight(1f), Type.heading, align = TextAlign.Center, maxLines = 1); if (arrows) Arrow("›", "Next week", onAfter) }
         Spacer(Modifier.height(Space.m))
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(2.dp)) { bars.forEachIndexed { i, b ->
             val grow = remember { Animatable(0f) }; val spec = motion<Float>(Springs.lively()); val on = i == selected
@@ -108,7 +108,7 @@ class Bar(val label: String, val value: Float?, val description: String)
 }
 private fun Modifier.wide() = wrapContentWidth(unbounded = true)
 
-@Composable private fun Arrow(sign: String, label: String, go: (() -> Unit)?) { val p = LocalPalette.current
+@Composable fun Arrow(sign: String, label: String, go: (() -> Unit)?) { val p = LocalPalette.current
     Box(Modifier.size(Space.touch).alpha(if (go == null) .35f else 1f).semantics { contentDescription = label }.glassClick(enabled = go != null, radius = Radius.row) { go?.invoke() }, Alignment.Center) {
         Canvas(Modifier.size(8.dp, 14.dp)) { val w = 2.dp.toPx(); val tip = if (sign == "‹") 0f else size.width; val end = size.width - tip; drawLine(p.text, Offset(end, 0f), Offset(tip, size.height / 2), w, StrokeCap.Round); drawLine(p.text, Offset(tip, size.height / 2), Offset(end, size.height), w, StrokeCap.Round) } } }
 

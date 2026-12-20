@@ -334,7 +334,7 @@ final class Pro {
     /** Whether any app has shared floors with Health Connect in the last 30 days. */
     static boolean floorsShared(Context c){return !Vitals.series(Vitals.all(c),"floors").isEmpty()||c.getSharedPreferences("kadamm_health",Context.MODE_PRIVATE).getBoolean("watchBaro",false);}
     /** Why there's no floor count, in a few words for a tile. */
-    static String floorsMissing(Context c){return floorsShared(c)?"none counted yet today":"no app shares floors · sessions count them";}
+    static String floorsMissing(Context c){return floorsShared(c)?"None counted yet today":"No app shares floors";}
 
     // ---- Which watch ----
     /** The apps and watches Health Connect data came from, and when it last synced. */

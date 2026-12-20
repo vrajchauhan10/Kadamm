@@ -154,10 +154,10 @@ class DockTab(val label: String, @DrawableRes val icon: Int)
         Box(Modifier.fillMaxSize().background(LocalPalette.current.overlayScrim).semantics { contentDescription = closeLabel; onClick { onClose(); true } }.pointerInput(Unit) { detectTapGestures { onClose() } }) }
 }
 
-@Composable fun GlassButton(text: String, modifier: Modifier = Modifier, main: Boolean = true, danger: Boolean = false, onClick: () -> Unit) {
-    val p = LocalPalette.current
+@Composable fun GlassButton(text: String, modifier: Modifier = Modifier, main: Boolean = true, danger: Boolean = false, @DrawableRes icon: Int = 0, onClick: () -> Unit) {
+    val p = LocalPalette.current; val ink = if (!main) p.text else if (danger) (if (p.dark) DeepOcean.Light else DeepOcean.Dark).bad else p.onPill
     Box(modifier.heightIn(min = 50.dp).glassClick(radius = Radius.row, onClick = onClick).then(if (main) Modifier.background(p.pill, CircleShape) else Modifier.background(p.well, CircleShape).border(1.dp, p.borderTop.copy(alpha = .3f), CircleShape)).padding(horizontal = Space.l, vertical = Space.m), Alignment.Center) {
-        GlassText(text, style = Type.label, color = if (!main) p.text else if (danger) (if (p.dark) DeepOcean.Light else DeepOcean.Dark).bad else p.onPill, maxLines = 1) }
+        Row(verticalAlignment = Alignment.CenterVertically) { if (icon != 0) { Image(painterResource(icon), null, Modifier.size(20.dp), colorFilter = ColorFilter.tint(ink)); Spacer(Modifier.width(Space.s)) }; GlassText(text, style = Type.label, color = ink, maxLines = 1) } }
 }
 
 /** The side menu: a blurred sheet of glass that slides in from the left over the dimmed page. Tapping beside it or dragging it left closes it. */
