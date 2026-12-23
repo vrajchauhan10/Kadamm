@@ -90,7 +90,7 @@ class SettingsPage(activity: ComponentActivity) {
         is SettingsForm.Choice -> GlassChoiceRow(i.icon, i.title, i.options, i.selected, i.sub, i.tone) { i.set.accept(it) }
         is SettingsForm.Need -> GlassCardCheap(Modifier.fillMaxWidth(), i.tone, Radius.row, Space.l) {
             Row(verticalAlignment = Alignment.CenterVertically) { MetricIcon(i.icon, i.tone); Column(Modifier.weight(1f).padding(start = Space.m)) { GlassText(i.title, style = Type.label); GlassText(i.why, style = Type.small, color = p.textMuted) } }
-            Spacer(Modifier.height(Space.m)); GlassButton(i.action, Modifier.fillMaxWidth().semantics { contentDescription = "${i.action}: ${i.title}" }) { i.go.run() } }
+            Spacer(Modifier.height(Space.m)); GlassButton(i.action, Modifier.fillMaxWidth().semantics { contentDescription = if (i.action.contains(i.title)) i.action else "${i.action}: ${i.title}" }) { i.go.run() } }
         is SettingsForm.Fact -> GlassSettingsRow(i.icon, i.title, Modifier.semantics(mergeDescendants = true) {}, i.sub, i.tone) { GlassText(i.value, style = Type.label, color = if (i.good) p.good else p.textMuted) }
         is SettingsForm.Ring -> GlassCardCheap(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, Tone.Goals, padding = Space.l) { Row(verticalAlignment = Alignment.CenterVertically) {
             GradientRing(i.done / i.of.coerceAtLeast(1).toFloat(), Modifier.size(76.dp), width = 7.dp) { GlassText("${i.done}/${i.of}", style = Type.heading) }
@@ -114,7 +114,8 @@ class SettingsPage(activity: ComponentActivity) {
 /** A settings capsule whose value is a solid chip; touching the row opens its choices below, inside the same glass. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun GlassChoiceRow(@DrawableRes icon: Int, title: String, options: List<String>, selected: Int, subtitle: String? = null, tone: Tone = Tone.Neutral, onSelect: (Int) -> Unit) {
-    val p = LocalPalette.current; var open by remember { mutableStateOf(false) }; val turn by animateFloatAsState(if (open) 180f else 0f, motion(Springs.lively()), label = "arrow"); val now = options.getOrNull(selected) ?: "Choose"
+    val p = LocalPalette.current; key(p) { // a theme change mid-animation would leave the arrow turned
+    var open by remember { mutableStateOf(false) }; val turn by animateFloatAsState(if (open) 180f else 0f, motion(Springs.lively()), label = "arrow"); val now = options.getOrNull(selected) ?: "Choose"
     Column(Modifier.fillMaxWidth().cheapGlass(p, p.metric(tone), Radius.row)) {
         Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "$title: $now"; stateDescription = if (open) "Choices shown" else "Choices hidden" }.glassClick(radius = Radius.row) { open = !open }.heightIn(min = 60.dp).padding(horizontal = Space.m, vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
             MetricIcon(icon, tone); Column(Modifier.weight(1f).padding(horizontal = Space.m)) { GlassText(title, style = Type.label); if (subtitle != null) GlassText(subtitle, style = Type.small, color = p.textMuted) }
@@ -124,5 +125,5 @@ class SettingsPage(activity: ComponentActivity) {
         Unfold(open) { FlowRow(Modifier.padding(start = Space.m, end = Space.m, bottom = Space.s), Arrangement.spacedBy(6.dp)) { options.forEachIndexed { n, o -> val on = n == selected
             Box(Modifier.heightIn(min = Space.touch).semantics { stateDescription = if (on) "Selected" else "Not selected" }.glassClick(role = Role.RadioButton, radius = Radius.row) { open = false; if (!on) onSelect(n) }, Alignment.Center) {
                 GlassText(o, Modifier.background(if (on) p.pill else p.well, CircleShape).padding(horizontal = Space.l, vertical = Space.s), Type.label, if (on) p.onPill else p.text) } } } }
-    }
+    }}
 }
