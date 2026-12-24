@@ -1,5 +1,10 @@
 # Changelog
 
+## 13.2.0 (versionCode 89, in progress)
+New History page, and wraps in your style.
+- History redesigned: the month's steps, goal days, daily average and distance; every day as a bar against your goal; a calendar where each day is a ring of its progress and goal days join into streaks; and the day you touch, with its sessions.
+- Month and year wraps use the colours of the style you chose in Settings › Look, in dark and light.
+
 ## 13.1.0 (versionCode 88)
 Make Kadamm look the way you like, a fairer Recovery score, and a sleep goal you can actually reach.
 

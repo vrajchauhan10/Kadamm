@@ -50,6 +50,7 @@ object ViewColors {
     private fun solid(c: Color, p: Palette) = c.compositeOver(p.background[1]).toArgb()
     private fun card(p: Palette) = p.cardBottom.copy(alpha = (p.cardTop.alpha + p.cardBottom.alpha) / 2).compositeOver(p.cardScrim.compositeOver(p.background[1]))
     @JvmStatic fun background(dark: Boolean) = paletteFor(dark).background[0].toArgb()
+    @JvmStatic fun backgroundEnd(dark: Boolean) = paletteFor(dark).background.last().toArgb()
     @JvmStatic fun surface(dark: Boolean) = card(paletteFor(dark)).toArgb()
     /** Tiles inside a card: see-through in the calm styles, so the glass shows through them too. */
     @JvmStatic fun raised(dark: Boolean): Int { val p = paletteFor(dark); if (!p.decor) return p.text.copy(alpha = if (dark) .07f else .05f).toArgb(); return p.text.copy(alpha = if (dark) .12f else .07f).compositeOver(card(p)).toArgb() }

@@ -124,7 +124,7 @@ final class ShareStudio extends Dialog {
         scene.invalidate();
         targets.removeAllViews();if(noPhoto||mode==MAP&&cards[0]==null)return;
         for(Target t:targets(a,"image/*"))target(t.label,t.icon,0,0,()->send(t));
-        if(mode==STICKER)target("Copy",null,R.drawable.ic_layers,Color.rgb(124,108,242),this::copy);
+        if(mode==STICKER)target("Copy",null,R.drawable.ic_layers,Color.rgb(59,130,246),this::copy);
         if(Build.VERSION.SDK_INT>=29)target("Save",null,R.drawable.ic_download,Color.rgb(30,142,62),this::save);
         target("More apps",null,R.drawable.ic_share,ACCENT,()->send(null));
     }

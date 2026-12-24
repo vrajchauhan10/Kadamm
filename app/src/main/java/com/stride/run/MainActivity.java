@@ -11,6 +11,11 @@ import com.stride.run.glass.GlassDrawable;
 import com.stride.run.glass.GlassPopup;
 import com.stride.run.glass.GlassShell;
 import com.stride.run.glass.HomeActions;
+import com.stride.run.glass.HistoryPage;
+import com.stride.run.glass.HistoryActions;
+import com.stride.run.glass.MonthData;
+import com.stride.run.glass.CalDay;
+import com.stride.run.glass.ChosenDay;
 import com.stride.run.glass.HomeNow;
 import com.stride.run.glass.HomeStat;
 import com.stride.run.glass.HomeTop;
@@ -75,7 +80,7 @@ import java.util.Map;
 
 public class MainActivity extends androidx.activity.ComponentActivity {
     private static final int PERMISSIONS=100;
-    private static final String APP_VERSION="13.1.0";private int dailyGoal(){return getSharedPreferences("kadamm_settings",MODE_PRIVATE).getInt("stepGoal",10000);}
+    private static final String APP_VERSION="13.2.0";private int dailyGoal(){return getSharedPreferences("kadamm_settings",MODE_PRIVATE).getInt("stepGoal",10000);}
     private int bg,panel,raised,lime,violet,accentOn,ink,muted,line,focus,positive,warning,critical; private boolean darkTheme=true;
     private SharedPreferences prefs; private FrameLayout root; private FrameLayout shell; private LinearLayout content,drawer;  private ScrollView scroller; private TextView timer,distance,pace,steps,status,start,accuracyLabel,activityModeLabel;private RouteView route; private Handler handler=new Handler(Looper.getMainLooper()); private String page="Today",activityType="Walk",activityRange="7D"; private Calendar shownMonth=Calendar.getInstance(),selectedDate=Calendar.getInstance(); private JSONObject lastSession; private float gestureDownX,gestureDownY;private long gestureDownAt;
     private static final int STEP_PERMISSION=101;private LinearLayout trackBox,trackStats,trackEnd;private TextView liveSpeed,liveElev,liveKcal;private Map<String,Long> dayTotals;private double idleLat,idleLon;private float idleAcc;private boolean hasIdle,stepListening,stepSetupShown,resumed,syncing;private long lastHealthRefresh;
@@ -554,72 +559,42 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private void healthRow(LinearLayout c,String label,String value,int state){LinearLayout r=row();LinearLayout.LayoutParams p=lp(-1,34);c.addView(r,p);r.addView(tx(label,10,muted,true),new LinearLayout.LayoutParams(0,-2,1));r.addView(tx("●  "+value,11,state,true));}
     private TextView value(LinearLayout parent,String label,String val){LinearLayout c=col();LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);parent.addView(c,p);c.addView(tx(label,9,muted,true));TextView v=tx(val,17,ink,false);v.setTypeface(Typeface.create("monospace",0));LinearLayout.LayoutParams vp=lp(-1,34);vp.topMargin=dp(5);c.addView(v,vp);return v;}
     private Button button(String s,int color,int textColor){Button b=new Button(this);b.setStateListAnimator(null);b.setElevation(0);b.setText(s);b.setTextSize(13);b.setTypeface(Fonts.bold());b.setAllCaps(false);b.setTextColor(textColor);GradientDrawable base=shape(color,11);base.setStroke(dp(1),line);b.setBackground(ripple(base));b.setOnFocusChangeListener((v,has)->{GradientDrawable d=shape(color,11);d.setStroke(dp(has?2:1),has?focus:line);b.setBackground(ripple(d));});return b;}private Button smallChoice(String s,boolean selected){int selectedColor="Run".equals(s)?violet:lime;Button b=button(s,selected?selectedColor:raised,selected?accentOn:ink);return b;}
+    private HistoryPage historyPage;
     private void renderHistory(){
         dayTotals=DaySteps.allDayTotals(this);brand("YOUR ACTIVITY","History",null);
-        JSONArray h=history();int goal=dailyGoal();Calendar now=Calendar.getInstance();
-        LinearLayout month=row();content.addView(month,lp(-1,52));
-        TextView prev=tx("‹",22,ink,false),next=tx("›",22,ink,false);
-        for(TextView b:new TextView[]{prev,next}){b.setGravity(Gravity.CENTER);b.setFocusable(true);b.setBackground(rippleOn(raised,22));}
-        prev.setContentDescription("Previous month");next.setContentDescription("Next month");
-        month.addView(prev,lp(44,44));TextView title=tx(monthName(),18,ink,true);title.setGravity(Gravity.CENTER);month.addView(title,new LinearLayout.LayoutParams(0,-2,1));month.addView(next,lp(44,44));
-        prev.setOnClickListener(v->{shownMonth.add(Calendar.MONTH,-1);renderPage();});next.setOnClickListener(v->{shownMonth.add(Calendar.MONTH,1);renderPage();});
-        Calendar first=(Calendar)shownMonth.clone();first.set(Calendar.DAY_OF_MONTH,1);int days=first.getActualMaximum(Calendar.DAY_OF_MONTH);
-        long monthSteps=0;int goalDays=0,activeDays=0;double monthKm=0;
-        for(int d=1;d<=days;d++){Calendar x=(Calendar)first.clone();x.set(Calendar.DAY_OF_MONTH,d);String k=dateKey(x);Long v=dayTotals.get(k);if(v!=null&&v>0){monthSteps+=v;activeDays++;if(v>=goal)goalDays++;}monthKm+=Math.max(distanceOnDay(h,k),v==null?0:DaySteps.stepKm(this,v));}
-        LinearLayout stats=row();LinearLayout.LayoutParams stp=lp(-1,-2);stp.topMargin=dp(6);content.addView(stats,stp);
-        monthStat(stats,"STEPS",monthSteps>=10000?String.format(Locale.US,"%.0fk",monthSteps/1000d):String.format(Locale.US,"%,d",monthSteps));
-        monthStat(stats,"GOAL DAYS",goalDays+" / "+activeDays);monthStat(stats,"DISTANCE",String.format(Locale.US,"%.1f km",monthKm));
-        // The month as a landscape: peaks above the goal horizon are goal days.
-        long[] mv=new long[days];int lastDay=-1;for(int d=1;d<=days;d++){Calendar x=(Calendar)first.clone();x.set(Calendar.DAY_OF_MONTH,d);if(x.after(now)&&!isSameDate(x,now))break;lastDay=d-1;Long v=dayTotals.get(dateKey(x));mv[d-1]=v==null?0:v;}
-        if(lastDay>=2){LinearLayout land=card();LinearLayout lh=row();land.addView(lh);lh.addView(tx("Month at a glance",15,ink,true),new LinearLayout.LayoutParams(0,-2,1));lh.addView(tx("touch to read a day",10,muted,false));
-            LinearLayout.LayoutParams lvp=lp(-1,190);lvp.topMargin=dp(8);land.addView(new LandscapeView(this,chartTheme(),mv,goal,lastDay),lvp);
-            long best=0,sum=0;int counted=0;for(int i=0;i<=lastDay;i++){sum+=mv[i];if(mv[i]>0)counted++;best=Math.max(best,mv[i]);}
-            LinearLayout ls=row();LinearLayout.LayoutParams lsp=lp(-1,-2);lsp.topMargin=dp(10);land.addView(ls,lsp);
-            chartStat(ls,"DAILY AVERAGE",String.format(Locale.US,"%,d",counted>0?sum/counted:0));chartStat(ls,"GOAL DAYS",goalDays+" of "+(lastDay+1));chartStat(ls,"BEST DAY",String.format(Locale.US,"%,d",best));}
-        LinearLayout cal=card();
-        // Month name and share: the calendar goes out as a picture, goal days and streaks as they look here.
-        LinearLayout chd=row();chd.setGravity(Gravity.CENTER_VERTICAL);cal.addView(chd,lp(-1,-2));TextView cm=tx(new SimpleDateFormat("MMMM yyyy",Locale.getDefault()).format(shownMonth.getTime()).toUpperCase(Locale.getDefault()),10,muted,true);cm.setLetterSpacing(.08f);chd.addView(cm,new LinearLayout.LayoutParams(0,-2,1));
-        chd.addView(shareCardIcon("calendar","Share your month",String.format(Locale.US,"%s on Kadamm: goal reached on %d days, %,d steps.",new SimpleDateFormat("MMMM yyyy",Locale.US).format(shownMonth.getTime()),goalDays,monthSteps)),lp(36,36));
-        LinearLayout dr=row();cal.addView(dr);
-        if(scrollToCalendar){scrollToCalendar=false;cal.post(()->scroller.smoothScrollTo(0,Math.max(0,cal.getTop()-dp(12))));}
-        for(String d:new String[]{"M","T","W","T","F","S","S"}){TextView t=tx(d,11,muted,true);t.setGravity(Gravity.CENTER);dr.addView(t,new LinearLayout.LayoutParams(0,dp(28),1));}
-        int offset=(first.get(Calendar.DAY_OF_WEEK)+5)%7,weeks=(offset+days+6)/7;KadammTheme theme=chartTheme();
-        for(int wk=0;wk<weeks;wk++){
-            LinearLayout rr=row();cal.addView(rr,lp(-1,50));
-            for(int col=0;col<7;col++){
-                int n=wk*7+col-offset+1;
-                if(n<1||n>days){rr.addView(new View(this),new LinearLayout.LayoutParams(0,-1,1));continue;}
-                Calendar date=(Calendar)shownMonth.clone();date.set(Calendar.DAY_OF_MONTH,n);String key=dateKey(date);Long v=dayTotals.get(key);
-                int sessions=countOn(h,key,null);boolean future=date.after(now)&&!isSameDate(date,now);
-                // Goal days next to goal days in the same week row join into one chain.
-                Calendar pd=(Calendar)date.clone();pd.add(Calendar.DAY_OF_YEAR,-1);Calendar nd=(Calendar)date.clone();nd.add(Calendar.DAY_OF_YEAR,1);Long pv=dayTotals.get(dateKey(pd)),nv=dayTotals.get(dateKey(nd));
-                boolean hit=v!=null&&v>=goal,linkL=hit&&col>0&&n>1&&pv!=null&&pv>=goal,linkR=hit&&col<6&&n<days&&nv!=null&&nv>=goal&&!nd.after(now);
-                DayCellView cell=new DayCellView(this,theme,n,v==null?-1f:v/(float)Math.max(1,goal),isSameDate(date,now),isSameDate(date,selectedDate),sessions>0,future,linkL,linkR);
-                cell.setFocusable(true);cell.setContentDescription(new SimpleDateFormat("EEEE, d MMMM",Locale.getDefault()).format(date.getTime())+(v==null?", no step data":String.format(Locale.US,", %,d steps",v))+", "+sessions+(sessions==1?" session":" sessions"));
-                cell.setOnClickListener(x->{selectedDate=(Calendar)date.clone();renderPageNow();});
-                cell.setOnLongClickListener(x->{showSessionCountPopup(cell,date,sessions);return true;});
-                rr.addView(cell,new LinearLayout.LayoutParams(0,-1,1));
-            }
-        }
-        LinearLayout legend=row();LinearLayout.LayoutParams lgp=lp(-1,-2);lgp.topMargin=dp(10);cal.addView(legend,lgp);
-        int chain=0,run2=0;for(int d=0;d<=lastDay;d++){if(mv[d]>=goal){run2++;chain=Math.max(chain,run2);}else run2=0;}
-        for(String[] lg:new String[][]{{"▬","Goal day · joined = streak"},{"▁","Progress"},{"•","Session"}}){int col=lg[1].startsWith("Goal")?positive:lg[1].startsWith("Progress")?lime:muted;TextView a=tx(lg[0]+" ",12,col,true);legend.addView(a);TextView b2=tx(lg[1],10,muted,false);LinearLayout.LayoutParams bp2=lp(-2,-2);bp2.rightMargin=dp(12);legend.addView(b2,bp2);}
-        int[] st=DaySteps.streaks(dayTotals,goal);
-        TextView streak=tx(String.format(Locale.US,"Streak %d %s  ·  best %d  ·  month's longest chain %d",st[0],st[0]==1?"day":"days",st[1],chain),12,lime,true);LinearLayout.LayoutParams srp=lp(-1,-2);srp.topMargin=dp(6);cal.addView(streak,srp);
-        String sk=dateKey(selectedDate);Long sv=dayTotals.get(sk);long sSteps=sk.equals(todayKey())?DaySteps.todayTotal(this):(sv==null?-1:sv);
-        LinearLayout sel=card();LinearLayout sh=row();sel.addView(sh);
-        sh.addView(tx(new SimpleDateFormat("EEEE, d MMMM",Locale.getDefault()).format(selectedDate.getTime()),15,ink,true),new LinearLayout.LayoutParams(0,-2,1));
-        if(isSameDate(selectedDate,now)){TextView badge=tx("TODAY",9,lime,true);badge.setPadding(dp(8),dp(3),dp(8),dp(3));badge.setBackground(shape(blend(panel,lime,darkTheme?.22f:.12f),10));sh.addView(badge);}
-        LinearLayout big=row();LinearLayout.LayoutParams bgp=lp(-1,-2);bgp.topMargin=dp(10);sel.addView(big,bgp);
-        big.addView(tx(sSteps<0?"—":String.format(Locale.US,"%,d",sSteps),30,ink,true));
-        TextView of=tx(sSteps<0?"  no step data":String.format(Locale.US,"  of %,d steps · %d%%",goal,Math.round(sSteps*100f/Math.max(1,goal))),12,muted,false);big.addView(of);
-        ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(Math.max(1,goal));bar.setProgress((int)Math.max(0,Math.min(goal,sSteps)));bar.setProgressTintList(android.content.res.ColorStateList.valueOf(lime));bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(raised));
-        LinearLayout.LayoutParams bp=lp(-1,8);bp.topMargin=dp(8);bp.bottomMargin=dp(6);sel.addView(bar,bp);
-        double km=Math.max(totalDistanceOn(h,sk),sk.equals(todayKey())?DaySteps.distanceToday(this)[0]:DaySteps.distanceOn(this,sk,sSteps,0));long ms=durationOn(h,sk);int count=countOn(h,sk,null);
-        detailRow(sel,"DISTANCE",String.format(Locale.US,"%.2f km",km),"ACTIVE TIME",formatDuration(ms));
-        long dayKcal=0;for(int i=0;i<h.length();i++){JSONObject o=h.optJSONObject(i);if(o!=null&&dateKey(o).equals(sk))dayKcal+=o.optLong("calories",Math.round(o.optDouble("distanceKm",0)*65));}detailRow(sel,"SESSION CALORIES",dayKcal+" kcal active","SESSIONS",String.valueOf(count));
+        if(historyPage==null)historyPage=new HistoryPage(this,new HistoryActions(){
+            @Override public void move(int by){shownMonth.add(Calendar.MONTH,by);Calendar c=(Calendar)shownMonth.clone();Calendar now=Calendar.getInstance();
+                // The chosen day follows into the month shown: today in this month, else its last day with steps.
+                if(c.get(Calendar.YEAR)==now.get(Calendar.YEAR)&&c.get(Calendar.MONTH)==now.get(Calendar.MONTH))selectedDate=now;else{c.set(Calendar.DAY_OF_MONTH,c.getActualMaximum(Calendar.DAY_OF_MONTH));selectedDate=c;}showHistory();}
+            @Override public void choose(String key){Calendar c=Calendar.getInstance();try{c.setTime(new SimpleDateFormat("yyyy-MM-dd",Locale.US).parse(key));}catch(Exception e){return;}selectedDate=c;showHistory();}
+            @Override public void share(){MonthData m=historyShown;if(m==null)return;shareViews(m.getTitle(),String.format(Locale.US,"%s on Kadamm: goal reached on %d days, %,d steps.",m.getTitle(),m.getGoalDays(),m.getSteps()),java.util.Collections.singletonList(historyPage.getView()),null);}
+            @Override public void sessions(String key){summaryDay=key;navigate("DaySummary");}
+        });
+        historyPage.setDark(darkTheme);showHistory();addGlass(historyPage.getView());
+        JSONArray h=history();
         // Sessions live behind one stacked card; this day's are opened there.
         renderSessionsEntry(h);
+    }
+    private MonthData historyShown;
+    /** Fills History for {@link #shownMonth} and {@link #selectedDate}. */
+    private void showHistory(){
+        JSONArray h=history();int goal=dailyGoal();Calendar now=Calendar.getInstance();String today=todayKey();
+        Calendar first=(Calendar)shownMonth.clone();first.set(Calendar.DAY_OF_MONTH,1);int days=first.getActualMaximum(Calendar.DAY_OF_MONTH);
+        long monthSteps=0;int goalDays=0,activeDays=0,chain=0,run=0;double monthKm=0;java.util.List<CalDay> cal=new java.util.ArrayList<>();
+        for(int d=1;d<=days;d++){Calendar x=(Calendar)first.clone();x.set(Calendar.DAY_OF_MONTH,d);String k=dateKey(x);boolean future=k.compareTo(today)>0;Long v=future?null:k.equals(today)?(Long)DaySteps.todayTotal(this):dayTotals.get(k);
+            if(v!=null&&v>0){monthSteps+=v;activeDays++;if(v>=goal)goalDays++;}if(!future)monthKm+=Math.max(distanceOnDay(h,k),v==null?0:DaySteps.distanceOn(this,k,v,0));
+            if(!future){if(v!=null&&v>=goal){run++;chain=Math.max(chain,run);}else run=0;}
+            int n=future?0:countOn(h,k,null);String name=new SimpleDateFormat("EEEE, d MMMM",Locale.getDefault()).format(x.getTime());
+            cal.add(new CalDay(d,k,future?null:v,n,future,k.equals(today),name+(future?", still to come":v==null?", no step data":String.format(Locale.US,", %,d steps",v))+(n>0?", "+n+(n==1?" session":" sessions"):"")+(v!=null&&v>=goal?", goal reached":"")));}
+        String sk=dateKey(selectedDate);Long sv=dayTotals.get(sk);Long sSteps=sk.equals(today)?(Long)DaySteps.todayTotal(this):sv;
+        double km=Math.max(totalDistanceOn(h,sk),sk.equals(today)?DaySteps.distanceToday(this)[0]:sSteps==null?0:DaySteps.distanceOn(this,sk,sSteps,0));
+        long dayKcal=0;for(int i=0;i<h.length();i++){JSONObject o=h.optJSONObject(i);if(o!=null&&dateKey(o).equals(sk))dayKcal+=o.optLong("calories",Math.round(o.optDouble("distanceKm",0)*65));}
+        ChosenDay chosen=new ChosenDay(sk,new SimpleDateFormat("EEEE, d MMMM",Locale.getDefault()).format(selectedDate.getTime()),sSteps,km,formatDuration(durationOn(h,sk)),dayKcal,countOn(h,sk,null),sk.equals(today));
+        String oldest=null;for(String k:dayTotals.keySet())if(oldest==null||k.compareTo(oldest)<0)oldest=k;
+        boolean isFirst=oldest==null||oldest.compareTo(dateKey(first))>=0,isLast=first.get(Calendar.YEAR)==now.get(Calendar.YEAR)&&first.get(Calendar.MONTH)==now.get(Calendar.MONTH)||first.after(now);
+        int[] st=DaySteps.streaks(dayTotals,goal);
+        historyShown=new MonthData(new SimpleDateFormat("MMMM yyyy",Locale.getDefault()).format(first.getTime()),isFirst,isLast,monthSteps,goalDays,activeDays,monthKm,cal,(first.get(Calendar.DAY_OF_WEEK)+5)%7,goal,st[0],st[1],chain,chosen);
+        historyPage.show(historyShown);
     }
     /**
      * Sessions saved before 8.6 that today's rules would not keep (under 100 steps, or a ride). Offered for

@@ -227,13 +227,15 @@ final class Wrap {
     private static final int W = 1080, H = 1920;
     private static float U = W / 240f;
     private static final class Pal { int bgTop, bgBottom, surface, text, muted, line; int[] hues; boolean dark; }
-    /** Soft, many-coloured: Kadamm's blue with the purple, teal, orange, green and pink of its tiles, never a wall of one colour. */
+    /** The chosen style's colours (Settings › Look), so a wrap matches the app: its background, glass and the colours of its figures. */
     private static Pal pal(boolean dark) {
-        Pal p = new Pal(); p.dark = dark;
-        if (dark) { p.bgTop = Color.rgb(11, 11, 13); p.bgBottom = Color.rgb(21, 19, 40); p.surface = Color.argb(150, 32, 32, 40); p.text = Color.rgb(245, 245, 247); p.muted = Color.rgb(154, 160, 166); p.line = Color.rgb(48, 48, 56);
-            p.hues = new int[]{Color.rgb(138, 180, 248), Color.rgb(96, 165, 250), Color.rgb(120, 217, 236), Color.rgb(252, 173, 112), Color.rgb(129, 201, 149), Color.rgb(255, 139, 203)}; }
-        else { p.bgTop = Color.rgb(244, 247, 255); p.bgBottom = Color.rgb(251, 245, 255); p.surface = Color.argb(200, 255, 255, 255); p.text = Color.rgb(11, 11, 13); p.muted = Color.rgb(95, 99, 104); p.line = Color.rgb(227, 227, 233);
-            p.hues = new int[]{Color.rgb(26, 115, 232), Color.rgb(29, 78, 216), Color.rgb(18, 158, 175), Color.rgb(232, 113, 10), Color.rgb(30, 142, 62), Color.rgb(208, 24, 132)}; }
+        Pal p = new Pal(); p.dark = dark; com.stride.run.glass.Tone[] t = com.stride.run.glass.Tone.values();
+        p.bgTop = com.stride.run.glass.ViewColors.background(dark); p.bgBottom = com.stride.run.glass.ViewColors.backgroundEnd(dark);
+        int s = com.stride.run.glass.ViewColors.surface(dark); p.surface = Color.argb(dark ? 170 : 210, Color.red(s), Color.green(s), Color.blue(s));
+        p.text = com.stride.run.glass.ViewColors.text(dark); p.muted = com.stride.run.glass.ViewColors.muted(dark); p.line = com.stride.run.glass.ViewColors.border(dark);
+        p.hues = new int[]{com.stride.run.glass.ViewColors.metric(dark, com.stride.run.glass.Tone.Steps), com.stride.run.glass.ViewColors.metric(dark, com.stride.run.glass.Tone.Water),
+            com.stride.run.glass.ViewColors.metric(dark, com.stride.run.glass.Tone.Distance), com.stride.run.glass.ViewColors.metric(dark, com.stride.run.glass.Tone.Calories),
+            com.stride.run.glass.ViewColors.metric(dark, com.stride.run.glass.Tone.Goals), com.stride.run.glass.ViewColors.metric(dark, com.stride.run.glass.Tone.Heart)};
         return p;
     }
     private static int hue(Pal p, int i) { return p.hues[((i % p.hues.length) + p.hues.length) % p.hues.length]; }
