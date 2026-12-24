@@ -6,6 +6,8 @@ Glass settings pages.
 - Data sources redesigned: a card per app with its state and one-tap fix, opened for details, and the order changed by dragging a handle.
 - Permissions shows what's missing first, with a count, and now includes Nearby devices. Notifications, Auto-tracking, Step sources and the Health Connect screen use the same glass rows.
 - Choices in settings apply at once, without a "Confirm" question; switches that change what is counted still ask.
+- Recovery is worked out from more of your measures and shows how each one moved it: HRV, resting heart rate and last night's Sleep score (not only its hours) can raise or lower it, and breathing rate, skin temperature and blood oxygen lower it when they're outside your normal. Each row shows its + or − points, with what helped most and what held it back.
+- Sleep need is gentler and realistic: a hard day adds at most 30 minutes, a short week at most 30 more, paid back over a few nights, and it never goes past the top of your age's recommended range (9 h for adults).
 
 ## 13.0.0 (versionCode 87)
 Glass redesign in Jetpack Compose.
