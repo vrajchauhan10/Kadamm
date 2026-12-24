@@ -1,18 +1,36 @@
 # Changelog
 
 ## 13.1.0 (versionCode 88)
-Glass settings pages, a fairer Recovery, a realistic sleep need and two new styles.
-- New Settings page (menu and Profile): theme, map colours, a "Reduce blur" switch that makes menus and pop-ups solid, and every other setting in one place.
-- Data sources redesigned: a card per app with its state and one-tap fix, opened for details, and the order changed by dragging a handle.
-- Permissions shows what's missing first, with a count, and now includes Nearby devices. Notifications, Auto-tracking, Step sources and the Health Connect screen use the same glass rows.
-- Choices in settings apply at once, without a "Confirm" question; switches that change what is counted still ask.
-- Recovery is worked out from more of your measures and shows how each one moved it: HRV, resting heart rate and last night's Sleep score (not only its hours) can raise or lower it, and breathing rate, skin temperature and blood oxygen lower it when they're outside your normal. Each row shows its + or − points, with what helped most and what held it back.
-- Sleep need is gentler and realistic: a hard day adds at most 30 minutes, a short week at most 30 more, paid back over a few nights, and it never goes past the top of your age's recommended range (9 h for adults).
-- A notification you swipe away stays away: the background step-counting card until the next day (unless auto-tracking is on, which needs it), and the live session card until you pause or resume, also when Android restarts Kadamm in the background, which since 12.0's 15-minute sync happens often.
-- Two new styles in Settings › Look › Style: Abyss (near-black navy, aqua) and Tide (slate blue, coral), each dark and light. Cards are clear glass with a fine neutral edge, no coloured glow or floating shapes, and colour is kept for the data. Delete buttons there are solid red.
-- The selected tab in the bottom bar is a clear glass lens, like iOS's, instead of a solid colour.
-- The bottom bar itself is clear glass: almost no tint and a lighter blur, so the page shows through it.
-- Opening Kadamm starts on pure black (dark) or white (light), with no teal or blue flash; the sleep ring blends two blues.
+Make Kadamm look the way you like, a fairer Recovery score, and a sleep goal you can actually reach.
+
+**Choose your look** (Settings › Look)
+- **Theme:** Light, Dark, or System to follow your phone.
+- **Style:** pick the one you like. Your choice is kept, and you can change it any time.
+  - **Deep Ocean:** the glass look from 13.0, with soft colour glows.
+  - **Abyss:** calm, near-black navy with a bright aqua accent (in light: cool paper white with deep teal).
+  - **Tide:** slate blue with a warm coral accent (in light: warm paper with burnt orange).
+- **Reduce blur:** turns the frosted glass behind menus and pop-ups solid. Easier to read and lighter on the battery.
+- **Map colours:** Auto, Light or Dark for your route maps.
+- In Abyss and Tide the cards are clear glass, and colour is kept for your figures.
+- The bottom bar is now clear glass, and the tab you're on is a glass lens, like on iPhone.
+- Kadamm opens on plain black (dark) or white (light).
+
+**Recovery you can understand**
+- Uses everything your watch measures: HRV, resting heart rate and last night's Sleep score (not only hours) can raise or lower it; breathing rate, skin temperature and blood oxygen lower it when they're unusual for you.
+- Each measure shows how many points it added (+) or took away (−), with what helped most and what held you back.
+- "Now" lowers it more gently through an active day.
+
+**A sleep goal you can reach**
+- Tonight's need stays between 7 and 9 hours for adults: a hard day adds at most 30 minutes, a short week at most 30 more, paid back over a few nights.
+
+**Settings in one place**
+- New Settings page, in the menu and in Profile.
+- Data sources: a card for each app with its status and a one-tap fix. Drag to choose which app counts first.
+- Permissions shows what's missing first, now including Nearby devices.
+
+**Fixes**
+- A notification you swipe away stays away: the step-counting card until the next day (unless auto-tracking is on, which needs it), and the live session card until you pause or resume.
+- The Theme chooser's arrow no longer sticks after a change.
 
 ## 13.0.0 (versionCode 87)
 Glass redesign in Jetpack Compose.
