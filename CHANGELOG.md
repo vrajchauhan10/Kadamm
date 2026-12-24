@@ -1,7 +1,7 @@
 # Changelog
 
-## 13.1.0 (versionCode 88, in progress)
-Glass settings pages.
+## 13.1.0 (versionCode 88)
+Glass settings pages, a fairer Recovery, a realistic sleep need and two new styles.
 - New Settings page (menu and Profile): theme, map colours, a "Reduce blur" switch that makes menus and pop-ups solid, and every other setting in one place.
 - Data sources redesigned: a card per app with its state and one-tap fix, opened for details, and the order changed by dragging a handle.
 - Permissions shows what's missing first, with a count, and now includes Nearby devices. Notifications, Auto-tracking, Step sources and the Health Connect screen use the same glass rows.
