@@ -8,6 +8,7 @@ Glass settings pages.
 - Choices in settings apply at once, without a "Confirm" question; switches that change what is counted still ask.
 - Recovery is worked out from more of your measures and shows how each one moved it: HRV, resting heart rate and last night's Sleep score (not only its hours) can raise or lower it, and breathing rate, skin temperature and blood oxygen lower it when they're outside your normal. Each row shows its + or − points, with what helped most and what held it back.
 - Sleep need is gentler and realistic: a hard day adds at most 30 minutes, a short week at most 30 more, paid back over a few nights, and it never goes past the top of your age's recommended range (9 h for adults).
+- A notification you swipe away stays away: the background step-counting card until the next day (unless auto-tracking is on, which needs it), and the live session card until you pause or resume, also when Android restarts Kadamm in the background, which since 12.0's 15-minute sync happens often.
 
 ## 13.0.0 (versionCode 87)
 Glass redesign in Jetpack Compose.

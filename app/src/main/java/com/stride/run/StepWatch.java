@@ -55,6 +55,9 @@ public class StepWatch extends Service implements SensorEventListener {
         Context c=context.getApplicationContext();Intent i=new Intent(c,StepWatch.class);
         if(!wanted(c)){if(running)c.stopService(i);return;}
         if(running){StepWatch w=live;if(w!=null)w.note(0);return;}
+        // Swiped away today: don't start it again just to bring the card back (the step counter keeps counting on its own;
+        // the 15-minute sync reads it). Auto-tracking needs it running, so with that on it comes back.
+        if(hiddenToday(c)&&!AutoTrack.enabled(c))return;
         // Android may refuse a start from the background; the next app open, walking event or 15-minute job tries again.
         try{if(Build.VERSION.SDK_INT>=26)c.startForegroundService(i);else c.startService(i);}catch(Exception e){android.util.Log.w("KadammWatch","start refused: "+e.getMessage());}
     }
@@ -74,7 +77,8 @@ public class StepWatch extends Service implements SensorEventListener {
     }
     private static final String HIDDEN="com.stride.run.STEPS_HIDDEN";
     /** Swiped away: stays away until tomorrow (counting goes on without it). */
-    private boolean hidden(){return DaySteps.todayKey().equals(getSharedPreferences(DaySteps.PREFS,MODE_PRIVATE).getString("noteHidden",""));}
+    private boolean hidden(){return hiddenToday(this);}
+    static boolean hiddenToday(Context c){return DaySteps.todayKey().equals(c.getSharedPreferences(DaySteps.PREFS,MODE_PRIVATE).getString("noteHidden",""));}
     static void unhide(Context c){c.getSharedPreferences(DaySteps.PREFS,MODE_PRIVATE).edit().remove("noteHidden").apply();}
     private final android.content.BroadcastReceiver screen=new android.content.BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){note(0);}};
     private boolean screenOn;
@@ -83,6 +87,8 @@ public class StepWatch extends Service implements SensorEventListener {
         try{if(Build.VERSION.SDK_INT>=34)startForeground(NOTIFICATION,notification(),android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH);else startForeground(NOTIFICATION,notification());}
         catch(Exception e){android.util.Log.w("KadammWatch","foreground refused: "+e.getMessage());stopSelf();return START_NOT_STICKY;}
         if(!wanted(this)||counter==null){stopSelf();return START_NOT_STICKY;}
+        // Restarted by Android after the card was swiped away today: take the card down again and stop until tomorrow.
+        if(!running&&hidden()&&!AutoTrack.enabled(this)){stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();return START_NOT_STICKY;}
         if(!running){running=sensors.registerListener(this,counter,SensorManager.SENSOR_DELAY_NORMAL);live=this;arm();
             if(!screenOn){screenOn=true;android.content.IntentFilter f=new android.content.IntentFilter(Intent.ACTION_SCREEN_ON);f.addAction(Intent.ACTION_USER_PRESENT);registerReceiver(screen,f);}android.util.Log.i("KadammWatch","listening "+running);}
         return START_STICKY;
