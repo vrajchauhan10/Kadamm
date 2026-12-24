@@ -11,6 +11,8 @@ Glass settings pages.
 - A notification you swipe away stays away: the background step-counting card until the next day (unless auto-tracking is on, which needs it), and the live session card until you pause or resume, also when Android restarts Kadamm in the background, which since 12.0's 15-minute sync happens often.
 - Two new styles in Settings › Look › Style: Abyss (near-black navy, aqua) and Tide (slate blue, coral), each dark and light. Cards are clear glass with a fine neutral edge, no coloured glow or floating shapes, and colour is kept for the data. Delete buttons there are solid red.
 - The selected tab in the bottom bar is a clear glass lens, like iOS's, instead of a solid colour.
+- The bottom bar itself is clear glass: almost no tint and a lighter blur, so the page shows through it.
+- Opening Kadamm starts on pure black (dark) or white (light), with no teal or blue flash; the sleep ring blends two blues.
 
 ## 13.0.0 (versionCode 87)
 Glass redesign in Jetpack Compose.

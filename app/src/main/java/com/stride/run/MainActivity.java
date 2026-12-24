@@ -3032,9 +3032,10 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));
         if(reducedMotion()){if(covered!=null)covered.run();return;}
         // Start from exactly what the system splash showed (it follows the phone's dark mode), so the hand-off is invisible.
         boolean night=(getResources().getConfiguration().uiMode&android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_YES;
-        FrameLayout layer=new FrameLayout(this);layer.setBackgroundColor(ViewColors.background(night));layer.setClickable(true);root.addView(layer,new FrameLayout.LayoutParams(-1,-1));
-        root.setBackgroundColor(ViewColors.background(night));
-        View circle=new View(this);circle.setBackground(shape(Color.rgb(26,115,232),1000));int size=dp(112);layer.addView(circle,new FrameLayout.LayoutParams(size,size,Gravity.CENTER));
+        // Pure black or white, like the system splash (res/values*/colors.xml); the circle that grows is the page's own colour.
+        int splash=night?Color.BLACK:Color.WHITE;FrameLayout layer=new FrameLayout(this);layer.setBackgroundColor(splash);layer.setClickable(true);root.addView(layer,new FrameLayout.LayoutParams(-1,-1));
+        root.setBackgroundColor(splash);
+        View circle=new View(this);circle.setBackground(shape(ViewColors.background(night),1000));int size=dp(112);layer.addView(circle,new FrameLayout.LayoutParams(size,size,Gravity.CENTER));
         android.widget.ImageView logo=new android.widget.ImageView(this);logo.setImageResource(night?R.drawable.ic_kadamm_logo_dark:R.drawable.ic_kadamm_logo);logo.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
         logo.setOutlineProvider(new android.view.ViewOutlineProvider(){@Override public void getOutline(View v,android.graphics.Outline o){o.setOval(0,0,v.getWidth(),v.getHeight());}});logo.setClipToOutline(true);
         layer.addView(logo,new FrameLayout.LayoutParams(size,size,Gravity.CENTER));

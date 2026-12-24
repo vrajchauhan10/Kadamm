@@ -92,7 +92,7 @@ class SleepPage(activity: ComponentActivity, private val actions: SleepActions) 
     @Composable private fun Ring(n: SleepNight?) {
         val p = LocalPalette.current; val tone = p.metric(Tone.Sleep); val shrink = minOf(1f, 1.15f / LocalDensity.current.fontScale)
         Box(Modifier.fillMaxWidth().padding(vertical = Space.m), Alignment.Center) {
-            GradientRing(n?.let { it.score / 100f }, Modifier.size(228.dp), listOf(p.metric(Tone.Steps), tone), 15.dp) {
+            GradientRing(n?.let { it.score / 100f }, Modifier.size(228.dp), listOf(p.metric(Tone.Water), tone), 15.dp) {
                 Column(Modifier.semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
                     Image(painterResource(R.drawable.ic_moon), null, Modifier.size(24.dp), colorFilter = ColorFilter.tint(tone))
                     AnimatedCounter(n?.score?.toFloat(), style = Type.hero.copy(fontSize = 60.sp * shrink, lineHeight = 64.sp * shrink))

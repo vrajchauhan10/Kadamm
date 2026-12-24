@@ -91,8 +91,10 @@ import kotlin.math.abs
  * Tier A glass: really blurs what's behind it, which costs far more than [cheapGlass]. Only for the dock, sheets and
  * dialogs. [haze]: the state given to the content behind (Modifier.hazeSource).
  */
-@OptIn(ExperimentalHazeApi::class) @Composable private fun Modifier.blurGlass(haze: HazeState, shape: Shape): Modifier {
-    val p = LocalPalette.current; val base = if (LocalBlur.current) Modifier.clip(shape).hazeEffect(haze, HazeStyle(backgroundColor = p.background.last(), tints = listOf(HazeTint(p.blurTint)), blurRadius = 22.dp, noiseFactor = 0f, fallbackTint = HazeTint(p.blurFallback))) { inputScale = HazeInputScale.Auto } else Modifier.clip(shape).background(p.blurFallback)
+@OptIn(ExperimentalHazeApi::class) @Composable private fun Modifier.blurGlass(haze: HazeState, shape: Shape, clear: Boolean = false): Modifier {
+    // [clear]: the dock, almost untinted with a lighter blur, so the page shows through it like iOS's tab bar.
+    val p = LocalPalette.current; val tint = if (clear) Color.White.copy(alpha = if (p.dark) .05f else .22f) else p.blurTint
+    val base = if (LocalBlur.current) Modifier.clip(shape).hazeEffect(haze, HazeStyle(backgroundColor = p.background.last(), tints = listOf(HazeTint(tint)), blurRadius = if (clear) 14.dp else 22.dp, noiseFactor = 0f, fallbackTint = HazeTint(p.blurFallback))) { inputScale = HazeInputScale.Auto } else Modifier.clip(shape).background(p.blurFallback)
     return this.then(base).border(1.dp, Brush.verticalGradient(listOf(p.borderTop, p.borderBottom)), shape)
 }
 
@@ -114,7 +116,7 @@ private fun Modifier.glassLens(p: Palette): Modifier = drawWithCache {
 
 @Composable fun GlassDockBlur(tabs: List<DockTab>, selected: Int, haze: HazeState, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     val p = LocalPalette.current
-    BoxWithConstraints(modifier.navigationBarsPadding().padding(horizontal = Space.xl, vertical = Space.m).widthIn(max = 460.dp).fillMaxWidth().height(68.dp).blurGlass(haze, CircleShape).padding(7.dp)) {
+    BoxWithConstraints(modifier.navigationBarsPadding().padding(horizontal = Space.xl, vertical = Space.m).widthIn(max = 460.dp).fillMaxWidth().height(68.dp).blurGlass(haze, CircleShape, clear = true).padding(7.dp)) {
         // The selected tab gets the room for its label; the others share the rest.
         val small = maxOf(54.dp, maxWidth * (.78f / tabs.size)); val wide = maxWidth - small * (tabs.size - 1); val at = remember { Animatable(selected.coerceAtLeast(0).toFloat()) }; val spec = motion<Float>(Springs.lively())
         val none by animateFloatAsState(if (selected == NO_TAB) 1f else 0f, motion(Springs.settle()), label = "no tab"); val even = maxWidth / tabs.size
