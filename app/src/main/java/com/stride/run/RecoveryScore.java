@@ -53,7 +53,7 @@ final class RecoveryScore {
     /** Skin temperature change (°C, as the watch gives it) against your usual change: within 0.5 °C is fine. */
     static Factor skin(double change,double mean){
         double d=Math.abs(change-mean);int p=d<=.5?50:pts(50-(d-.5)*60);
-        return new Factor("Skin temperature",String.format(Locale.US,"%+.1f °C",change),String.format(Locale.US,"normal %+.1f °C",mean),p,SKIN,false,
+        return new Factor("Skin temperature",String.format(Locale.US,"%+.1f °C",Math.abs(change)<.05?0.0:change),String.format(Locale.US,"normal %+.1f °C",Math.abs(mean)<.05?0.0:mean),p,SKIN,false,
                 p<50?(change>mean?"Warmer than usual: illness, alcohol or a hot room can do this":"Cooler than usual"):"Normal");
     }
     /** Blood oxygen (%): up to 1.5 points under your normal is fine; under 92 % is always counted as low. */
@@ -66,7 +66,8 @@ final class RecoveryScore {
     /** The total from the measures given; needs at least one two-way measure, else it stays −1. */
     static RecoveryScore of(List<Factor> in){
         RecoveryScore r=new RecoveryScore();r.factors.addAll(in);double w=0;for(Factor f:in)if(f.twoWay)w+=f.weight;if(w==0)return r;
-        double sum=50;for(Factor f:in){f.effect=f.weight*(f.points-50)/w;sum+=f.effect;}
+        // The total is 50 plus the rounded effects shown, so the rows always add up to it.
+        double sum=50;for(Factor f:in){f.effect=f.weight*(f.points-50)/w;sum+=Math.round(f.effect);}
         r.total=pts(sum);return r;
     }
     /** {kind, text}: what helped most and what held it back most (an effect of 2 points or more), or null. */
