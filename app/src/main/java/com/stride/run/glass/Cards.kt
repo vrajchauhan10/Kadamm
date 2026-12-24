@@ -75,11 +75,11 @@ fun Modifier.cheapGlass(p: Palette, tint: Color, radius: Dp): Modifier = drawWit
     val outline = Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), corner)) }
     val fill = Brush.verticalGradient(listOf(p.cardTop, p.cardBottom)); val wash = Brush.verticalGradient(listOf(tint.copy(alpha = p.tintAlpha), tint.copy(alpha = p.tintAlpha * .35f)))
     val glow = Brush.radialGradient(listOf(tint.copy(alpha = p.tintAlpha), Color.Transparent), Offset(size.width * .12f, 0f), maxOf(1f, size.width * .7f))
-    val border = Brush.linearGradient(listOf(p.borderTop, p.borderBottom, tint.copy(alpha = .45f)), Offset.Zero, Offset(size.width, size.height)); val top = Brush.horizontalGradient(listOf(Color.Transparent, p.highlight, p.highlight.copy(alpha = p.highlight.alpha * .4f), Color.Transparent))
+    val border = Brush.linearGradient(listOf(p.borderTop, p.borderBottom, tint.copy(alpha = p.edgeTint)), Offset.Zero, Offset(size.width, size.height)); val top = Brush.horizontalGradient(listOf(Color.Transparent, p.highlight, p.highlight.copy(alpha = p.highlight.alpha * .4f), Color.Transparent))
     val shade = tint.copy(alpha = p.shadowAlpha * .30f)
     onDrawBehind {
         // Wider and fainter rings make a soft edge; clipped so the shadow doesn't show through the glass.
-        clipPath(outline, ClipOp.Difference) { for (i in 0 until 9) { val g = (i - 2) * step; drawRoundRect(shade, Offset(-g, drop - g), Size(size.width + 2 * g, size.height + 2 * g), CornerRadius(r + g)) } }
+        if (p.shadowAlpha > 0f) clipPath(outline, ClipOp.Difference) { for (i in 0 until 9) { val g = (i - 2) * step; drawRoundRect(shade, Offset(-g, drop - g), Size(size.width + 2 * g, size.height + 2 * g), CornerRadius(r + g)) } }
         drawRoundRect(p.cardScrim, cornerRadius = corner); drawRoundRect(fill, cornerRadius = corner); drawRoundRect(wash, cornerRadius = corner); drawRoundRect(glow, cornerRadius = corner)
         drawRoundRect(border, Offset(one / 2, one / 2), Size(size.width - one, size.height - one), CornerRadius(r - one / 2), style = Stroke(one))
         drawLine(top, Offset(r * .8f, one), Offset(size.width - r * .8f, one), 1.5f * one)
@@ -102,7 +102,7 @@ fun Modifier.glassClick(label: String? = null, role: Role = Role.Button, enabled
 
 /** A metric's icon on its dark (or, in light mode, white) disc, where its colour is always readable. */
 @Composable fun MetricIcon(@DrawableRes icon: Int, tone: Tone, size: Dp = 40.dp) { val p = LocalPalette.current
-    Box(Modifier.size(size).background(p.well, CircleShape).border(1.dp, p.metric(tone).copy(alpha = .35f), CircleShape), Alignment.Center) { Image(painterResource(icon), null, Modifier.size(size * .5f), colorFilter = ColorFilter.tint(p.metric(tone))) } }
+    Box(Modifier.size(size).background(p.well, CircleShape).border(1.dp, if (p.edgeTint > 0f) p.metric(tone).copy(alpha = .35f) else p.track, CircleShape), Alignment.Center) { Image(painterResource(icon), null, Modifier.size(size * .5f), colorFilter = ColorFilter.tint(p.metric(tone))) } }
 
 /** One figure with its icon. A null [value] means there's no data: it shows [missing], never a zero. [note]: what the figure covers, such as "est. from steps". [text]: shown instead of a number, such as "7:01". */
 @Composable fun StatTile(@DrawableRes icon: Int, label: String, value: Float?, unit: String, tone: Tone, modifier: Modifier = Modifier, decimals: Int = 0, missing: String = "No data yet", note: String = "", text: String? = null, onClick: (() -> Unit)? = null) {

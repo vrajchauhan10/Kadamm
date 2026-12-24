@@ -1,5 +1,10 @@
 package com.stride.run.glass
 
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.SolidColor
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.offset
@@ -56,6 +61,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
@@ -98,6 +104,14 @@ class DockTab(val label: String, @DrawableRes val icon: Int)
  * The floating dock. One pill slides between the tabs and stretches with its speed; the selected tab's label opens
  * inside it and its icon bounces. Each tab's whole area is its button, and tapping the current one calls [onSelect] too.
  */
+/** The selected tab: a clear lens of glass, lighter than the dock, with a bright rim, like iOS's tab bar; never a solid colour. */
+private fun Modifier.glassLens(p: Palette): Modifier = drawWithCache {
+    val r = CornerRadius(size.height / 2); val one = 1.dp.toPx()
+    val fill = Brush.verticalGradient(if (p.dark) listOf(Color.White.copy(alpha = .20f), Color.White.copy(alpha = .08f)) else listOf(Color.White.copy(alpha = .75f), Color.White.copy(alpha = .40f)))
+    val rim = Brush.verticalGradient(if (p.dark) listOf(Color.White.copy(alpha = .50f), Color.White.copy(alpha = .10f)) else listOf(Color.White, p.text.copy(alpha = .10f)))
+    onDrawBehind { drawRoundRect(fill, cornerRadius = r); drawRoundRect(rim, Offset(one / 2, one / 2), Size(size.width - one, size.height - one), CornerRadius(r.x - one / 2), style = Stroke(one)) }
+}
+
 @Composable fun GlassDockBlur(tabs: List<DockTab>, selected: Int, haze: HazeState, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     val p = LocalPalette.current
     BoxWithConstraints(modifier.navigationBarsPadding().padding(horizontal = Space.xl, vertical = Space.m).widthIn(max = 460.dp).fillMaxWidth().height(68.dp).blurGlass(haze, CircleShape).padding(7.dp)) {
@@ -105,16 +119,16 @@ class DockTab(val label: String, @DrawableRes val icon: Int)
         val small = maxOf(54.dp, maxWidth * (.78f / tabs.size)); val wide = maxWidth - small * (tabs.size - 1); val at = remember { Animatable(selected.coerceAtLeast(0).toFloat()) }; val spec = motion<Float>(Springs.lively())
         val none by animateFloatAsState(if (selected == NO_TAB) 1f else 0f, motion(Springs.settle()), label = "no tab"); val even = maxWidth / tabs.size
         LaunchedEffect(selected) { if (selected != NO_TAB) { if (none > .9f) at.snapTo(selected.toFloat()) else at.animateTo(selected.toFloat(), spec) } }
-        Box(Modifier.size(wide, 54.dp).graphicsLayer { alpha = 1f - none; translationX = small.toPx() * at.value; scaleX = 1f + (abs(at.velocity) * .018f).coerceAtMost(.16f); scaleY = 1f - (abs(at.velocity) * .006f).coerceAtMost(.06f) }.background(p.pill, CircleShape))
+        Box(Modifier.size(wide, 54.dp).graphicsLayer { alpha = 1f - none; translationX = small.toPx() * at.value; scaleX = 1f + (abs(at.velocity) * .018f).coerceAtMost(.16f); scaleY = 1f - (abs(at.velocity) * .006f).coerceAtMost(.06f) }.glassLens(p))
         Row(Modifier.fillMaxSize().selectableGroup()) { tabs.forEachIndexed { i, t -> val on = i == selected
             val open by animateFloatAsState(if (on) 1f else 0f, motion(Springs.settle()), label = "tab"); val bounce = remember { Animatable(1f) }; val bounceSpec = motion<Float>(Springs.press())
             LaunchedEffect(on) { if (on && at.value != i.toFloat()) { bounce.snapTo(.72f); bounce.animateTo(1f, bounceSpec) } }
             val own = small + (wide - small) * open; Box(Modifier.height(54.dp).width(own + (even - own) * none).semantics(mergeDescendants = true) { contentDescription = t.label; this.selected = on }.glassClick(role = Role.Tab, radius = Radius.row) { onSelect(i) }, Alignment.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (open > .3f) GlassText(t.label, Modifier.padding(start = Space.l).graphicsLayer { alpha = ((open - .3f) / .7f).coerceIn(0f, 1f) }.clearAndSetSemantics {}, Type.label, p.onPill, maxLines = 1)
+                    if (open > .3f) GlassText(t.label, Modifier.padding(start = Space.l).graphicsLayer { alpha = ((open - .3f) / .7f).coerceIn(0f, 1f) }.clearAndSetSemantics {}, Type.label, p.text, maxLines = 1)
                     Box(Modifier.size(44.dp).then(if (open < .5f) Modifier.border(1.dp, p.borderTop, CircleShape) else Modifier), Alignment.Center) {
                         Image(painterResource(t.icon), null, Modifier.size(23.dp).graphicsLayer { scaleX = bounce.value; scaleY = bounce.value; compositingStrategy = CompositingStrategy.Offscreen }
-                            .drawWithCache { val g = Brush.linearGradient(p.pillIcon); onDrawWithContent { drawContent(); if (open > .5f) drawRect(g, blendMode = BlendMode.SrcIn) } }, colorFilter = ColorFilter.tint(p.text)) }
+                            .drawWithCache { val g = SolidColor(p.metric(Tone.Steps)); onDrawWithContent { drawContent(); if (open > .5f) drawRect(g, blendMode = BlendMode.SrcIn) } }, colorFilter = ColorFilter.tint(p.text)) }
                 }
             }
         } }
@@ -155,8 +169,8 @@ class DockTab(val label: String, @DrawableRes val icon: Int)
 }
 
 @Composable fun GlassButton(text: String, modifier: Modifier = Modifier, main: Boolean = true, danger: Boolean = false, @DrawableRes icon: Int = 0, onClick: () -> Unit) {
-    val p = LocalPalette.current; val ink = if (!main) p.text else if (danger) (if (p.dark) DeepOcean.Light else DeepOcean.Dark).bad else p.onPill
-    Box(modifier.heightIn(min = 50.dp).glassClick(radius = Radius.row, onClick = onClick).then(if (main) Modifier.background(p.pill, CircleShape) else Modifier.background(p.well, CircleShape).border(1.dp, p.borderTop.copy(alpha = .3f), CircleShape)).padding(horizontal = Space.l, vertical = Space.m), Alignment.Center) {
+    val p = LocalPalette.current; val fill = if (danger && p.dangerFill != null) p.dangerFill else p.pill; val ink = if (!main) p.text else if (danger) (if (p.dangerFill != null) Color.White else (if (p.dark) DeepOcean.Light else DeepOcean.Dark).bad) else p.onPill
+    Box(modifier.heightIn(min = 50.dp).glassClick(radius = Radius.row, onClick = onClick).then(if (main) Modifier.background(fill, CircleShape) else Modifier.background(p.well, CircleShape).border(1.dp, p.borderTop.copy(alpha = .3f), CircleShape)).padding(horizontal = Space.l, vertical = Space.m), Alignment.Center) {
         Row(verticalAlignment = Alignment.CenterVertically) { if (icon != 0) { Image(painterResource(icon), null, Modifier.size(20.dp), colorFilter = ColorFilter.tint(ink)); Spacer(Modifier.width(Space.s)) }; GlassText(text, style = Type.label, color = ink, maxLines = 1) } }
 }
 

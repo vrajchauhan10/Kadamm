@@ -51,7 +51,8 @@ object ViewColors {
     private fun card(p: Palette) = p.cardBottom.copy(alpha = (p.cardTop.alpha + p.cardBottom.alpha) / 2).compositeOver(p.cardScrim.compositeOver(p.background[1]))
     @JvmStatic fun background(dark: Boolean) = paletteFor(dark).background[0].toArgb()
     @JvmStatic fun surface(dark: Boolean) = card(paletteFor(dark)).toArgb()
-    @JvmStatic fun raised(dark: Boolean): Int { val p = paletteFor(dark); return p.text.copy(alpha = if (dark) .12f else .07f).compositeOver(card(p)).toArgb() }
+    /** Tiles inside a card: see-through in the calm styles, so the glass shows through them too. */
+    @JvmStatic fun raised(dark: Boolean): Int { val p = paletteFor(dark); if (!p.decor) return p.text.copy(alpha = if (dark) .07f else .05f).toArgb(); return p.text.copy(alpha = if (dark) .12f else .07f).compositeOver(card(p)).toArgb() }
     @JvmStatic fun text(dark: Boolean): Int { val p = paletteFor(dark); return p.text.compositeOver(card(p)).toArgb() }
     @JvmStatic fun muted(dark: Boolean): Int { val p = paletteFor(dark); return p.textMuted.compositeOver(card(p)).toArgb() }
     @JvmStatic fun border(dark: Boolean): Int { val p = paletteFor(dark); return p.track.compositeOver(card(p)).toArgb() }
@@ -79,7 +80,7 @@ class GlassDrawable @JvmOverloads constructor(dark: Boolean, private val radius:
             Kind.Solid -> tint.copy(alpha = t).compositeOver(p.blurFallback)
         }.toArgb()
         paint.shader = LinearGradient(0f, box.top, 0f, box.bottom, mix(p.cardTop, p.tintAlpha), mix(p.cardBottom, p.tintAlpha * .35f), Shader.TileMode.CLAMP)
-        edge.shader = LinearGradient(box.left, box.top, box.right, box.bottom, intArrayOf(p.borderTop.toArgb(), p.borderBottom.toArgb(), tint.copy(alpha = .40f).toArgb()), null, Shader.TileMode.CLAMP)
+        edge.shader = LinearGradient(box.left, box.top, box.right, box.bottom, intArrayOf(p.borderTop.toArgb(), p.borderBottom.toArgb(), tint.copy(alpha = p.edgeTint * .9f).toArgb()), null, Shader.TileMode.CLAMP)
         shine.shader = LinearGradient(box.left, 0f, box.right, 0f, intArrayOf(0x00FFFFFF, p.highlight.toArgb(), p.highlight.copy(alpha = p.highlight.alpha * .4f).toArgb(), 0x00FFFFFF), null, Shader.TileMode.CLAMP)
     }
     override fun draw(c: Canvas) {

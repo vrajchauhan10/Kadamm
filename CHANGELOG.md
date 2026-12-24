@@ -9,6 +9,8 @@ Glass settings pages.
 - Recovery is worked out from more of your measures and shows how each one moved it: HRV, resting heart rate and last night's Sleep score (not only its hours) can raise or lower it, and breathing rate, skin temperature and blood oxygen lower it when they're outside your normal. Each row shows its + or − points, with what helped most and what held it back.
 - Sleep need is gentler and realistic: a hard day adds at most 30 minutes, a short week at most 30 more, paid back over a few nights, and it never goes past the top of your age's recommended range (9 h for adults).
 - A notification you swipe away stays away: the background step-counting card until the next day (unless auto-tracking is on, which needs it), and the live session card until you pause or resume, also when Android restarts Kadamm in the background, which since 12.0's 15-minute sync happens often.
+- Two new styles in Settings › Look › Style: Abyss (near-black navy, aqua) and Tide (slate blue, coral), each dark and light. Cards are clear glass with a fine neutral edge, no coloured glow or floating shapes, and colour is kept for the data. Delete buttons there are solid red.
+- The selected tab in the bottom bar is a clear glass lens, like iOS's, instead of a solid colour.
 
 ## 13.0.0 (versionCode 87)
 Glass redesign in Jetpack Compose.

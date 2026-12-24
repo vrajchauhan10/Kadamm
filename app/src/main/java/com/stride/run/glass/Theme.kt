@@ -74,6 +74,15 @@ object Springs {
 const val SETTINGS = "kadamm_settings"
 const val REDUCE_BLUR = "reduceBlur"
 /** The "Reduce blur" setting; every blurred surface follows a change at once. */
+/** The chosen [Style], kept in settings ("glassStyle"); read while drawing, so a change redraws every glass page. */
+object Look {
+    var style by mutableStateOf(Style.Ocean); private set
+    @JvmStatic fun load(c: Context) { style = Style.entries.firstOrNull { it.name == c.getSharedPreferences(SETTINGS, Context.MODE_PRIVATE).getString("glassStyle", null) } ?: Style.Ocean }
+    @JvmStatic fun set(c: Context, i: Int) { val s = Style.entries[i]; c.getSharedPreferences(SETTINGS, Context.MODE_PRIVATE).edit().putString("glassStyle", s.name).apply(); style = s }
+    @JvmStatic fun index() = style.ordinal
+    @JvmStatic fun titles(): Array<String> = Style.entries.map { it.title }.toTypedArray()
+}
+
 object ReduceBlur {
     internal var on by mutableStateOf<Boolean?>(null)
     @JvmStatic fun get(c: Context) = c.getSharedPreferences(SETTINGS, Context.MODE_PRIVATE).getBoolean(REDUCE_BLUR, false)

@@ -38,7 +38,7 @@ enum class Form { Capsule, Bead, Lap }
         val w = maxWidth; val h = maxHeight
         Glow(p.glows[0], p.glowAlpha, w * 1.3f, w * -.5f, h * .02f, time, 0f, .04f, scroll)
         Glow(p.glows[1], p.glowAlpha, w * 1.2f, w * .4f, h * .48f, time, 2.1f, .07f, scroll)
-        if (shapes) {
+        if (shapes && p.decor) {
             FloatingShape(Form.Capsule, 150.dp, w - 96.dp, h * .12f, time, .5f, -24f, .14f, scroll)
             FloatingShape(Form.Lap, 92.dp, (-34).dp, h * .40f, time, 1.9f, 18f, .20f, scroll)
             FloatingShape(Form.Bead, 46.dp, w - 70.dp, h * .62f, time, 3.3f, 0f, .28f, scroll)
