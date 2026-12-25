@@ -1,8 +1,9 @@
 # Changelog
 
-## 13.2.1 (versionCode 90, in progress)
+## 13.2.1 (versionCode 90)
 Fixes, and the logo in your style.
 - Kadamm no longer hits a problem when the phone turns, or changes its display or font size, while it's open (since 13.0 the side menu's resize assumed its old layout).
+- Switches are clearly on or off in every style: when on, the whole switch fills with your style's colour.
 - History's calendar: a streak of goal days is one even band, rounded at its first and last day, instead of half-shaded circles.
 - Problem reports are also written to the phone's log, so they can be read when the phone is connected for testing.
 - The Kadamm logo inside the app (header, menu, opening animation, shared pictures, reports and replay videos) takes your style's colours: teal or aqua in Abyss, coral in Tide, blue in Deep Ocean.

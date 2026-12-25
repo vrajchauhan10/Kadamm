@@ -3,6 +3,7 @@ package com.stride.run.glass
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -135,8 +136,10 @@ fun Modifier.glassClick(label: String? = null, role: Role = Role.Button, enabled
 /** For use inside a clickable row, which does the toggling and is what screen readers announce. */
 @Composable fun GlassSwitch(on: Boolean) {
     val p = LocalPalette.current; val x by animateFloatAsState(if (on) 1f else 0f, motion(Springs.lively()), label = "switch")
-    Box(Modifier.semantics { stateDescription = if (on) "On" else "Off" }.size(50.dp, 30.dp).background(p.well, CircleShape).border(1.5.dp, if (on) p.good else p.textMuted, CircleShape)) {
-        Box(Modifier.padding(5.dp).size(20.dp).graphicsLayer { translationX = 20.dp.toPx() * x }.background(if (on) p.good else p.textMuted, CircleShape)) }
+    // On: the whole track fills with the style's accent (the colour of its chips) and the knob turns light, so on and off differ at a glance.
+    val track by animateColorAsState(if (on) p.pill else p.well, motion(Springs.settle()), label = "track")
+    Box(Modifier.semantics { stateDescription = if (on) "On" else "Off" }.size(50.dp, 30.dp).background(track, CircleShape).border(1.5.dp, if (on) p.pill else p.textMuted, CircleShape)) {
+        Box(Modifier.padding(5.dp).size(20.dp).graphicsLayer { translationX = 20.dp.toPx() * x }.background(if (on) p.onPill else p.textMuted, CircleShape)) }
 }
 
 /** A value that opens its choices right below itself. */
