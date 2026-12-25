@@ -1,5 +1,10 @@
 # Changelog
 
+## 13.3.0 (versionCode 91, in progress)
+- The update offer shows every change in full, and scrolls when the list is long.
+- Home shows the app version at the top, like every other page; touch it to check for updates.
+- Your watch: Kadamm's own test copy is never taken for a watch app.
+
 ## 13.2.1 (versionCode 90)
 Fixes, and the logo in your style.
 - Kadamm no longer hits a problem when the phone turns, or changes its display or font size, while it's open (since 13.0 the side menu's resize assumed its old layout).

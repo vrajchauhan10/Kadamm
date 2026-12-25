@@ -162,15 +162,18 @@ final class AppUpdate {
      * would show as code in a dialog. Tags, images, links, headings and emphasis are removed; each bullet is cut to
      * its first sentence, at most 6.
      */
-    static String notesPreview(Release r){
+    /** Every point of the release notes, in full: the update offer scrolls, so nothing needs cutting. */
+    static String notes(Release r){return notesPreview(r,true);}
+    static String notesPreview(Release r){return notesPreview(r,false);}
+    static String notesPreview(Release r,boolean full){
         if(r.notes==null)return "";String n=r.notes.replace("\r","");
         int w=n.toLowerCase(Locale.US).indexOf("what's new");if(w>=0){int nl=n.indexOf('\n',w);n=nl>0?n.substring(nl+1):"";}
         StringBuilder b=new StringBuilder();int count=0;
         for(String raw:n.split("\n")){
             String l=raw.trim();if(l.startsWith("#")&&count>0)break;if(!(l.startsWith("- ")||l.startsWith("* ")))continue;
             l=plain(l.substring(2));if(l.isEmpty())continue;
-            int dot=l.indexOf(". ");if(dot>20&&dot<170)l=l.substring(0,dot+1);else if(l.length()>170)l=l.substring(0,167).replaceFirst("\\s+\\S*$","")+"…";
-            b.append("• ").append(l).append('\n');if(++count>=6)break;}
+            if(!full){int dot=l.indexOf(". ");if(dot>20&&dot<170)l=l.substring(0,dot+1);else if(l.length()>170)l=l.substring(0,167).replaceFirst("\\s+\\S*$","")+"…";}
+            b.append("• ").append(l).append(full?"\n\n":"\n");if(++count>=6&&!full)break;}
         return b.toString().trim();
     }
     /** Markdown and HTML to plain text: tags, images, links (their text kept), bold, italics and code marks. */

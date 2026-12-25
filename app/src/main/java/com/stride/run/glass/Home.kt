@@ -5,6 +5,9 @@ import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,6 +64,8 @@ class HomeTop(private val activity: ComponentActivity, private val actions: Home
     /** The profile picture with its backup mark, drawn by the old page code. */
     var avatar by mutableStateOf<View?>(null)
     var logo by mutableStateOf(R.drawable.ic_kadamm_logo_dark)
+    /** The app version, as on every other page's header; touching it checks for updates. */
+    var version by mutableStateOf("")
 
     val header = view { Header() }; val hero = view { Hero() }; val cards = view { Cards() }; val glance = view { Glance() }
     private fun view(content: @Composable () -> Unit) = activity.glassView({ dark }, content)
@@ -71,6 +76,9 @@ class HomeTop(private val activity: ComponentActivity, private val actions: Home
             if (name.isEmpty()) GlassText(greeting, style = Type.title, maxLines = 1)
             else { GlassText(greeting, style = Type.label, color = LocalPalette.current.textMuted, maxLines = 1); GlassText(name, style = Type.title, maxLines = 1) }
         }
+        if (version.isNotEmpty()) { val p = LocalPalette.current
+            Box(Modifier.padding(end = Space.s).heightIn(min = Space.touch).semantics { contentDescription = "Version $version: check for updates" }.glassClick(radius = Space.l) { actions.open("Updates") }, Alignment.Center) {
+                GlassText("v$version", Modifier.background(p.pill.copy(alpha = if (p.dark) .22f else .14f), CircleShape).padding(horizontal = 8.dp, vertical = 3.dp), Type.small, if (p.dark) p.pill else p.text, maxLines = 1) } }
         avatar?.let { a -> key(a) { AndroidView({ (a.parent as? ViewGroup)?.removeView(a); a }, Modifier.size(Space.touch)) } }
     }
 

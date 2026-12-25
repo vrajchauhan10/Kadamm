@@ -80,7 +80,7 @@ import java.util.Map;
 
 public class MainActivity extends androidx.activity.ComponentActivity {
     private static final int PERMISSIONS=100;
-    private static final String APP_VERSION="13.2.1";private int dailyGoal(){return getSharedPreferences("kadamm_settings",MODE_PRIVATE).getInt("stepGoal",10000);}
+    private static final String APP_VERSION="13.3.0";private int dailyGoal(){return getSharedPreferences("kadamm_settings",MODE_PRIVATE).getInt("stepGoal",10000);}
     private int bg,panel,raised,lime,violet,accentOn,ink,muted,line,focus,positive,warning,critical; private boolean darkTheme=true;
     private SharedPreferences prefs; private FrameLayout root; private FrameLayout shell; private LinearLayout content,drawer;  private ScrollView scroller; private TextView timer,distance,pace,steps,status,start,accuracyLabel,activityModeLabel;private RouteView route; private Handler handler=new Handler(Looper.getMainLooper()); private String page="Today",activityType="Walk",activityRange="7D"; private Calendar shownMonth=Calendar.getInstance(),selectedDate=Calendar.getInstance(); private JSONObject lastSession; private float gestureDownX,gestureDownY;private long gestureDownAt;
     private static final int STEP_PERMISSION=101;private LinearLayout trackBox,trackStats,trackEnd;private TextView liveSpeed,liveElev,liveKcal;private Map<String,Long> dayTotals;private double idleLat,idleLon;private float idleAcc;private boolean hasIdle,stepListening,stepSetupShown,resumed,syncing;private long lastHealthRefresh;
@@ -1977,7 +1977,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         AppUpdate.check(this,false,(r,ok)->{if(r!=null&&AppUpdate.offerOnLaunch(this,r.version)&&resumed&&authLayer==null)showUpdate(r);if("Profile".equals(page))renderPageNow();});
     }
     private void showUpdate(AppUpdate.Release r){
-        String notes=AppUpdate.notesPreview(r);
+        String notes=AppUpdate.notes(r);
         dialog().setTitle("Kadamm "+r.version+" is available").setMessage("You have "+AppUpdate.current(this)+". Updating keeps all your sessions, steps and settings."+(notes.isEmpty()?"":"\n\nWhat's new\n"+notes)).setNegativeButton("Later",null).setPositiveButton("Update",(d,w)->startUpdate(r)).show();
     }
     private void startUpdate(AppUpdate.Release r){
@@ -2000,7 +2000,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         l.addView(tx(r!=null?"Kadamm "+r.version+" is available":"Kadamm "+AppUpdate.current(this),15,ink,true));
         l.addView(tx(r!=null?"You have "+AppUpdate.current(this)+" · your data stays":AppUpdate.fresh(this)?"Up to date":"Checking for updates…",11,r!=null?lime:muted,false));
         updateCard=c;
-        if(r!=null){String notes=AppUpdate.notesPreview(r);if(!notes.isEmpty()){TextView wn=tx("What's new\n"+notes,12,ink,false);wn.setLineSpacing(dp(3),1f);wn.setPadding(0,dp(12),0,0);c.addView(wn);}
+        if(r!=null){String notes=AppUpdate.notes(r);if(!notes.isEmpty()){TextView wn=tx("What's new\n"+notes,12,ink,false);wn.setLineSpacing(dp(3),1f);wn.setPadding(0,dp(12),0,0);c.addView(wn);}
             LinearLayout bs=row();LinearLayout.LayoutParams bsp=lp(-1,46);bsp.topMargin=dp(12);c.addView(bs,bsp);
             Button later=button("Later",raised,ink);bs.addView(later,new LinearLayout.LayoutParams(0,-1,1));later.setOnClickListener(v->{AppUpdate.offerOnLaunch(this,r.version);toast("We'll remind you later");});
             Button b=button("Update",lime,accentOn);LinearLayout.LayoutParams ub=new LinearLayout.LayoutParams(0,-1,1);ub.leftMargin=dp(10);bs.addView(b,ub);b.setOnClickListener(v->startUpdate(r));}
@@ -2295,7 +2295,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));
             @Override public void share(){shareToday();}
             @Override public void allowSteps(){requestStepPermission();}
             @Override public void day(String key){weekDay=key;weekBack=0;navigate("Week");}
-            @Override public void open(String to){if("Week".equals(to)){weekDay=todayKey();weekBack=0;}navigate(to);}
+            @Override public void open(String to){if("Updates".equals(to)){openUpdates();return;}if("Week".equals(to)){weekDay=todayKey();weekBack=0;}navigate(to);}
         });
     }
     private void shareToday(){shareViews("Share today",todayShareText(),java.util.Collections.singletonList(home().getHero()),null);}
@@ -2305,7 +2305,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));
         content.setClipToPadding(false);LinearLayout.LayoutParams p=lp(-1,-2);p.leftMargin=-content.getPaddingLeft();p.rightMargin=-content.getPaddingRight();content.addView(v,p);
     }
     private void renderHeader(){
-        HomeTop h=home();h.setDark(darkTheme);h.setLogo(logoRes());
+        HomeTop h=home();h.setDark(darkTheme);h.setLogo(logoRes());h.setVersion(APP_VERSION);
         int hour=Calendar.getInstance().get(Calendar.HOUR_OF_DAY);LocalAccount.Account a=LocalAccount.current(this);String n=a==null||a.name==null?"":a.name.trim();
         h.setGreeting(hour<12?"Good morning":hour<17?"Good afternoon":"Good evening");h.setName(n.split("\\s+")[0]);h.setDate(new SimpleDateFormat("EEEE, d MMMM",Locale.getDefault()).format(new Date()));
         FrameLayout me=new FrameLayout(this);me.addView(avatarView(a,36),new FrameLayout.LayoutParams(dp(36),dp(36),Gravity.CENTER));me.addView(new SyncMark(this,17),new FrameLayout.LayoutParams(-1,-1));me.setFocusable(true);me.setContentDescription("Your profile. "+syncText());me.setOnClickListener(v->navigate("Profile"));h.setAvatar(me);
