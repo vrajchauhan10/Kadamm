@@ -55,7 +55,7 @@ import kotlin.math.abs
 /** A year in "Your wraps": its own wrap and its months, as (label, period) pairs. */
 class WrapYear(val year: String, val months: List<Pair<String, String>>)
 class WrapsData(val period: String, val title: String, val styles: List<String>, val style: Int, val dark: Boolean, val years: List<WrapYear>)
-interface WrapsActions { fun style(i: Int); fun dark(on: Boolean); fun period(p: String); fun share(); fun save() }
+interface WrapsActions { fun story(); fun style(i: Int); fun dark(on: Boolean); fun period(p: String); fun share(); fun save() }
 
 /** Wraps: the card as it will be shared (swipe it for another design), its design and light or dark, and every period with a wrap. */
 class WrapsPage(activity: ComponentActivity, private val actions: WrapsActions) {
@@ -67,6 +67,7 @@ class WrapsPage(activity: ComponentActivity, private val actions: WrapsActions) 
     @Composable private fun Page(d: WrapsData) = Column(Modifier.fillMaxWidth().padding(horizontal = Space.xl, vertical = Space.s), Arrangement.spacedBy(Space.m)) {
         val p = LocalPalette.current
         Column { GlassText(d.title, style = Type.title); GlassText("A new design each ${if (d.period.length == 4) "year" else "month"}. Swipe the card or pick one below.", style = Type.label, color = p.textMuted) }
+        GlassButton("Play your ${if (d.period.length == 4) "year" else "month"} as a story", Modifier.fillMaxWidth(), icon = R.drawable.ic_play) { actions.story() }
         Preview(d)
         // Which design, with arrows either side.
         Row(Modifier.fillMaxWidth(), Arrangement.Center, Alignment.CenterVertically) {

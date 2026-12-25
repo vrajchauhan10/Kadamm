@@ -4445,6 +4445,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));
         if(wrapPeriod==null||!periods.contains(wrapPeriod)){Calendar now=Calendar.getInstance();if(now.get(Calendar.DAY_OF_MONTH)<=7)now.add(Calendar.MONTH,-1);String m=new SimpleDateFormat("yyyy-MM",Locale.US).format(now.getTime());
             wrapPeriod=null;if(periods.contains(m))wrapPeriod=m;else for(String x:periods)if(x.length()==7){wrapPeriod=x;break;}if(wrapPeriod==null)wrapPeriod=periods.get(0);}
         if(wrapsPage==null)wrapsPage=new com.stride.run.glass.WrapsPage(this,new com.stride.run.glass.WrapsActions(){
+            @Override public void story(){WrapStory.open(MainActivity.this,wrapPeriod,getSharedPreferences("kadamm_settings",MODE_PRIVATE).getBoolean("wrapDark",darkTheme));}
             @Override public void style(int i){int n=Wrap.STYLES.length;getSharedPreferences("kadamm_settings",MODE_PRIVATE).edit().putInt("wrapStyle_"+wrapPeriod,((i%n)+n)%n).apply();showWrap();}
             @Override public void dark(boolean on){getSharedPreferences("kadamm_settings",MODE_PRIVATE).edit().putBoolean("wrapDark",on).apply();showWrap();}
             @Override public void period(String p){wrapPeriod=p;showWrap();scroller.smoothScrollTo(0,0);}

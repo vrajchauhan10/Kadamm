@@ -91,6 +91,7 @@
     <application android:name=".CrashGuard" android:theme="@style/Kadamm" android:label="${appLabel}" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:usesCleartextTraffic="false" android:allowBackup="true">
         <profileable android:shell="${profile}" />
         <!-- Every glass component on one page, for checking the design. Only adb can open it. -->
+        <activity android:name=".WrapStory" android:exported="false" android:theme="@style/Kadamm" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density" />
         <activity android:name=".glass.GalleryActivity" android:exported="true" android:permission="android.permission.DUMP" />
         <service android:name=".RecorderService" android:exported="false" android:foregroundServiceType="location|health" />
         <service android:name=".DriveSync$Job" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />

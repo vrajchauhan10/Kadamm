@@ -38,8 +38,9 @@ object Fresh {
             "Your photo, name and backup in one card, with your streak, badges and the ground you've explored.",
             "All-time steps, sessions, distance and moving time together.",
             "Every page listed once, in clear groups. The theme now lives in Settings › Look."), "Profile"),
-        Change("Wraps2", "13.4.0", "Better-looking wraps", listOf(
-            "A new design, Headline: your total in huge type, with a dot for every day.",
+        Change("Wraps2", "13.4.0", "Wraps as a story", listOf(
+            "Play your month or year as a story: one figure per card, with motion, and every card can be shared.",
+            "New designs: Headline (your total in huge type), Route (every walk you mapped) and Bib (your total as a race number).",
             "Every design has a fine print texture and map lines, in your style's colours, in dark and light.",
             "The Receipt and Stats card designs now match your style too.",
             "Swipe the card for another design without the page reloading."), "Wraps"),

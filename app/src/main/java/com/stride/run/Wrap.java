@@ -30,7 +30,7 @@ import java.util.Map;
  */
 final class Wrap {
     private Wrap() {}
-    static final String[] STYLES = {"Night line", "Editorial", "Capsule", "Bento", "Receipt", "Poster", "Stats card", "Headline"};
+    static final String[] STYLES = {"Night line", "Editorial", "Capsule", "Bento", "Receipt", "Poster", "Stats card", "Headline", "Route", "Bib"};
 
     /** One period's figures. */
     static final class Data {
@@ -45,6 +45,14 @@ final class Wrap {
         final Map<String, String> lines = new java.util.LinkedHashMap<>();
         long[] series = new long[0]; String[] seriesLabels = new String[0];
         long[] groups = new long[0]; String[] groupLabels = new String[0]; int bestGroup = -1;
+        /** Your name for the bib; null for a guest. */
+        String name;
+        /** The longest streak's first and last day ("yyyy-MM-dd"); null without one. */
+        String streakFrom, streakTo;
+        /** "14 Oct – 24 Dec", or one day. */
+        String streakDates() { if (streakFrom == null) return ""; try { SimpleDateFormat f = new SimpleDateFormat("d MMM", Locale.getDefault()); String a = f.format(DaySteps.parseDay(streakFrom)), b = f.format(DaySteps.parseDay(streakTo)); return a.equals(b) ? a : a + " – " + b; } catch (Exception e) { return ""; } }
+        /** The routes of the period's GPS sessions in the area you walk most, each as x, y pairs from 0 to 1 (north up, same scale both ways). */
+        final List<float[]> shapes = new ArrayList<>(); int routeWalks; double routeKm;
         boolean empty() { return steps <= 0 && sessions == 0; }
         int changePct() { return prevSteps > 0 ? (int) Math.round((steps - prevSteps) * 100.0 / prevSteps) : Integer.MIN_VALUE; }
     }
@@ -67,12 +75,14 @@ final class Wrap {
 
         // Day by day through the period, up to today.
         List<Long> daily = new ArrayList<>(); List<String> dayKeys = new ArrayList<>();
-        int run = 0; double[] hours = new double[24];
+        int run = 0; String runFrom = null; double[] hours = new double[24];
         for (Calendar cur = (Calendar) start.clone(); cur.before(end); cur.add(Calendar.DAY_OF_YEAR, 1)) {
             String k = DaySteps.key(cur.getTimeInMillis()); if (k.compareTo(today) > 0) break;
             Long v = totals.get(k); long n = v == null ? 0 : v;
-            daily.add(n); dayKeys.add(k); d.days++; d.steps += n;
-            if (n >= d.goal) { d.goalDays++; run++; d.streak = Math.max(d.streak, run); } else run = 0;
+            // Today is still going: it counts once it reaches the goal, and is never a missed day before that.
+            boolean open = k.equals(today) && n < d.goal;
+            daily.add(n); dayKeys.add(k); if (!open) d.days++; d.steps += n;
+            if (n >= d.goal) { d.goalDays++; if (run++ == 0) runFrom = k; if (run > d.streak) { d.streak = run; d.streakFrom = runFrom; d.streakTo = k; } } else if (!open) run = 0;
             if (n >= 5000) d.activeDays++;
             if (n > d.bestSteps) { d.bestSteps = n; d.bestIndex = daily.size() - 1; }
             double[] h = DaySteps.hoursOn(c, k); if (h != null) for (int i = 0; i < 24; i++) hours[i] += h[i];
@@ -102,6 +112,7 @@ final class Wrap {
                 if ("Run".equals(o.optString("type")) || o.optDouble("runDistanceKm", 0) > o.optDouble("distanceKm", 0) * .5) d.runSessions++;
             } else if (day.compareTo(pFrom) >= 0 && day.compareTo(pTo) < 0) { d.prevKm += o.optDouble("distanceKm", 0); d.prevSessions++; d.prevMs += o.optLong("durationMs", 0); }
         }
+        d.name = LocalAccount.name(c); routes(d, hist, period);
         if (d.bestIndex >= 0) {
             try { java.util.Date bd = DaySteps.parseDay(dayKeys.get(d.bestIndex));
                 d.bestText = new SimpleDateFormat(d.year ? "d MMM" : "EEE d", Locale.getDefault()).format(bd); } catch (Exception ignored) {}
@@ -183,9 +194,9 @@ final class Wrap {
     }
     private static final String[][] MONTH_ANGLES = {
         {"change", "streak", "goals", "quiet", "show", "every"}, {"km", "goals", "show", "every"}, {"finish", "goals", "streak", "every"},
-        {"time", "best", "show", "every"}, {"paid"}, {"show", "goals", "streak", "quiet", "every"}, {"best", "change", "quiet", "km", "every"}, {"show", "best", "change", "every"}};
+        {"time", "best", "show", "every"}, {"paid"}, {"show", "goals", "streak", "quiet", "every"}, {"best", "change", "quiet", "km", "every"}, {"show", "best", "change", "every"}, {"km", "show", "every"}, {"paid", "goals", "every"}};
     private static final String[][] YEAR_ANGLES = {
-        {"change", "peak", "goals", "every"}, {"km", "show", "every"}, {"peak", "goals", "every"}, {"streak", "goals", "show", "every"}, {"paid"}, {"start", "every"}, {"km", "change", "peak", "every"}, {"start", "goals", "every"}};
+        {"change", "peak", "goals", "every"}, {"km", "show", "every"}, {"peak", "goals", "every"}, {"streak", "goals", "show", "every"}, {"paid"}, {"start", "every"}, {"km", "change", "peak", "every"}, {"start", "goals", "every"}, {"km", "show", "every"}, {"paid", "start", "every"}};
     /** The thought for one design: its own angle when the numbers support it, else the next that isn't taken. */
     static String thoughtFor(Data d, int style) {
         for (String k : (d.year ? YEAR_ANGLES : MONTH_ANGLES)[style]) { String t = d.lines.get(k); if (t != null) return t; }
@@ -367,7 +378,7 @@ final class Wrap {
         Pal p = pal(dark); background(c, p);
         d.thought = thoughtFor(d, style);
         switch (style) { case 0: nightLine(c, d, p); break; case 1: editorial(c, d, p); break; case 2: capsule(c, d, p); break;
-            case 3: bento(c, d, p); break; case 4: receipt(c, d, p); break; case 5: poster(c, d, p); break; case 6: statsCard(ctx, c, d, p); break; default: headline(c, d, p); }
+            case 3: bento(c, d, p); break; case 4: receipt(c, d, p); break; case 5: poster(c, d, p); break; case 6: statsCard(ctx, c, d, p); break; case 7: headline(c, d, p); break; case 8: route(c, d, p); break; default: bib(c, d, p); }
         footer(c, p); grain(c, p); return b;
     }
 
@@ -658,6 +669,84 @@ final class Wrap {
             if (d.year && i < d.groupLabels.length) { TextPaint ml = tp(p.muted, 7.5f, false); ml.setTextAlign(Paint.Align.CENTER); c.drawText(d.groupLabels[i].substring(0, Math.min(3, d.groupLabels[i].length())), cx * U, (cy + r0 + 8) * U, ml); } }
         float h = height(d.thought, 208, 13); para(c, d.thought, 16, Math.max(y0 + rows * cell + 8, 396 - h), 208, p.text, 13, true);
     }
+
+    /**
+     * The routes of the period's GPS sessions around the longest one (within 25 km of it, so a trip elsewhere doesn't
+     * shrink your streets to a dot), at most 40 of them and 240 points each, fitted into a unit square.
+     */
+    private static void routes(Data d, JSONArray hist, String period) {
+        List<double[]> raw = new ArrayList<>(); List<Double> kms = new ArrayList<>();
+        for (int i = hist.length() - 1; i >= 0 && raw.size() < 40; i--) {
+            JSONObject o = hist.optJSONObject(i); if (o == null || !o.optString("day", "").startsWith(period) || Insights.vehicle(o) || Sessions.size(o, "route") < 3) continue;
+            try { JSONArray a = new JSONArray(o.optString("route", "[]")); int n = a.length(), step = Math.max(1, n / 240); List<Double> pts = new ArrayList<>();
+                for (int k = 0; k < n; k += step) { JSONObject q = a.optJSONObject(k); if (q == null || !q.has("lat")) continue; pts.add(q.optDouble("lat")); pts.add(q.optDouble("lon")); }
+                if (pts.size() < 6) continue; double[] r = new double[pts.size()]; for (int k = 0; k < r.length; k++) r[k] = pts.get(k); raw.add(r); kms.add(o.optDouble("distanceKm", 0));
+            } catch (Exception ignored) {}
+        }
+        if (raw.isEmpty()) return;
+        int longest = 0; for (int i = 1; i < kms.size(); i++) if (kms.get(i) > kms.get(longest)) longest = i;
+        double[] c0 = centre(raw.get(longest)); double lat0 = c0[0], cos = Math.cos(Math.toRadians(lat0));
+        List<double[]> keep = new ArrayList<>(); double minX = 1e18, minY = 1e18, maxX = -1e18, maxY = -1e18;
+        for (int i = 0; i < raw.size(); i++) { double[] c1 = centre(raw.get(i)); double dx = (c1[1] - c0[1]) * 111.32 * cos, dy = (c1[0] - c0[0]) * 110.57; if (Math.hypot(dx, dy) > 25) continue;
+            double[] r = raw.get(i), xy = new double[r.length]; for (int k = 0; k < r.length; k += 2) { xy[k] = r[k + 1] * cos; xy[k + 1] = -r[k]; minX = Math.min(minX, xy[k]); maxX = Math.max(maxX, xy[k]); minY = Math.min(minY, xy[k + 1]); maxY = Math.max(maxY, xy[k + 1]); }
+            keep.add(xy); d.routeWalks++; d.routeKm += kms.get(i); }
+        double span = Math.max(maxX - minX, maxY - minY); if (span <= 0) return; double ox = (span - (maxX - minX)) / 2, oy = (span - (maxY - minY)) / 2;
+        for (double[] xy : keep) { float[] f = new float[xy.length]; for (int k = 0; k < xy.length; k += 2) { f[k] = (float) ((xy[k] - minX + ox) / span); f[k + 1] = (float) ((xy[k + 1] - minY + oy) / span); } d.shapes.add(f); }
+    }
+    private static double[] centre(double[] r) { double a = 0, b = 0; int n = r.length / 2; for (int k = 0; k < r.length; k += 2) { a += r[k]; b += r[k + 1]; } return new double[]{a / n, b / n}; }
+
+    // I: every GPS walk of the period drawn over each other, brighter where you walk most, like a hand-drawn map of your streets.
+    private static void route(Canvas c, Data d, Pal p) {
+        labelRow(c, d, p);
+        spaced(c, "WHERE YOU WALKED", 16, 60, p.muted, 9.5f, false);
+        float l = 20, t = 72, sz = 200;
+        if (d.shapes.isEmpty()) {
+            round(c, 16, t, 224, t + sz + 8, 18, p.surface);
+            para(c, "No outdoor walks with GPS in " + d.shortLabel + ". Record one outdoors and your streets are drawn here.", 32, t + 80, 176, p.muted, 12, false);
+        } else {
+            Paint glowP = new Paint(Paint.ANTI_ALIAS_FLAG); glowP.setStyle(Paint.Style.STROKE); glowP.setStrokeCap(Paint.Cap.ROUND); glowP.setStrokeJoin(Paint.Join.ROUND);
+            float alpha = Math.max(.35f, Math.min(.9f, 3f / d.shapes.size()));
+            for (int pass = 0; pass < 2; pass++) {
+                glowP.setStrokeWidth((pass == 0 ? 5.5f : 1.8f) * U); glowP.setColor(alpha(pass == 0 ? hue(p, 0) : (p.dark ? Color.WHITE : mix(hue(p, 0), Color.BLACK, .35f)), pass == 0 ? alpha * .28f : Math.min(1, alpha + .15f)));
+                for (float[] f : d.shapes) { Path path = new Path(); for (int k = 0; k < f.length; k += 2) { float x = (l + f[k] * sz) * U, y = (t + f[k + 1] * sz) * U; if (k == 0) path.moveTo(x, y); else path.lineTo(x, y); } c.drawPath(path, glowP); }
+            }
+            // Start of the longest walk, as a pin.
+            float[] f0 = d.shapes.get(0); Paint pin = new Paint(Paint.ANTI_ALIAS_FLAG); pin.setColor(hue(p, 3)); c.drawCircle((l + f0[0] * sz) * U, (t + f0[1] * sz) * U, 3.2f * U, pin);
+            pin.setColor(Color.WHITE); c.drawCircle((l + f0[0] * sz) * U, (t + f0[1] * sz) * U, 1.3f * U, pin);
+        }
+        float y = t + sz + 30;
+        String[][] s = {{String.valueOf(d.routeWalks), d.routeWalks == 1 ? "walk mapped" : "walks mapped"}, {km(d.routeKm), "on the map"}, {String.valueOf(d.activeDays), "active days"}};
+        for (int i = 0; i < 3; i++) { float x = 16 + i * 70; text(c, s[i][0], x, y, i == 0 ? hue(p, 0) : p.text, 17, true); text(c, s[i][1], x, y + 13, p.muted, 9, false); }
+        para(c, d.thought, 16, y + 30, 208, p.text, 12.5f, true);
+    }
+
+    // J: a race bib: your total as the number, your name, the period as the event, and a tear-off strip of figures.
+    private static void bib(Canvas c, Data d, Pal p) {
+        labelRow(c, d, p);
+        float l = 24, r = 216, t = 64, b = 330; int face = p.dark ? mix(hue(p, 0), Color.WHITE, .08f) : hue(p, 0), ink = Color.rgb(10, 16, 24);
+        if (!p.dark) ink = Color.WHITE; else if (luma(face) < .5f) ink = Color.WHITE;
+        c.save(); c.rotate(-3f, 120 * U, 200 * U);
+        Paint sh = new Paint(Paint.ANTI_ALIAS_FLAG); sh.setColor(alpha(Color.BLACK, p.dark ? .45f : .18f)); c.drawRoundRect(new RectF(l * U, (t + 4) * U, r * U, (b + 4) * U), 12 * U, 12 * U, sh);
+        round(c, l, t, r, b, 12, face);
+        // Pin holes in the corners, with a light rim.
+        Paint hole = new Paint(Paint.ANTI_ALIAS_FLAG); for (float[] h : new float[][]{{l + 11, t + 11}, {r - 11, t + 11}, {l + 11, b - 11}, {r - 11, b - 11}}) { hole.setColor(alpha(Color.WHITE, .5f)); c.drawCircle(h[0] * U, h[1] * U, 4.4f * U, hole); hole.setColor(p.bgTop); c.drawCircle(h[0] * U, h[1] * U, 3f * U, hole); }
+        TextPaint ev = tp(ink, 9.5f, true); ev.setLetterSpacing(.22f); ev.setTextAlign(Paint.Align.CENTER); String evt = "KADAMM WALK · " + d.label; float es = 9.5f; while (ev.measureText(evt) > (r - l - 44) * U && es > 6) { es -= .25f; ev.setTextSize(es * U); } c.drawText(evt, 120 * U, (t + 26) * U, ev);
+        Paint rule = new Paint(); rule.setColor(alpha(ink, .35f)); rule.setStrokeWidth(U * .6f); c.drawLine((l + 22) * U, (t + 34) * U, (r - 22) * U, (t + 34) * U, rule);
+        String num = d.steps >= 1_000_000 ? compact(d.steps) : String.valueOf(d.steps);
+        TextPaint n = tp(ink, 76, true); n.setLetterSpacing(-.04f); n.setTextAlign(Paint.Align.CENTER); float size = 76; while (n.measureText(num) > (r - l - 26) * U && size > 30) { size -= 2; n.setTextSize(size * U); }
+        c.drawText(num, 120 * U, (t + 46 + size * .72f) * U, n);
+        TextPaint st = tp(alpha(ink, .8f), 10, true); st.setLetterSpacing(.3f); st.setTextAlign(Paint.Align.CENTER); float ny = t + 46 + size * .72f; c.drawText("STEPS", 120 * U, (ny + 14) * U, st);
+        TextPaint nm = tp(ink, 15, true); nm.setTextAlign(Paint.Align.CENTER); c.drawText((d.name == null || d.name.trim().isEmpty() ? "Kadamm athlete" : d.name).toUpperCase(Locale.getDefault()), 120 * U, (ny + 36) * U, nm);
+        // Tear-off strip: dashed line, then three figures.
+        float ty = b - 58; Paint dash = new Paint(Paint.ANTI_ALIAS_FLAG); dash.setColor(alpha(ink, .5f)); dash.setStrokeWidth(U * .7f); dash.setPathEffect(new DashPathEffect(new float[]{3 * U, 3 * U}, 0)); c.drawLine((l + 6) * U, ty * U, (r - 6) * U, ty * U, dash);
+        String[][] f = {{km(d.km), "DISTANCE"}, {String.valueOf(d.goalDays), "GOAL DAYS"}, {d.streak + (d.streak == 1 ? " DAY" : " DAYS"), "BEST STREAK"}};
+        for (int i = 0; i < 3; i++) { float x = l + 32 + i * 64; TextPaint v = tp(ink, 12.5f, true); v.setTextAlign(Paint.Align.CENTER); c.drawText(f[i][0], x * U, (ty + 20) * U, v); TextPaint k = tp(alpha(ink, .75f), 7.5f, true); k.setLetterSpacing(.14f); k.setTextAlign(Paint.Align.CENTER); c.drawText(f[i][1], x * U, (ty + 31) * U, k); }
+        // A timing-chip stripe along the bottom.
+        Paint chip = new Paint(); chip.setColor(alpha(ink, .55f)); for (int i = 0; i < 46; i++) { float x = l + 22 + i * 3.4f; float w = (i * 7 % 5 == 0) ? 1.6f : .7f; c.drawRect(x * U, (b - 16) * U, (x + w) * U, (b - 9) * U, chip); }
+        c.restore();
+        para(c, d.thought, 16, 350, 208, p.text, 12.5f, true);
+    }
+    private static float luma(int c) { return (.299f * Color.red(c) + .587f * Color.green(c) + .114f * Color.blue(c)) / 255f; }
 
     /** Periods worth a wrap, newest first: months with data, then years with data. */
     static List<String> periods(Context c) {
