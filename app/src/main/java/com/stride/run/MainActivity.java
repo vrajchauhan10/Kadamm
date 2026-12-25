@@ -80,7 +80,7 @@ import java.util.Map;
 
 public class MainActivity extends androidx.activity.ComponentActivity {
     private static final int PERMISSIONS=100;
-    private static final String APP_VERSION="13.3.0";private int dailyGoal(){return getSharedPreferences("kadamm_settings",MODE_PRIVATE).getInt("stepGoal",10000);}
+    private static final String APP_VERSION="13.3.1";private int dailyGoal(){return getSharedPreferences("kadamm_settings",MODE_PRIVATE).getInt("stepGoal",10000);}
     private int bg,panel,raised,lime,violet,accentOn,ink,muted,line,focus,positive,warning,critical; private boolean darkTheme=true;
     private SharedPreferences prefs; private FrameLayout root; private FrameLayout shell; private LinearLayout content,drawer;  private ScrollView scroller; private TextView timer,distance,pace,steps,status,start,accuracyLabel,activityModeLabel;private RouteView route; private Handler handler=new Handler(Looper.getMainLooper()); private String page="Today",activityType="Walk",activityRange="7D"; private Calendar shownMonth=Calendar.getInstance(),selectedDate=Calendar.getInstance(); private JSONObject lastSession; private float gestureDownX,gestureDownY;private long gestureDownAt;
     private static final int STEP_PERMISSION=101;private LinearLayout trackBox,trackStats,trackEnd;private TextView liveSpeed,liveElev,liveKcal;private Map<String,Long> dayTotals;private double idleLat,idleLon;private float idleAcc;private boolean hasIdle,stepListening,stepSetupShown,resumed,syncing;private long lastHealthRefresh;
@@ -2372,6 +2372,8 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));
         if(failed)from+=(from.isEmpty()?"":" · ")+"sync didn't finish";else if(!from.isEmpty()&&hp.getBoolean("healthConnected",false)&&synced>=dayMillis(todayKey()))from+=" · synced "+new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(synced));
         // Without any source there's nothing to show for distance and calories either.
         home.setNow(new HomeNow(data?day.steps:null,day.stepGoal,from,data?kcal:null,data?dist[0]:null,dist[1]>0,(int)Math.round(day.brisk),day.briskGoal,day.kmGoal,active,DaySteps.sensorPresent(this)&&!DaySteps.permitted(this)));
+        // Today in the week row is the same figure as the ring, never the one from when the page was drawn.
+        if(dayTotals!=null){Long was=dayTotals.get(todayKey());Long is=data?day.steps:null;if(is==null?was!=null:!is.equals(was)){if(is==null)dayTotals.remove(todayKey());else dayTotals.put(todayKey(),is);home.setWeek(weekDays(mondayOf(0),dayTotals));}}
     }
     // ---- The week page ----
     private int weekBack;private String weekDay;private WeekPage weekPage;private long weekShown=-1;

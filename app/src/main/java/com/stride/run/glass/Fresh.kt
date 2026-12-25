@@ -34,7 +34,7 @@ object Fresh {
 
     /** Newest first. Written for people, not developers. */
     @JvmField val CHANGES = listOf(
-        Change("Updates", "13.3.0", "Easier updates", listOf(
+        Change("Updates", "13.3.1", "Easier updates", listOf(
             "The version is now at the top of Home too: touch it to check for an update.",
             "Before you update, every change is shown in full.",
             "New things are marked with a dot like this one until you've seen them."), null),

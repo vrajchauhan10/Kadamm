@@ -1,6 +1,8 @@
 # Changelog
 
-## 13.3.0 (versionCode 91, in progress)
+## 13.3.1 (versionCode 92)
+New things are marked, and every change is shown before you update. (13.3.0 was a test build only.)
+- Home: today in the week row always shows the same steps as the ring (it could lag a step behind after a sync).
 - The update offer shows every change in full, and scrolls when the list is long.
 - Home shows the app version at the top, like every other page; touch it to check for updates.
 - Your watch: Kadamm's own test copy is never taken for a watch app.
