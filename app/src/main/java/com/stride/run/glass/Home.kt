@@ -71,7 +71,7 @@ class HomeTop(private val activity: ComponentActivity, private val actions: Home
     private fun view(content: @Composable () -> Unit) = activity.glassView({ dark }, content)
 
     @Composable private fun Header() = Row(Modifier.fillMaxWidth().padding(horizontal = Space.xl), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(Space.touch).semantics { contentDescription = "Kadamm menu" }.glassClick(radius = Space.l) { actions.menu() }, Alignment.Center) { Image(painterResource(logo), null, Modifier.size(42.dp)) }
+        Box(Modifier.size(Space.touch).semantics { contentDescription = "Kadamm menu" }.glassClick(radius = Space.l) { actions.menu() }, Alignment.Center) { Image(painterResource(logo), null, Modifier.size(42.dp)); if (Fresh.anyNew(Fresh.MENU)) FreshDot(Modifier.align(Alignment.TopEnd)) }
         Column(Modifier.weight(1f).padding(horizontal = Space.m)) {
             if (name.isEmpty()) GlassText(greeting, style = Type.title, maxLines = 1)
             else { GlassText(greeting, style = Type.label, color = LocalPalette.current.textMuted, maxLines = 1); GlassText(name, style = Type.title, maxLines = 1) }

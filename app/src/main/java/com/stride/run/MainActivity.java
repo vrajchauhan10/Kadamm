@@ -89,7 +89,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     @Override public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("stride_state",MODE_PRIVATE);if((getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)android.os.StrictMode.setThreadPolicy(new android.os.StrictMode.ThreadPolicy.Builder().detectNetwork().detectCustomSlowCalls().penaltyLog().build());RecorderService.recover(this);applyTheme();buildShell();if(getIntent()!=null&&getIntent().getStringExtra("page")!=null)page=pageFrom(getIntent());handleDayIntent(getIntent());if(getIntent()!=null&&getIntent().getBooleanExtra("startWalk",false)&&!prefs.getBoolean("active",false)&&LocalAccount.loggedIn(this)){activityType="Walk";root.post(this::onRecord);}AutoTrack.sync(this);VehicleSteps.importLedger(this);renderPage();handler.post(refresh);if(!LocalAccount.loggedIn(this)&&!LocalAccount.guest(this))showAuth(LocalAccount.exists(this));else{SharedPreferences ip=getSharedPreferences("kadamm_settings",MODE_PRIVATE);long now0=System.currentTimeMillis();
             // The opening animation only on a fresh start, at most every 6 hours; never when Android brings the app back.
             if(b==null&&now0-ip.getLong("introAt",0)>6*3600000L){ip.edit().putLong("introAt",now0).apply();playIntro(null);}firstRunPermissions();}if(prefs.getBoolean("active",false))root.post(this::openLive);}
-    private void applyTheme(){com.stride.run.glass.Look.load(this);String mode=getSharedPreferences("kadamm_settings",MODE_PRIVATE).getString("themeMode","system");KadammTheme t=KadammTheme.resolve(this,mode);darkTheme=t.dark;bg=t.background;panel=t.surface;raised=t.surfaceRaised;lime=t.accent;violet=t.accentSecondary;accentOn=t.accentOn;ink=t.text;muted=t.textMuted;line=t.border;focus=t.focus;positive=t.positive;warning=t.warning;critical=t.critical;getWindow().setBackgroundDrawable(new ColorDrawable(bg));GlassShell.bars(this,darkTheme);if(root!=null)root.setBackgroundColor(Color.TRANSPARENT);if(glass!=null)glass.setDark(darkTheme);if(route!=null)route.setTheme(bg,raised,lime,darkTheme);}
+    private void applyTheme(){com.stride.run.glass.Look.load(this);loadFresh();String mode=getSharedPreferences("kadamm_settings",MODE_PRIVATE).getString("themeMode","system");KadammTheme t=KadammTheme.resolve(this,mode);darkTheme=t.dark;bg=t.background;panel=t.surface;raised=t.surfaceRaised;lime=t.accent;violet=t.accentSecondary;accentOn=t.accentOn;ink=t.text;muted=t.textMuted;line=t.border;focus=t.focus;positive=t.positive;warning=t.warning;critical=t.critical;getWindow().setBackgroundDrawable(new ColorDrawable(bg));GlassShell.bars(this,darkTheme);if(root!=null)root.setBackgroundColor(Color.TRANSPARENT);if(glass!=null)glass.setDark(darkTheme);if(route!=null)route.setTheme(bg,raised,lime,darkTheme);}
     private int dp(float x){return (int)(x*getResources().getDisplayMetrics().density+.5f);} private LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;} private LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(0);l.setGravity(Gravity.CENTER_VERTICAL);return l;} private LinearLayout.LayoutParams lp(int w,int h){return new LinearLayout.LayoutParams(w<0?w:dp(w),h<0?h:dp(h));}
     private TextView tx(String s,int sz,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(sz);t.setTextColor(color);t.setTypeface(bold?Fonts.bold():Fonts.regular());return t;} private GradientDrawable shape(int c,int r){GradientDrawable d=new GradientDrawable();d.setColor(c);d.setCornerRadius(dp(r));return d;}
     /**
@@ -331,7 +331,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private int veil(){return Color.argb(darkTheme?28:18,Color.red(ink),Color.green(ink),Color.blue(ink));}
     private void drawerAction(String label,String icon,String target,String badge){if(target.equals("Auto"))label="Auto-tracking";else if(target.equals("Storage"))label="Storage & backup";
         if(target.equals("ShareApp"))label="Share Kadamm";if(target.equals("Places"))label="Places you walk";boolean selected=target.equals(page);LinearLayout item=row();item.setPadding(dp(6),0,dp(10),0);item.setBackground(rippleOn(selected?Color.argb(darkTheme?46:30,Color.red(lime),Color.green(lime),Color.blue(lime)):Color.TRANSPARENT,14));LinearLayout.LayoutParams p=lp(-1,52);p.topMargin=dp(2);drawerList.addView(item,p);
-        android.widget.ImageView glyph=icon(iconRes(target),selected?accentOn:muted,8);glyph.setBackground(shape(selected?lime:veil(),11));item.addView(glyph,lp(36,36));
+        android.widget.ImageView glyph=icon(iconRes(target),selected?accentOn:muted,8);glyph.setBackground(shape(selected?lime:veil(),11));if(!selected&&com.stride.run.glass.Fresh.isNew(target))item.addView(withDot(glyph,36),lp(42,42));else item.addView(glyph,lp(36,36));
         TextView l=tx(label,15,selected?lime:ink,true);LinearLayout.LayoutParams llp=new LinearLayout.LayoutParams(0,-2,1);llp.leftMargin=dp(12);item.addView(l,llp);
         if(badge!=null)item.addView(tx(badge,11,muted,false));
         item.setFocusable(true);item.setClickable(true);item.setContentDescription(label+(selected?", selected":""));item.setOnClickListener(v->{if(target.equals("ShareApp")){closeDrawer();shareApp();}else navigate(target);});
@@ -345,7 +345,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private int logoRes(){return com.stride.run.glass.Look.logo(darkTheme);}
     private LinearLayout brandButton(){
         LinearLayout b=row();b.setPadding(dp(8),0,dp(10),0);b.setBackground(rippleOn(Color.TRANSPARENT,14));b.setFocusable(true);b.setClickable(true);b.setContentDescription("Kadamm menu");b.setOnClickListener(v->openDrawer());
-        android.widget.ImageView menu=new android.widget.ImageView(this);menu.setImageResource(logoRes());b.addView(menu,lp(36,36));boolean slim=getResources().getConfiguration().screenWidthDp<400;TextView name=tx("KADAMM",slim?15:16,ink,true);name.setLetterSpacing(slim?.08f:.14f);LinearLayout.LayoutParams np=lp(-2,-2);np.leftMargin=dp(10);b.addView(name,np);
+        android.widget.ImageView menu=new android.widget.ImageView(this);menu.setImageResource(logoRes());if(com.stride.run.glass.Fresh.anyNew(com.stride.run.glass.Fresh.MENU))b.addView(withDot(menu,36),lp(42,42));else b.addView(menu,lp(36,36));boolean slim=getResources().getConfiguration().screenWidthDp<400;TextView name=tx("KADAMM",slim?15:16,ink,true);name.setLetterSpacing(slim?.08f:.14f);LinearLayout.LayoutParams np=lp(-2,-2);np.leftMargin=dp(10);b.addView(name,np);
         TextView version=tx("v"+APP_VERSION,9,lime,true);version.setPadding(dp(7),dp(2),dp(7),dp(2));version.setBackground(shape(blend(panel,lime,darkTheme?.22f:.12f),10));LinearLayout.LayoutParams vp=lp(-2,-2);vp.leftMargin=dp(8);b.addView(version,vp);
         // The version opens the update card on Profile and checks GitHub, as in Aalap.
         version.setClickable(true);version.setFocusable(true);version.setContentDescription("Version "+APP_VERSION+": check for updates");version.setOnClickListener(v->openUpdates());return b;
@@ -362,7 +362,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         if(content!=v||v.getParent()!=scroller){content.animate().cancel();content.setAlpha(1f);content.setTranslationX(0);content.setTranslationY(0);scroller.removeAllViews();scroller.addView(v);content=v;}
     }
     /** What a built tab shows; when it's unchanged the tab is shown as it was instead of being built again. */
-    private String tabState(){return SessionMetrics.ready()+"|"+healthPrint(false)+"|"+todayKey()+"|"+darkTheme+"|"+dailyGoal()+"|"+prefs.getBoolean("active",false)+"|"+history().length()+"|"+(System.currentTimeMillis()/600000);}
+    private String tabState(){return SessionMetrics.ready()+"|"+healthPrint(false)+"|"+todayKey()+"|"+darkTheme+"|"+dailyGoal()+"|"+prefs.getBoolean("active",false)+"|"+history().length()+"|"+(System.currentTimeMillis()/600000)+"|"+com.stride.run.glass.Fresh.stamp();}
     /** Drops every kept tab, so the next visit builds it fresh (after a setting or theme change). */
     private void forgetTabs(){for(int i=0;i<3;i++)tabPrint[i]=null;}
     private void showTab(int dir){
@@ -393,7 +393,22 @@ public class MainActivity extends androidx.activity.ComponentActivity {
      * so Back and swipe-down return there instead of jumping to Today. Switching tabs starts a fresh trail.
      */
     private final java.util.ArrayDeque<String> backStack=new java.util.ArrayDeque<>();private boolean goingBack;
+    private void loadFresh(){boolean updated=false;try{android.content.pm.PackageInfo pi=getPackageManager().getPackageInfo(getPackageName(),0);updated=pi.lastUpdateTime-pi.firstInstallTime>60000;}catch(Exception ignored){}com.stride.run.glass.Fresh.load(this,APP_VERSION,updated);}
+    /** A pulsing "new" dot over the top-right corner of [v] (put into a FrameLayout in place of it). */
+    private View withDot(View v,int size){FrameLayout f=new FrameLayout(this);f.addView(v,new FrameLayout.LayoutParams(dp(size),dp(size),Gravity.CENTER));View d=freshDot();FrameLayout.LayoutParams dl=new FrameLayout.LayoutParams(dp(18),dp(18),Gravity.TOP|Gravity.END);f.addView(d,dl);return f;}
+    /** The "new" dot as a plain view (works in pop-ups too): the style's accent with a halo that breathes, still when animations are off. */
+    private View freshDot(){
+        FrameLayout f=new FrameLayout(this);f.setContentDescription("New");f.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        View halo=new View(this);halo.setBackground(shape(lime,9));halo.setAlpha(.3f);f.addView(halo,new FrameLayout.LayoutParams(dp(18),dp(18),Gravity.CENTER));
+        View core=new View(this);GradientDrawable g=shape(lime,5);g.setStroke(dp(1),darkTheme?Color.argb(120,0,0,0):Color.WHITE);core.setBackground(g);f.addView(core,new FrameLayout.LayoutParams(dp(10),dp(10),Gravity.CENTER));
+        if(android.provider.Settings.Global.getFloat(getContentResolver(),android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,1f)>0f){
+            android.animation.ObjectAnimator a=android.animation.ObjectAnimator.ofPropertyValuesHolder(halo,android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X,.55f,1f),android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y,.55f,1f),android.animation.PropertyValuesHolder.ofFloat(View.ALPHA,.65f,.1f));
+            a.setDuration(1100);a.setRepeatCount(android.animation.ValueAnimator.INFINITE);a.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+            f.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View v){a.start();}public void onViewDetachedFromWindow(View v){a.cancel();}});}
+        return f;
+    }
     private void trackBack(){
+        com.stride.run.glass.Fresh.visit(this,page);
         if(page.equals(renderedPage)||renderedPage==null)return;
         if(tabIndex(page)>=0)backStack.clear();
         else if(!goingBack){backStack.remove(page);backStack.push(renderedPage);}
@@ -757,6 +772,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         profileLink(g4,"Share Kadamm","Send the app to a friend",R.drawable.ic_share,lime,this::shareApp);
         profileLink(g4,"Privacy policy","What stays on your phone, and what doesn't",R.drawable.ic_layers,indigo(),this::showPrivacy);
         renderAccount();
+        renderWhatsNew();
         renderAppVersion();
         LinearLayout appearance=card();appearance.addView(tx("Appearance",16,ink,true));String selected=getSharedPreferences("kadamm_settings",MODE_PRIVATE).getString("themeMode","system");LinearLayout choices=row();LinearLayout.LayoutParams chp=lp(-1,42);chp.topMargin=dp(12);appearance.addView(choices,chp);for(String mode:new String[]{"Light","Dark","System"}){boolean active=mode.equalsIgnoreCase(selected);Button b=button(mode,active?lime:raised,active?accentOn:ink);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-1,1);if(choices.getChildCount()>0)bp.leftMargin=dp(7);choices.addView(b,bp);b.setOnClickListener(v->{if(mode.toLowerCase(Locale.US).equals(selected))return;confirmChange("Switch to "+mode.toLowerCase(Locale.US)+" theme?","Kadamm will redraw in the "+mode.toLowerCase(Locale.US)+" theme.",()->{getSharedPreferences("kadamm_settings",MODE_PRIVATE).edit().putString("themeMode",mode.toLowerCase(Locale.US)).apply();applyTheme();renderPage();},null);});}
     }
@@ -770,7 +786,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private LinearLayout linkGroup(String title){TextView t=tx(title,10,muted,true);t.setLetterSpacing(.08f);LinearLayout.LayoutParams tp=lp(-1,-2);tp.topMargin=dp(20);tp.leftMargin=dp(4);content.addView(t,tp);LinearLayout c=card();c.setPadding(dp(6),dp(6),dp(6),dp(6));((LinearLayout.LayoutParams)c.getLayoutParams()).topMargin=dp(6);return c;}
     private void profileLink(LinearLayout parent,String title,String sub,int res,int color,Runnable go){
         LinearLayout r=row();r.setPadding(dp(10),dp(10),dp(10),dp(10));r.setBackground(rippleOn(Color.TRANSPARENT,14));r.setFocusable(true);r.setContentDescription(title);parent.addView(r,lp(-1,-2));
-        android.widget.ImageView ic=icon(res,accentOn,8);ic.setBackground(shape(color,12));r.addView(ic,lp(38,38));
+        android.widget.ImageView ic=icon(res,accentOn,8);ic.setBackground(shape(color,12));if(com.stride.run.glass.Fresh.isNew(title))r.addView(withDot(ic,38),lp(44,44));else r.addView(ic,lp(38,38));
         LinearLayout t=col();LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,-2,1);tp.leftMargin=dp(12);r.addView(t,tp);t.addView(tx(title,15,ink,true));t.addView(tx(sub,11,muted,false));r.addView(tx("›",22,muted,false));r.setOnClickListener(v->go.run());
     }
     /** A round avatar: the account's photo, or its initials on the accent colour. */
@@ -1993,6 +2009,34 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         });});
     }
     /** Profile: this version, and an update when there is one. */
+    /** Profile's "What's new" row: a dot until the list has been opened. */
+    private void renderWhatsNew(){
+        LinearLayout c=card();
+        LinearLayout r=row();c.addView(r,lp(-1,-2));r.setBackground(rippleOn(Color.TRANSPARENT,14));r.setFocusable(true);r.setContentDescription("What's new in Kadamm "+APP_VERSION);
+        android.widget.ImageView ic=icon(R.drawable.ic_bolt,accentOn,8);ic.setBackground(shape(lime,12));if(com.stride.run.glass.Fresh.listNew())r.addView(withDot(ic,38),lp(44,44));else r.addView(ic,lp(38,38));
+        LinearLayout t=col();LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,-2,1);tp.leftMargin=dp(12);r.addView(t,tp);
+        t.addView(tx("What's new",15,ink,true));t.addView(tx("In Kadamm "+APP_VERSION+" and the updates before it",11,muted,false));r.addView(tx("›",22,muted,false));
+        r.setOnClickListener(v->showWhatsNew());
+    }
+    /** Every recent change with its smaller changes; a dot on the ones not looked at yet, and a way to go to each. */
+    private void showWhatsNew(){
+        com.stride.run.glass.Fresh.listRead(this);
+        LinearLayout box=col();box.setPadding(dp(22),dp(6),dp(22),dp(8));
+        final android.app.Dialog[] d=new android.app.Dialog[1];String last=null;
+        for(com.stride.run.glass.Fresh.Change ch:com.stride.run.glass.Fresh.CHANGES){
+            if(!ch.version.equals(last)){TextView v=tx("KADAMM "+ch.version,10,muted,true);v.setLetterSpacing(.08f);LinearLayout.LayoutParams vp=lp(-1,-2);vp.topMargin=dp(last==null?4:18);box.addView(v,vp);last=ch.version;}
+            LinearLayout head=row();LinearLayout.LayoutParams hp=lp(-1,-2);hp.topMargin=dp(8);box.addView(head,hp);
+            TextView title=tx(ch.title,16,ink,true);head.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+            if(com.stride.run.glass.Fresh.isNew(ch))head.addView(freshDot(),lp(18,18));
+            for(String pt:ch.points){TextView p=tx("•  "+pt,13,ink,false);p.setLineSpacing(dp(2),1f);LinearLayout.LayoutParams pp=lp(-1,-2);pp.topMargin=dp(4);box.addView(p,pp);}
+            if(ch.page!=null){TextView go=tx("Show me  ›",13,lime,true);go.setPadding(0,dp(8),dp(12),dp(4));go.setBackground(rippleOn(Color.TRANSPARENT,10));go.setFocusable(true);go.setContentDescription("Show me: "+ch.title);
+                go.setOnClickListener(v->{if(d[0]!=null)d[0].dismiss();navigate(ch.page);});box.addView(go,lp(-2,-2));}
+            else com.stride.run.glass.Fresh.read(this,ch);
+        }
+        android.widget.ScrollView sv=new android.widget.ScrollView(this);sv.addView(box);
+        d[0]=dialog().setTitle("What's new").setView(sv).setPositiveButton("Done",null).show();
+        d[0].setOnDismissListener(x->{forgetTabs();if("Profile".equals(page))renderPageNow();});
+    }
     private void renderAppVersion(){
         AppUpdate.Release r=AppUpdate.known(this);LinearLayout c=card();
         LinearLayout row=row();c.addView(row,lp(-1,-2));android.widget.ImageView ic=icon(R.drawable.ic_download,r!=null?accentOn:muted,9);ic.setBackground(shape(r!=null?lime:raised,12));row.addView(ic,lp(40,40));

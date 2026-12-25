@@ -129,6 +129,7 @@ private fun Modifier.glassLens(p: Palette): Modifier = drawWithCache {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (open > .3f) GlassText(t.label, Modifier.padding(start = Space.l).graphicsLayer { alpha = ((open - .3f) / .7f).coerceIn(0f, 1f) }.clearAndSetSemantics {}, Type.label, p.text, maxLines = 1)
                     Box(Modifier.size(44.dp).then(if (open < .5f) Modifier.border(1.dp, p.borderTop, CircleShape) else Modifier), Alignment.Center) {
+                        if (!on && (if (t.label == "History") Fresh.isNew("History") else if (t.label == "Profile") Fresh.anyNew(Fresh.PROFILE) else false)) FreshDot(Modifier.align(Alignment.TopEnd))
                         Image(painterResource(t.icon), null, Modifier.size(23.dp).graphicsLayer { scaleX = bounce.value; scaleY = bounce.value; compositingStrategy = CompositingStrategy.Offscreen }
                             .drawWithCache { val g = SolidColor(p.metric(Tone.Steps)); onDrawWithContent { drawContent(); if (open > .5f) drawRect(g, blendMode = BlendMode.SrcIn) } }, colorFilter = ColorFilter.tint(p.text)) }
                 }

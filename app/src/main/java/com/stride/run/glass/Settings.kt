@@ -1,5 +1,7 @@
 package com.stride.run.glass
 
+import androidx.compose.foundation.layout.offset
+
 import androidx.activity.ComponentActivity
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
@@ -78,7 +80,8 @@ class SettingsForm(val page: String) {
 class SettingsPage(activity: ComponentActivity) {
     var dark by mutableStateOf(true); private var form by mutableStateOf<SettingsForm?>(null)
     fun show(f: SettingsForm) { form = f }
-    val view = activity.glassView({ dark }) { form?.let { f -> key(f.page) { Column(Modifier.fillMaxWidth().padding(horizontal = Space.xl, vertical = Space.xs), Arrangement.spacedBy(10.dp)) { for (i in f.items) key(i.id) { Show(i) } } } } }
+    val view = activity.glassView({ dark }) { form?.let { f -> key(f.page) { Column(Modifier.fillMaxWidth().padding(horizontal = Space.xl, vertical = Space.xs), Arrangement.spacedBy(10.dp)) { for (i in f.items) key(i.id) { val t = (i as? SettingsForm.Choice)?.title ?: (i as? SettingsForm.Go)?.title ?: (i as? SettingsForm.Toggle)?.title
+            if (t != null && Fresh.rowNew(f.page, t)) Box { Show(i); FreshDot(Modifier.align(Alignment.TopStart).offset(4.dp, 4.dp)) } else Show(i) } } } } }
 }
 
 @Composable private fun Show(i: SettingsForm.Item) { val p = LocalPalette.current

@@ -4,6 +4,7 @@
 - The update offer shows every change in full, and scrolls when the list is long.
 - Home shows the app version at the top, like every other page; touch it to check for updates.
 - Your watch: Kadamm's own test copy is never taken for a watch app.
+- New things are marked: a small dot in your style's colour shows the way to each change (the menu, the dock, Profile, the setting itself) and goes once you've opened it. Profile › What's new lists every change with the smaller ones under it, and "Show me" takes you there. A fresh install starts with no dots.
 
 ## 13.2.1 (versionCode 90)
 Fixes, and the logo in your style.
