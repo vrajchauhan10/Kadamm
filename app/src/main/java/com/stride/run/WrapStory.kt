@@ -235,7 +235,7 @@ private fun km(v: Double) = if (v >= 100) String.format(Locale.US, "%,d km", Mat
         Spacer(Modifier.height(Space.s))
         val word = if (d.year) d.label else d.shortLabel
         // The name of the period, letter by letter.
-        BoxWithConstraints { val fit = (maxWidth.value / (word.length * .56f)).toInt().coerceIn(40, 96)
+        BoxWithConstraints { val fit = (maxWidth.value / (word.length * .64f)).toInt().coerceIn(40, 96)
             Row { word.forEachIndexed { i, ch -> val k = reveal(250L + i * 70L, 260f, .6f); Hero(ch.toString(), fit, Modifier.rise(k, 70f)) } } }
         if (!d.year) GlassText(d.label.substring(d.label.lastIndexOf(' ') + 1), Modifier.rise(b), Type.title, p.textMuted)
         Spacer(Modifier.height(Space.xxl))
