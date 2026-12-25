@@ -30,6 +30,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -125,8 +128,10 @@ class HistoryPage(activity: ComponentActivity, private val actions: HistoryActio
         val f = ((d.steps ?: 0).toFloat() / goal.coerceAtLeast(1)).coerceIn(0f, 1f); val hit = f >= 1f; val accent = p.metric(Tone.Steps); val good = p.good
         Box(modifier.height(52.dp).semantics(mergeDescendants = true) { contentDescription = d.said; selected = chosen }.glassClick(role = Role.Tab, enabled = !d.future, radius = Radius.row) { actions.choose(d.key) }, Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) { val r = minOf(size.width, size.height) / 2 - 5.dp.toPx(); val c = center; val chain = good.copy(alpha = if (p.dark) .22f else .18f)
-                if (left) drawRect(chain, Offset(0f, c.y - r), Size(c.x, 2 * r)); if (right) drawRect(chain, Offset(c.x, c.y - r), Size(size.width - c.x, 2 * r))
-                if (hit) drawCircle(chain, r) else if (!d.future) { drawCircle(p.track, r, style = Stroke(2.5.dp.toPx()))
+                // One shape for the circle and its links, drawn once, so the see-through fill never doubles up where they meet.
+                if (hit) { val band = Path().apply { addOval(Rect(c, r)); if (left) addRect(Rect(0f, c.y - r, c.x, c.y + r)); if (right) addRect(Rect(c.x, c.y - r, size.width, c.y + r)) }
+                    val one = Path(); one.op(Path().apply { addOval(Rect(c, r)) }, band, PathOperation.Union); drawPath(one, chain) }
+                else if (!d.future) { drawCircle(p.track, r, style = Stroke(2.5.dp.toPx()))
                     if (f > 0f) drawArc(accent, -90f, 360f * f, false, Offset(c.x - r, c.y - r), Size(2 * r, 2 * r), style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round)) }
                 if (chosen) drawCircle(p.text, r + 3.dp.toPx(), style = Stroke(1.5.dp.toPx()))
                 if (d.sessions > 0) drawCircle(if (hit) good else accent, 2.dp.toPx(), Offset(c.x, c.y + r - 6.dp.toPx()))

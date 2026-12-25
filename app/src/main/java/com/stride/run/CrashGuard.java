@@ -70,6 +70,7 @@ public final class CrashGuard extends Application implements androidx.work.Confi
                 + "Phone: " + Build.MANUFACTURER + " " + Build.MODEL + " (" + Build.DEVICE + ")\n"
                 + "Android " + Build.VERSION.RELEASE + " (SDK " + Build.VERSION.SDK_INT + ") · " + Build.DISPLAY + "\n\n" + w;
             if (body.length() > 12000) body = body.substring(0, 12000);
+            android.util.Log.e("KadammProblem", body);   // also in the log, so it can be read over USB
             try (FileOutputStream o = new FileOutputStream(file(c))) { o.write(body.getBytes(StandardCharsets.UTF_8)); }
             c.getSharedPreferences("kadamm_settings", Context.MODE_PRIVATE).edit().putLong("problemAt", System.currentTimeMillis()).commit();
         } catch (Throwable ignored) {}
