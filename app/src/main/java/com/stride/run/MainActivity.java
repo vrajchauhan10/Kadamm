@@ -80,7 +80,7 @@ import java.util.Map;
 
 public class MainActivity extends androidx.activity.ComponentActivity {
     private static final int PERMISSIONS=100;
-    private static final String APP_VERSION="13.2.0";private int dailyGoal(){return getSharedPreferences("kadamm_settings",MODE_PRIVATE).getInt("stepGoal",10000);}
+    private static final String APP_VERSION="13.2.1";private int dailyGoal(){return getSharedPreferences("kadamm_settings",MODE_PRIVATE).getInt("stepGoal",10000);}
     private int bg,panel,raised,lime,violet,accentOn,ink,muted,line,focus,positive,warning,critical; private boolean darkTheme=true;
     private SharedPreferences prefs; private FrameLayout root; private FrameLayout shell; private LinearLayout content,drawer;  private ScrollView scroller; private TextView timer,distance,pace,steps,status,start,accuracyLabel,activityModeLabel;private RouteView route; private Handler handler=new Handler(Looper.getMainLooper()); private String page="Today",activityType="Walk",activityRange="7D"; private Calendar shownMonth=Calendar.getInstance(),selectedDate=Calendar.getInstance(); private JSONObject lastSession; private float gestureDownX,gestureDownY;private long gestureDownAt;
     private static final int STEP_PERMISSION=101;private LinearLayout trackBox,trackStats,trackEnd;private TextView liveSpeed,liveElev,liveKcal;private Map<String,Long> dayTotals;private double idleLat,idleLon;private float idleAcc;private boolean hasIdle,stepListening,stepSetupShown,resumed,syncing;private long lastHealthRefresh;
@@ -3766,7 +3766,8 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));
     /** Rotation no longer recreates the screen; only refit what depends on the width. */
     @Override public void onConfigurationChanged(android.content.res.Configuration config){
         super.onConfigurationChanged(config);
-        if(drawer!=null){FrameLayout.LayoutParams p=(FrameLayout.LayoutParams)drawer.getLayoutParams();p.width=Math.min(dp(340),getResources().getDisplayMetrics().widthPixels-dp(48));drawer.setLayoutParams(p);}
+        // The menu now sits in the glass shell's own layout, not a FrameLayout: resize it whatever holds it.
+        if(drawer!=null&&drawer.getLayoutParams()!=null){android.view.ViewGroup.LayoutParams p=drawer.getLayoutParams();p.width=Math.min(dp(340),getResources().getDisplayMetrics().widthPixels-dp(48));drawer.setLayoutParams(p);}
         root.requestApplyInsets();
     }
     private void activityChoice(LinearLayout parent,String title,String sub,int res,String mode,String type){

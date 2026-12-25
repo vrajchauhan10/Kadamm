@@ -1,5 +1,11 @@
 # Changelog
 
+## 13.2.1 (versionCode 90, in progress)
+Fixes.
+- Kadamm no longer hits a problem when the phone turns, or changes its display or font size, while it's open (since 13.0 the side menu's resize assumed its old layout).
+- History's calendar: a streak of goal days is one even band, rounded at its first and last day, instead of half-shaded circles.
+- Problem reports are also written to the phone's log, so they can be read when the phone is connected for testing.
+
 ## 13.2.0 (versionCode 89)
 New History page, and wraps in your style.
 - History redesigned: the month's steps, goal days, daily average and distance; every day as a bar against your goal; a calendar where each day is a ring of its progress and goal days join into streaks; and the day you touch, with its sessions.
