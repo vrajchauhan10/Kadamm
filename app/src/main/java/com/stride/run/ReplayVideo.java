@@ -99,7 +99,7 @@ final class ReplayVideo {
         cv.save();cv.clipRect(0,0,W,MAP_H);map.draw(cv);cv.restore();
         p.setShader(new LinearGradient(0,MAP_H-120,0,MAP_H,Color.argb(0,Color.red(BG),Color.green(BG),Color.blue(BG)),BG,Shader.TileMode.CLAMP));cv.drawRect(0,MAP_H-120,W,MAP_H,p);
         p.setShader(new LinearGradient(0,0,0,170,dark?Color.argb(190,0,0,0):Color.argb(215,255,255,255),Color.argb(0,Color.red(BG),Color.green(BG),Color.blue(BG)),Shader.TileMode.CLAMP));cv.drawRect(0,0,W,170,p);p.setShader(null);
-        Drawable logo=c.getDrawable(dark?R.drawable.ic_kadamm_logo_dark:R.drawable.ic_kadamm_logo);if(logo!=null){logo.setBounds(40,46,40+64,46+64);logo.draw(cv);}
+        Drawable logo=c.getDrawable(com.stride.run.glass.Look.logo(dark));if(logo!=null){logo.setBounds(40,46,40+64,46+64);logo.draw(cv);}
         p.setColor(TEXT);p.setTypeface(Fonts.bold());p.setTextSize(34);p.setLetterSpacing(.16f);cv.drawText("KADAMM",120,90,p);p.setLetterSpacing(0f);
         double[] st=map.replayState();boolean done=fr>=1,run=st[1]>0&&!done;
         String chip=done?"FINISHED":run?"RUNNING":"WALKING";p.setTextSize(22);float cw=p.measureText(chip)+40;p.setColor(done?Color.rgb(52,168,83):run?ShareCard.RUN:RT);

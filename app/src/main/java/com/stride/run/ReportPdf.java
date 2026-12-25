@@ -38,7 +38,7 @@ final class ReportPdf {
         void newPage(){
             if(page!=null){footer();pdf.finishPage(page);}
             n++;page=pdf.startPage(new PdfDocument.PageInfo.Builder(W,H,n).create());cv=page.getCanvas();
-            Drawable logo=c.getDrawable(R.drawable.ic_kadamm_logo);if(logo!=null){logo.setBounds(M,M-6,M+26,M+20);logo.draw(cv);}
+            Drawable logo=c.getDrawable(com.stride.run.glass.Look.logo(false));if(logo!=null){logo.setBounds(M,M-6,M+26,M+20);logo.draw(cv);}
             p.setColor(INK);p.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));p.setTextSize(13);p.setLetterSpacing(.14f);cv.drawText("KADAMM",M+34,M+12,p);p.setLetterSpacing(0);
             p.setTypeface(Typeface.DEFAULT);p.setTextSize(9);p.setColor(MUTED);p.setTextAlign(Paint.Align.RIGHT);cv.drawText("Lab results · "+stamp,W-M,M+12,p);p.setTextAlign(Paint.Align.LEFT);
             p.setColor(LINE);p.setStrokeWidth(1);cv.drawLine(M,M+28,W-M,M+28,p);y=M+52;

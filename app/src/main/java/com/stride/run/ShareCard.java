@@ -44,7 +44,7 @@ final class ShareCard {
         }
         p.setShader(new LinearGradient(0,mapH-180,0,mapH,Color.argb(0,Color.red(BG),Color.green(BG),Color.blue(BG)),BG,Shader.TileMode.CLAMP));cv.drawRect(0,mapH-180,w,mapH,p);
         p.setShader(new LinearGradient(0,0,0,260,dark?Color.argb(190,0,0,0):Color.argb(215,255,255,255),Color.argb(0,Color.red(BG),Color.green(BG),Color.blue(BG)),Shader.TileMode.CLAMP));cv.drawRect(0,0,w,260,p);p.setShader(null);
-        Drawable logo=c.getDrawable(dark?R.drawable.ic_kadamm_logo_dark:R.drawable.ic_kadamm_logo);
+        Drawable logo=c.getDrawable(com.stride.run.glass.Look.logo(dark));
         if(logo!=null){logo.setBounds(64,72,64+96,72+96);logo.draw(cv);}
         p.setColor(TEXT);p.setTypeface(Fonts.bold());p.setTextSize(50);p.setLetterSpacing(.16f);cv.drawText("KADAMM",184,138,p);p.setLetterSpacing(0f);
         // Activity type chip, top right.

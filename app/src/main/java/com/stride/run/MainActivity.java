@@ -342,7 +342,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private AlertDialog.Builder dialog(){return new AlertDialog.Builder(this,GlassPopup.theme(darkTheme)){@Override public AlertDialog create(){AlertDialog d=super.create();GlassPopup.alert(d,darkTheme);return d;}};}
     /** The Kadamm wordmark as a real button: 48dp tall, whole area opens the menu. */
     /** The logo follows the app theme: blue badge in light, black badge with a blue dot in dark. */
-    private int logoRes(){return darkTheme?R.drawable.ic_kadamm_logo_dark:R.drawable.ic_kadamm_logo;}
+    private int logoRes(){return com.stride.run.glass.Look.logo(darkTheme);}
     private LinearLayout brandButton(){
         LinearLayout b=row();b.setPadding(dp(8),0,dp(10),0);b.setBackground(rippleOn(Color.TRANSPARENT,14));b.setFocusable(true);b.setClickable(true);b.setContentDescription("Kadamm menu");b.setOnClickListener(v->openDrawer());
         android.widget.ImageView menu=new android.widget.ImageView(this);menu.setImageResource(logoRes());b.addView(menu,lp(36,36));boolean slim=getResources().getConfiguration().screenWidthDp<400;TextView name=tx("KADAMM",slim?15:16,ink,true);name.setLetterSpacing(slim?.08f:.14f);LinearLayout.LayoutParams np=lp(-2,-2);np.leftMargin=dp(10);b.addView(name,np);
@@ -2724,7 +2724,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));
         finally{for(int i=0;i<off.size();i++)off.get(i).setVisibility(was[i]);
             for(int i=0;i<shown.size();i++){View v=shown.get(i);v.measure(View.MeasureSpec.makeMeasureSpec(box[i][2]-box[i][0],View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(box[i][3]-box[i][1],View.MeasureSpec.EXACTLY));v.layout(box[i][0],box[i][1],box[i][2],box[i][3]);v.requestLayout();}}
         // Footer: the Kadamm logo and name on the left, "crafted by V" on the right.
-        float fy=b.getHeight()-pad-foot/2f;android.graphics.drawable.Drawable logo=getDrawable(darkTheme?R.drawable.ic_kadamm_logo_dark:R.drawable.ic_kadamm_logo);int ls=dp(26);
+        float fy=b.getHeight()-pad-foot/2f;android.graphics.drawable.Drawable logo=getDrawable(com.stride.run.glass.Look.logo(darkTheme));int ls=dp(26);
         if(logo!=null){logo.setBounds(pad,(int)(fy-ls/2f),pad+ls,(int)(fy+ls/2f));logo.draw(c);}
         android.graphics.Paint tp=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);tp.setColor(ink);tp.setTextSize(dp(14));tp.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));tp.setLetterSpacing(.12f);
         c.drawText("KADAMM",pad+ls+dp(10),fy+dp(5),tp);
@@ -3011,7 +3011,7 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));
         int splash=night?Color.BLACK:Color.WHITE;FrameLayout layer=new FrameLayout(this);layer.setBackgroundColor(splash);layer.setClickable(true);root.addView(layer,new FrameLayout.LayoutParams(-1,-1));
         root.setBackgroundColor(splash);
         View circle=new View(this);circle.setBackground(shape(ViewColors.background(night),1000));int size=dp(112);layer.addView(circle,new FrameLayout.LayoutParams(size,size,Gravity.CENTER));
-        android.widget.ImageView logo=new android.widget.ImageView(this);logo.setImageResource(night?R.drawable.ic_kadamm_logo_dark:R.drawable.ic_kadamm_logo);logo.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        android.widget.ImageView logo=new android.widget.ImageView(this);logo.setImageResource(com.stride.run.glass.Look.logo(night));logo.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
         logo.setOutlineProvider(new android.view.ViewOutlineProvider(){@Override public void getOutline(View v,android.graphics.Outline o){o.setOval(0,0,v.getWidth(),v.getHeight());}});logo.setClipToOutline(true);
         layer.addView(logo,new FrameLayout.LayoutParams(size,size,Gravity.CENTER));
         circle.setScaleX(.2f);circle.setScaleY(.2f);circle.setAlpha(0f);logo.setScaleX(.6f);logo.setScaleY(.6f);logo.setAlpha(0f);

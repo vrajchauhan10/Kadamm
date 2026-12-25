@@ -81,6 +81,12 @@ object Look {
     @JvmStatic fun set(c: Context, i: Int) { val s = Style.entries[i]; c.getSharedPreferences(SETTINGS, Context.MODE_PRIVATE).edit().putString("glassStyle", s.name).apply(); style = s }
     @JvmStatic fun index() = style.ordinal
     @JvmStatic fun titles(): Array<String> = Style.entries.map { it.title }.toTypedArray()
+    /** The logo badge in the chosen style's colours. */
+    @JvmStatic fun logo(dark: Boolean): Int = when (style) {
+        Style.Abyss -> if (dark) com.stride.run.R.drawable.ic_kadamm_logo_abyss_dark else com.stride.run.R.drawable.ic_kadamm_logo_abyss
+        Style.Tide -> if (dark) com.stride.run.R.drawable.ic_kadamm_logo_tide_dark else com.stride.run.R.drawable.ic_kadamm_logo_tide
+        Style.Ocean -> if (dark) com.stride.run.R.drawable.ic_kadamm_logo_dark else com.stride.run.R.drawable.ic_kadamm_logo
+    }
 }
 
 object ReduceBlur {

@@ -25,7 +25,7 @@ final class ReportCard {
         int w=1080,h=1350;final int BG=dark?ShareCard.BLACK:Color.WHITE,TEXT=dark?Color.WHITE:Color.rgb(11,11,13),MUTED=dark?Color.rgb(154,160,166):Color.rgb(95,99,104),LINE=dark?Color.rgb(42,42,46):Color.rgb(227,227,230),BLUE=dark?ShareCard.ROUTE:ShareCard.BLUE;
         Bitmap b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);Canvas cv=new Canvas(b);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);cv.drawColor(BG);
         Typeface med=Fonts.bold();
-        Drawable logo=c.getDrawable(dark?R.drawable.ic_kadamm_logo_dark:R.drawable.ic_kadamm_logo);if(logo!=null){logo.setBounds(64,64,64+88,64+88);logo.draw(cv);}
+        Drawable logo=c.getDrawable(com.stride.run.glass.Look.logo(dark));if(logo!=null){logo.setBounds(64,64,64+88,64+88);logo.draw(cv);}
         p.setColor(TEXT);p.setTypeface(med);p.setTextSize(46);p.setLetterSpacing(.16f);cv.drawText("KADAMM",174,124,p);p.setLetterSpacing(0f);
         p.setTextSize(64);String title=per.title;p.setTextSize(64);while(p.measureText(title)>w-128&&p.getTextSize()>40)p.setTextSize(p.getTextSize()-2);cv.drawText(title,64,270,p);
         p.setTypeface(Typeface.DEFAULT);p.setColor(MUTED);p.setTextSize(36);cv.drawText(per.label,64,326,p);
