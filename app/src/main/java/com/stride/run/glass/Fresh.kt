@@ -94,7 +94,7 @@ object Fresh {
         val was = current; current = page
         if (was == null || was == page) return
         val done = CHANGES.filter { it.page == was && unseen(it) }.map { it.key }
-        if (done.isNotEmpty()) save(c, seen + done)
+        if (done.isNotEmpty()) { android.util.Log.i("KadammFresh", "seen on leaving $was for $page: $done"); save(c, seen + done) }
     }
     @JvmStatic fun listRead(c: Context) { list = CHANGES.first().version; c.getSharedPreferences(SETTINGS, Context.MODE_PRIVATE).edit().putString(LIST, list).apply() }
     /** Opening a change from the What's new list. */
@@ -111,6 +111,6 @@ object Fresh {
     val t = rememberInfiniteTransition(label = "fresh"); val k by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "breathe")
     Box(modifier.size(18.dp).semantics { contentDescription = "New" }, Alignment.Center) {
         Box(Modifier.size(18.dp).graphicsLayer { val s = if (still) .8f else .55f + .45f * k; scaleX = s; scaleY = s; alpha = if (still) .3f else .65f * (1f - k) + .1f }.background(c, CircleShape))
-        Box(Modifier.size(10.dp).background(c, CircleShape).border(1.dp, if (p.dark) Color.Black.copy(alpha = .45f) else Color.White, CircleShape))
+        Box(Modifier.size(10.dp).background(c, CircleShape).border(2.dp, if (p.dark) Color(0xFF0A1018) else Color.White, CircleShape))
     }
 }
