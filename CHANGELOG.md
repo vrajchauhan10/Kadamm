@@ -1,5 +1,12 @@
 # Changelog
 
+## 13.4.0 (versionCode 93)
+A new Profile, better-looking wraps, and a session card that stays.
+- Recording: swiping away the live session card no longer hides it. It comes straight back while the walk or run is recording, so Pause and Finish are always there; once the session is finished it can be swiped away. (Only the quiet "checking for a walk" card still stays away when swiped, until it becomes a session.)
+- Profile in the new glass design: your photo in a ring of your style's colours, name, email and backup capsule, with streak, badges and km explored; all-time steps, sessions, distance and moving time in one card; every page listed once in groups (Progress, Your data, Devices, App, About). Removed the duplicates: the second backup row, Activity calendar (the History tab) and Appearance (in Settings › Look and the menu).
+- Wraps page in the new glass design: a larger card that moves with your finger, design chips, a light/dark switch, and your years and months as chips. Changing the design or period no longer reloads the page.
+- Wrap cards: a new Headline design (your total in huge type, three tilted figures and a dot for every day, filled on goal); every design gets Kadamm's Outfit type, a fine print grain and faint map lines, in your style's colours; Receipt and Stats card now use your style instead of fixed grey and white; ups and downs use your style's good and warning colours.
+
 ## 13.3.1 (versionCode 92)
 New things are marked, and every change is shown before you update. (13.3.0 was a test build only.)
 - Home: today in the week row always shows the same steps as the ring (it could lag a step behind after a sync).

@@ -34,6 +34,17 @@ object Fresh {
 
     /** Newest first. Written for people, not developers. */
     @JvmField val CHANGES = listOf(
+        Change("Profile", "13.4.0", "A new Profile", listOf(
+            "Your photo, name and backup in one card, with your streak, badges and the ground you've explored.",
+            "All-time steps, sessions, distance and moving time together.",
+            "Every page listed once, in clear groups. The theme now lives in Settings › Look."), "Profile"),
+        Change("Wraps2", "13.4.0", "Better-looking wraps", listOf(
+            "A new design, Headline: your total in huge type, with a dot for every day.",
+            "Every design has a fine print texture and map lines, in your style's colours, in dark and light.",
+            "The Receipt and Stats card designs now match your style too.",
+            "Swipe the card for another design without the page reloading."), "Wraps"),
+        Change("Session", "13.4.0", "The session card stays", listOf(
+            "Swiping away the card of a walk or run you're recording no longer hides it: it comes straight back, so you can always pause or finish."), null),
         Change("Updates", "13.3.1", "Easier updates", listOf(
             "The version is now at the top of Home too: touch it to check for an update.",
             "Before you update, every change is shown in full.",
@@ -57,7 +68,7 @@ object Fresh {
     )
 
     /** Pages reached from the Profile tab, and from the side menu. */
-    @JvmField val PROFILE = arrayOf("Settings", "Wraps")
+    @JvmField val PROFILE = arrayOf("Profile", "Settings", "Wraps")
     @JvmField val MENU = arrayOf("History", "Settings", "Wraps", "Body")
 
     private const val SINCE = "freshSince"; private const val SEEN = "freshSeen"; private const val LIST = "freshList"

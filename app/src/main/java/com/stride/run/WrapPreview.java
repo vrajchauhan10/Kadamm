@@ -59,17 +59,24 @@ public class WrapPreview extends BroadcastReceiver {
         if (i.getBooleanExtra("cancelTest", false)) { android.app.NotificationManager nm = c.getSystemService(android.app.NotificationManager.class); if (nm != null) nm.cancel(7800); return; }
         if (i.getBooleanExtra("crashTest", false)) { new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> { throw new IllegalStateException("Kadamm crash test (adb)"); }); return; }
         if (i.getBooleanExtra("syncedTest", false)) { try { org.json.JSONArray a = DaySteps.sessions(c); org.json.JSONObject s = new org.json.JSONObject(a.optJSONObject(a.length() - 1).toString()); s.put("noPhone", true); s.put("source", "Samsung Health"); Reminders.postSynced(c, s, 0); } catch (Exception ignored) {} return; }
+        // The live card's swipe-away signal, as Android sends it (the service isn't exported, so adb can't send it itself).
+        if (i.getBooleanExtra("cardSwiped", false)) { c.startService(new Intent(c, RecorderService.class).setAction(RecorderService.ACTION_NOTIFICATION_HIDDEN)); return; }
         if (i.getStringExtra("watchDays") != null) { DaySteps.saveWatchDays(c, i.getStringExtra("watchDays")); return; }
         String period = i.getStringExtra("period"); if (period == null) return;
         PendingResult r = goAsync();
         new Thread(() -> {
             try {
-                VehicleSteps.importLedger(c); Wrap.Data d = Wrap.of(c, period); java.io.File dir = new java.io.File(c.getCacheDir(), "wrap-preview"); dir.mkdirs();
+                VehicleSteps.importLedger(c); Fonts.load(c); Wrap.Data d = Wrap.of(c, period); java.io.File dir = new java.io.File(c.getCacheDir(), "wrap-preview"); dir.mkdirs();
+                // --ez looks true: every app style too (Deep Ocean, Abyss, Tide), then the chosen one is put back.
+                boolean looks = i.getBooleanExtra("looks", false); com.stride.run.glass.Look.load(c); int was = com.stride.run.glass.Look.INSTANCE.getStyle().ordinal();
+                int lookCount = looks ? com.stride.run.glass.Style.getEntries().size() : 1;
+                for (int lk = 0; lk < lookCount; lk++) { if (looks) com.stride.run.glass.Look.set(c, lk); String tag = looks ? "-" + com.stride.run.glass.Look.INSTANCE.getStyle().name() : "";
                 for (int s = 0; s < Wrap.STYLES.length; s++) for (int k = 0; k < 2; k++) {
                     android.graphics.Bitmap b = Wrap.render(c, d, s, k == 1);
-                    try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(dir, period + "-" + s + (k == 1 ? "-dark" : "-light") + ".png"))) { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o); }
+                    try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(dir, period + tag + "-" + s + (k == 1 ? "-dark" : "-light") + ".png"))) { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o); }
                     b.recycle();
-                }
+                } }
+                if (looks) com.stride.run.glass.Look.set(c, was);
             } catch (Exception ex) { android.util.Log.w("KadammWrap", "preview failed", ex); } finally { r.finish(); }
         }).start();
     }

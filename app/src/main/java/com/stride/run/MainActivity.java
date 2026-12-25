@@ -80,7 +80,7 @@ import java.util.Map;
 
 public class MainActivity extends androidx.activity.ComponentActivity {
     private static final int PERMISSIONS=100;
-    private static final String APP_VERSION="13.3.1";private int dailyGoal(){return getSharedPreferences("kadamm_settings",MODE_PRIVATE).getInt("stepGoal",10000);}
+    private static final String APP_VERSION="13.4.0";private int dailyGoal(){return getSharedPreferences("kadamm_settings",MODE_PRIVATE).getInt("stepGoal",10000);}
     private int bg,panel,raised,lime,violet,accentOn,ink,muted,line,focus,positive,warning,critical; private boolean darkTheme=true;
     private SharedPreferences prefs; private FrameLayout root; private FrameLayout shell; private LinearLayout content,drawer;  private ScrollView scroller; private TextView timer,distance,pace,steps,status,start,accuracyLabel,activityModeLabel;private RouteView route; private Handler handler=new Handler(Looper.getMainLooper()); private String page="Today",activityType="Walk",activityRange="7D"; private Calendar shownMonth=Calendar.getInstance(),selectedDate=Calendar.getInstance(); private JSONObject lastSession; private float gestureDownX,gestureDownY;private long gestureDownAt;
     private static final int STEP_PERMISSION=101;private LinearLayout trackBox,trackStats,trackEnd;private TextView liveSpeed,liveElev,liveKcal;private Map<String,Long> dayTotals;private double idleLat,idleLon;private float idleAcc;private boolean hasIdle,stepListening,stepSetupShown,resumed,syncing;private long lastHealthRefresh;
@@ -719,76 +719,74 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         dialog().setTitle(title).setMessage(message).setNegativeButton("Cancel",(d,w)->{if(cancel!=null)cancel.run();}).setOnCancelListener(d->{if(cancel!=null)cancel.run();}).setPositiveButton("Confirm",(d,w)->{apply.run();toast("Saved");}).show();
     }
     /** Profile: you first (photo, name, email, level chips), then lifetime totals, records, shortcuts, account and appearance. */
+    private com.stride.run.glass.ProfilePage profilePage;
+    /** Profile: you and your lifetime figures, your watch, fitness and records, then everything else in groups, the account and the version. */
     private void renderProfile(){
         JSONArray h=history();LocalAccount.Account me=LocalAccount.current(this);Map<String,Long> totals=DaySteps.allDayTotals(this);int[] st=DaySteps.streaks(totals,dailyGoal());
         LinearLayout top=row();content.addView(top,lp(-1,48));LinearLayout.LayoutParams bbp=lp(-2,48);bbp.leftMargin=-dp(8);top.addView(brandButton(),bbp);
-        // Hero: photo with a camera badge, name with an edit pencil, email and member-since.
-        LinearLayout hero=col();hero.setGravity(Gravity.CENTER_HORIZONTAL);hero.setPadding(dp(18),dp(22),dp(18),dp(18));
-        hero.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{blend(panel,lime,darkTheme?.26f:.14f),panel}){{setCornerRadius(dp(24));setStroke(dp(1),blend(line,lime,.3f));}});
-        LinearLayout.LayoutParams hp=lp(-1,-2);hp.topMargin=dp(10);content.addView(hero,hp);
-        FrameLayout ph=new FrameLayout(this);hero.addView(ph,lp(104,104));
-        View av=avatarView(me,96);FrameLayout.LayoutParams avp=new FrameLayout.LayoutParams(dp(96),dp(96),Gravity.CENTER);ph.addView(av,avp);
-        ph.addView(new SyncMark(this,0),new FrameLayout.LayoutParams(-1,-1));
-        if(me!=null){android.widget.ImageView cam=icon(R.drawable.ic_my_location,accentOn,7);GradientDrawable cb=new GradientDrawable();cb.setShape(GradientDrawable.OVAL);cb.setColor(lime);cb.setStroke(dp(3),panel);cam.setBackground(cb);cam.setImageResource(android.R.drawable.ic_menu_camera);cam.setContentDescription("Change profile photo");ph.addView(cam,new FrameLayout.LayoutParams(dp(34),dp(34),Gravity.BOTTOM|Gravity.END));
-            View.OnClickListener pick=v->choosePhoto();cam.setOnClickListener(pick);av.setOnClickListener(pick);}
-        LinearLayout nr=row();nr.setGravity(Gravity.CENTER);LinearLayout.LayoutParams nrp=lp(-2,-2);nrp.topMargin=dp(14);hero.addView(nr,nrp);
-        nr.addView(tx(displayName(),24,ink,true));
-        if(me!=null){android.widget.ImageView pen=icon(R.drawable.ic_edit,muted,9);pen.setContentDescription("Edit name");pen.setBackground(rippleOn(Color.TRANSPARENT,18));pen.setOnClickListener(v->editName());nr.addView(pen,lp(36,36));}
-        TextView em=tx(me!=null?me.email:"Guest · sign in to put your name on your activity",12,muted,false);em.setGravity(Gravity.CENTER);hero.addView(em);
-        {LinearLayout sy=row();sy.setGravity(Gravity.CENTER);sy.setPadding(dp(12),0,dp(14),0);boolean ok=DriveSync.upToDate(this);int col=ok?green():critical;sy.setBackground(rippleOn(blend(panel,col,.16f),16));sy.addView(new SyncMark(this,18),lp(22,22));TextView syt=tx(syncText(),12,col,true);LinearLayout.LayoutParams stp=lp(-2,-2);stp.leftMargin=dp(6);sy.addView(syt,stp);sy.setFocusable(true);sy.setOnClickListener(v->navigate("Storage"));LinearLayout.LayoutParams syp=lp(-2,34);syp.topMargin=dp(10);hero.addView(sy,syp);}
-        if(me!=null){TextView since=tx("Member since "+new SimpleDateFormat("MMMM yyyy",Locale.getDefault()).format(new Date(me.created)),11,muted,false);since.setGravity(Gravity.CENTER);LinearLayout.LayoutParams sp=lp(-2,-2);sp.topMargin=dp(2);hero.addView(since,sp);}
-        LinearLayout chips=row();chips.setGravity(Gravity.CENTER);LinearLayout.LayoutParams cp=lp(-2,-2);cp.topMargin=dp(14);hero.addView(chips,cp);
+        if(profilePage==null)profilePage=new com.stride.run.glass.ProfilePage(this,new com.stride.run.glass.ProfileActions(){
+            @Override public void photo(){choosePhoto();}
+            @Override public void name(){editName();}
+            @Override public void backup(){navigate("Storage");}
+            @Override public void signIn(){showAuth(LocalAccount.exists(MainActivity.this));}
+            @Override public void link(String key){profileGo(key);}
+        });
         Insights.Coverage cv=Insights.coverage(h);int earned=0;for(Progress.Badge bd:Progress.badges(this,h,totals,dailyGoal()))if(bd.earned())earned++;
-        heroChip(chips,"🔥 "+st[0]+(st[0]==1?" day":" days"),flame());{TextView bc=heroChip(chips,"★ "+earned+" badges",lime);bc.setContentDescription(earned+" badges earned, show them");bc.setOnClickListener(v->{scrollToEarned=true;navigate("Achievements");});}heroChip(chips,String.format(Locale.US,"◎ %.1f km explored",cv.uniqueKm),teal());
-        if(me==null){Button in=button(LocalAccount.exists(this)?"Log in":"Create account",lime,accentOn);in.setTextSize(15);LinearLayout.LayoutParams ip=lp(-1,50);ip.topMargin=dp(16);hero.addView(in,ip);in.setOnClickListener(v->showAuth(LocalAccount.exists(this)));}
-        // Lifetime totals.
         long steps=0;for(Long v:totals.values())steps+=v;double km=distanceAll(h);long ms=0;for(int i=0;i<h.length();i++){JSONObject o=h.optJSONObject(i);if(o!=null)ms+=o.optLong("durationMs",0);}
-        TextView lh=tx("ALL TIME",10,muted,true);lh.setLetterSpacing(.08f);LinearLayout.LayoutParams lhp=lp(-1,-2);lhp.topMargin=dp(20);content.addView(lh,lhp);
-        LinearLayout r1=glanceRow();glance(r1,"STEPS",steps>=100000?String.format(Locale.US,"%.0fk",steps/1000d):String.format(Locale.US,"%,d",steps),"",lime,"▶",null,totals.size()+" days counted");glance(r1,"SESSIONS",String.valueOf(h.length()),"",purple(),"◷",null,String.format(Locale.US,"%.1f km · %dh %02dm",km,ms/3600000,(ms/60000)%60));
+        java.io.File pf=me!=null&&me.photo!=null?new java.io.File(me.photo):null;
+        String n=me!=null?me.name:null,ini="KA";if(n!=null&&!n.trim().isEmpty()){String[] w=n.trim().split("\\s+");ini=(w[0].substring(0,1)+(w.length>1?w[w.length-1].substring(0,1):"")).toUpperCase(Locale.getDefault());}
+        profilePage.setDark(darkTheme);
+        profilePage.setData(new com.stride.run.glass.ProfileData(displayName(),me!=null?me.email:null,me!=null?"Member since "+new SimpleDateFormat("MMMM yyyy",Locale.getDefault()).format(new Date(me.created)):null,
+            pf!=null&&pf.exists()?avatarBitmap(pf):null,ini,LocalAccount.exists(this)?"Log in":"Create account",syncText(),DriveSync.upToDate(this),st[0],earned,cv.uniqueKm,steps,totals.size(),h.length(),km,ms));
+        addGlass(profilePage.getTop());
         renderWatchConnection(false);
         renderFitnessSnapshot(h);
         renderRecords();
-        // Everything else, grouped the same way as the menu.
-        boolean hcOn=getSharedPreferences("kadamm_health",MODE_PRIVATE).getBoolean("healthConnected",false);
-        LinearLayout g1=linkGroup("PROGRESS");
-        profileLink(g1,"Achievements",earned+" badges earned · see them",R.drawable.ic_trophy,flame(),()->{scrollToEarned=true;navigate("Achievements");});
-        profileLink(g1,"Goals and targets",String.format(Locale.US,"%,d steps a day",dailyGoal()),R.drawable.ic_flag,green(),()->navigate("Goals"));
-        profileLink(g1,"Reports","Weeks and months",R.drawable.ic_chart,purple(),()->navigate("Reports"));
-        profileLink(g1,"Wraps","Your month and year as a picture",R.drawable.ic_share,lime,()->navigate("Wraps"));
-        profileLink(g1,"Kadamm Trainer","Today's workout and the week ahead",R.drawable.ic_bolt,teal(),()->navigate("Trainer"));
-        LinearLayout g2=linkGroup("YOUR DATA");
-        profileLink(g2,"Activity calendar","Your days and sessions",R.drawable.ic_calendar,purple(),()->navigate("History"));
-        profileLink(g2,"Places you walk","Your street map",R.drawable.ic_my_location,teal(),()->navigate("Places"));
-        profileLink(g2,"Import history","From Samsung Health, Zepp, Google Fit",R.drawable.ic_download,indigo(),()->navigate("Import"));
-        profileLink(g2,"Google backup",!DriveSync.linked(this)?"Off · your data is only on this phone":!DriveSync.lastError(this).isEmpty()?"Needs attention":"On · "+backupAge(),R.drawable.ic_storage,DriveSync.linked(this)?green():flame(),()->navigate("Storage"));
-        profileLink(g2,"Storage & backup","Save or restore a copy",R.drawable.ic_storage,indigo(),()->navigate("Storage"));
-        LinearLayout g3=linkGroup("DATA & DEVICES");
-        profileLink(g3,"Step sources & health",!DaySteps.hcSteps(this)?"Phone sensor only":hcOn?"Health Connect connected":"Health Connect not set up",R.drawable.ic_heart,green(),()->navigate("Health"));
-        profileLink(g3,"Connect your watch",watchData()?"Watch data arriving":"Step by step",R.drawable.ic_timer,teal(),()->navigate("WatchSetup"));
-        LinearLayout g4=linkGroup("APP SETTINGS");
-        profileLink(g4,"Settings","Theme, blur and everything else",R.drawable.ic_settings,indigo(),()->navigate("Settings"));
-        profileLink(g4,"Permissions","Location, steps, battery",R.drawable.ic_shield,indigo(),()->navigate("Permissions"));
-        profileLink(g4,"Notifications",notificationsAllowed()?"On":"Off",R.drawable.ic_bell,flame(),()->navigate("Notifications"));
-        profileLink(g4,"Auto-tracking",AutoTrack.enabled(this)?"On":"Off",R.drawable.ic_run,green(),()->navigate("Auto"));
-        profileLink(g4,"Share Kadamm","Send the app to a friend",R.drawable.ic_share,lime,this::shareApp);
-        profileLink(g4,"Privacy policy","What stays on your phone, and what doesn't",R.drawable.ic_layers,indigo(),this::showPrivacy);
-        renderAccount();
-        renderWhatsNew();
+        // Everything else, grouped the same way as the menu. Each page appears once (the calendar is the History tab, the theme is in Settings).
+        boolean hcOn=getSharedPreferences("kadamm_health",MODE_PRIVATE).getBoolean("healthConnected",false),linked=DriveSync.linked(this),backupBad=linked&&!DriveSync.lastError(this).isEmpty();
+        java.util.List<com.stride.run.glass.ProfileGroup> gs=new ArrayList<>();
+        gs.add(new com.stride.run.glass.ProfileGroup("Progress",java.util.Arrays.asList(
+            plink("Achievements",R.drawable.ic_trophy,"Achievements",earned+(earned==1?" badge earned":" badges earned"),Tone.Goals,false),
+            plink("Goals",R.drawable.ic_flag,"Goals and targets",String.format(Locale.US,"%,d steps a day",dailyGoal()),Tone.Steps,false),
+            plink("Reports",R.drawable.ic_chart,"Reports","Weeks and months",Tone.Water,false),
+            plink("Wraps",R.drawable.ic_layers,"Wraps","Your month and year as a picture",Tone.Calories,false),
+            plink("Trainer",R.drawable.ic_bolt,"Kadamm Trainer","Today's workout and the week ahead",Tone.Heart,false))));
+        gs.add(new com.stride.run.glass.ProfileGroup("Your data",java.util.Arrays.asList(
+            plink("Places",R.drawable.ic_place,"Places you walk","Your street map",Tone.Distance,false),
+            plink("Import",R.drawable.ic_download,"Import history","From Samsung Health, Zepp, Google Fit",Tone.Water,false),
+            plink("Storage",R.drawable.ic_storage,"Storage & backup",!linked?"Google backup off · only on this phone":backupBad?"Google backup needs attention":"Google backup on · "+backupAge(),linked&&!backupBad?Tone.Goals:Tone.Calories,!linked||backupBad))));
+        gs.add(new com.stride.run.glass.ProfileGroup("Devices",java.util.Arrays.asList(
+            plink("Health",R.drawable.ic_heart,"Step sources & health",!DaySteps.hcSteps(this)?"Phone sensor only":hcOn?"Health Connect connected":"Health Connect not set up",Tone.Heart,false),
+            plink("WatchSetup",R.drawable.ic_timer,"Connect your watch",watchData()?"Watch data arriving":"Step by step",Tone.Distance,false))));
+        gs.add(new com.stride.run.glass.ProfileGroup("App",java.util.Arrays.asList(
+            plink("Settings",R.drawable.ic_settings,"Settings","Style, theme, blur and everything else",Tone.Neutral,false),
+            plink("Permissions",R.drawable.ic_shield,"Permissions","Location, steps, battery",Tone.Goals,false),
+            plink("Notifications",R.drawable.ic_bell,"Notifications",notificationsAllowed()?"On":"Off",Tone.Calories,false),
+            plink("Auto",R.drawable.ic_run,"Auto-tracking",AutoTrack.enabled(this)?"On":"Off",Tone.Steps,false))));
+        gs.add(new com.stride.run.glass.ProfileGroup("About",java.util.Arrays.asList(
+            new com.stride.run.glass.ProfileLink("WhatsNew",R.drawable.ic_sparkle,"What's new","In Kadamm "+APP_VERSION+" and the updates before it",Tone.Steps,com.stride.run.glass.Fresh.listNew(),false),
+            plink("Share",R.drawable.ic_share,"Share Kadamm","Send the app to a friend",Tone.Water,false),
+            plink("Privacy",R.drawable.ic_lock,"Privacy policy","What stays on your phone, and what doesn't",Tone.Neutral,false))));
+        profilePage.setGroups(gs);addGlass(profilePage.getLinks());
+        if(me!=null)renderAccount();   // a guest signs up from the card at the top
         renderAppVersion();
-        LinearLayout appearance=card();appearance.addView(tx("Appearance",16,ink,true));String selected=getSharedPreferences("kadamm_settings",MODE_PRIVATE).getString("themeMode","system");LinearLayout choices=row();LinearLayout.LayoutParams chp=lp(-1,42);chp.topMargin=dp(12);appearance.addView(choices,chp);for(String mode:new String[]{"Light","Dark","System"}){boolean active=mode.equalsIgnoreCase(selected);Button b=button(mode,active?lime:raised,active?accentOn:ink);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-1,1);if(choices.getChildCount()>0)bp.leftMargin=dp(7);choices.addView(b,bp);b.setOnClickListener(v->{if(mode.toLowerCase(Locale.US).equals(selected))return;confirmChange("Switch to "+mode.toLowerCase(Locale.US)+" theme?","Kadamm will redraw in the "+mode.toLowerCase(Locale.US)+" theme.",()->{getSharedPreferences("kadamm_settings",MODE_PRIVATE).edit().putString("themeMode",mode.toLowerCase(Locale.US)).apply();applyTheme();renderPage();},null);});}
+    }
+    private com.stride.run.glass.ProfileLink plink(String key,int icon,String title,String sub,Tone tone,boolean alert){return new com.stride.run.glass.ProfileLink(key,icon,title,sub,tone,com.stride.run.glass.Fresh.isNew(key),alert);}
+    private void profileGo(String key){
+        switch(key){
+            case "Achievements":scrollToEarned=true;navigate("Achievements");break;
+            case "Streak":navigate("History");break;
+            case "WhatsNew":showWhatsNew();break;
+            case "Share":shareApp();break;
+            case "Privacy":showPrivacy();break;
+            default:navigate(key);
+        }
     }
     private void changePassword(){
         android.widget.EditText cur=field("Current password",android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD),nw=field("New password (8+ characters)",android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD),cf=field("Confirm new password",android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         LinearLayout box=col();box.setPadding(dp(20),dp(8),dp(20),0);for(android.widget.EditText e:new android.widget.EditText[]{cur,nw,cf}){LinearLayout.LayoutParams p=lp(-1,54);p.topMargin=dp(8);box.addView(e,p);}
         AlertDialog d=dialog().setTitle("Change password").setView(box).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();
         d.setOnShowListener(x->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{String err=LocalAccount.changePassword(this,cur.getText().toString(),nw.getText().toString(),cf.getText().toString());if(err!=null){(err.contains("current")?cur:nw).setError(err);return;}d.dismiss();toast("Password changed");}));d.show();
-    }
-    private TextView heroChip(LinearLayout p,String text,int color){TextView t=tx(text,11,darkTheme?blend(color,Color.WHITE,.2f):blend(color,Color.BLACK,.25f),true);t.setPadding(dp(10),dp(6),dp(10),dp(6));t.setBackground(shape(blend(panel,color,darkTheme?.22f:.14f),14));LinearLayout.LayoutParams lp2=lp(-2,-2);if(p.getChildCount()>0)lp2.leftMargin=dp(6);p.addView(t,lp2);return t;}
-    private LinearLayout linkGroup(String title){TextView t=tx(title,10,muted,true);t.setLetterSpacing(.08f);LinearLayout.LayoutParams tp=lp(-1,-2);tp.topMargin=dp(20);tp.leftMargin=dp(4);content.addView(t,tp);LinearLayout c=card();c.setPadding(dp(6),dp(6),dp(6),dp(6));((LinearLayout.LayoutParams)c.getLayoutParams()).topMargin=dp(6);return c;}
-    private void profileLink(LinearLayout parent,String title,String sub,int res,int color,Runnable go){
-        LinearLayout r=row();r.setPadding(dp(10),dp(10),dp(10),dp(10));r.setBackground(rippleOn(Color.TRANSPARENT,14));r.setFocusable(true);r.setContentDescription(title);parent.addView(r,lp(-1,-2));
-        android.widget.ImageView ic=icon(res,accentOn,8);ic.setBackground(shape(color,12));if(com.stride.run.glass.Fresh.isNew(title))r.addView(withDot(ic,38),lp(38,38));else r.addView(ic,lp(38,38));
-        LinearLayout t=col();LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,-2,1);tp.leftMargin=dp(12);r.addView(t,tp);t.addView(tx(title,15,ink,true));t.addView(tx(sub,11,muted,false));r.addView(tx("›",22,muted,false));r.setOnClickListener(v->go.run());
     }
     /** A round avatar: the account's photo, or its initials on the accent colour. */
     private static String avatarKey;private static android.graphics.Bitmap avatarCache;
@@ -2011,14 +2009,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     }
     /** Profile: this version, and an update when there is one. */
     /** Profile's "What's new" row: a dot until the list has been opened. */
-    private void renderWhatsNew(){
-        LinearLayout c=card();
-        LinearLayout r=row();c.addView(r,lp(-1,-2));r.setBackground(rippleOn(Color.TRANSPARENT,14));r.setFocusable(true);r.setContentDescription("What's new in Kadamm "+APP_VERSION);
-        android.widget.ImageView ic=icon(R.drawable.ic_bolt,accentOn,8);ic.setBackground(shape(lime,12));if(com.stride.run.glass.Fresh.listNew())r.addView(withDot(ic,38),lp(38,38));else r.addView(ic,lp(38,38));
-        LinearLayout t=col();LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,-2,1);tp.leftMargin=dp(12);r.addView(t,tp);
-        t.addView(tx("What's new",15,ink,true));t.addView(tx("In Kadamm "+APP_VERSION+" and the updates before it",11,muted,false));r.addView(tx("›",22,muted,false));
-        r.setOnClickListener(v->showWhatsNew());
-    }
     /** Every recent change with its smaller changes; a dot on the ones not looked at yet, and a way to go to each. */
     private void showWhatsNew(){
         com.stride.run.glass.Fresh.listRead(this);
@@ -4447,67 +4437,45 @@ sheet.setPadding(dp(20),dp(10),dp(20),dp(24));
     }
     // ---- Wraps: a month or a year as a story-sized picture, in three styles, light or dark ----
     private String wrapPeriod;private android.graphics.Bitmap wrapBitmap;private boolean wrapShareNow;
+    private com.stride.run.glass.WrapsPage wrapsPage;
     private void renderWraps(){
-        brand("YOUR PROGRESS","Wraps",null);SharedPreferences ks=getSharedPreferences("kadamm_settings",MODE_PRIVATE);
+        brand("YOUR PROGRESS","Wraps",null);
         java.util.List<String> periods=Wrap.periods(this);
         if(periods.isEmpty()){LinearLayout e=card();e.addView(tx("Your first wrap appears once Kadamm has a day of steps or a session.",13,muted,false));return;}
         if(wrapPeriod==null||!periods.contains(wrapPeriod)){Calendar now=Calendar.getInstance();if(now.get(Calendar.DAY_OF_MONTH)<=7)now.add(Calendar.MONTH,-1);String m=new SimpleDateFormat("yyyy-MM",Locale.US).format(now.getTime());
             wrapPeriod=null;if(periods.contains(m))wrapPeriod=m;else for(String x:periods)if(x.length()==7){wrapPeriod=x;break;}if(wrapPeriod==null)wrapPeriod=periods.get(0);}
-        final String per=wrapPeriod;int style=Wrap.styleFor(this,per);boolean dark=ks.getBoolean("wrapDark",darkTheme);
-        TextView title=tx(per.length()==4?"Your "+per+" wrap":"Your "+new SimpleDateFormat("MMMM yyyy",Locale.getDefault()).format(parseDay(per+"-01"))+" wrap",18,ink,true);content.addView(title);
-        content.addView(tx("A new design each "+(per.length()==4?"year":"month")+". Swipe the card or pick one below.",12,muted,false));
-        // Preview, drawn off the main thread at full story size; swipe it to change the design.
-        int w=getResources().getDisplayMetrics().widthPixels-dp(40),h=w*16/9;
-        FrameLayout box=new FrameLayout(this);box.setBackground(shape(raised,18));box.setClipToOutline(true);LinearLayout.LayoutParams bxp=new LinearLayout.LayoutParams(w,h);bxp.topMargin=dp(12);content.addView(box,bxp);
-        TextView wait=tx("Drawing your wrap…",13,muted,false);wait.setGravity(Gravity.CENTER);box.addView(wait,new FrameLayout.LayoutParams(-1,-1));
-        android.widget.ImageView iv=new android.widget.ImageView(this);iv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);box.addView(iv,new FrameLayout.LayoutParams(-1,-1));
-        java.util.function.IntConsumer pick=ns->{int n=((ns%Wrap.STYLES.length)+Wrap.STYLES.length)%Wrap.STYLES.length;ks.edit().putInt("wrapStyle_"+per,n).apply();int y=scroller.getScrollY();wrapSlide=ns>style?1:-1;
-            // Rebuilt after the touch that asked for it has finished: rebuilding inside it removed the views Android was still dispatching to.
-            scroller.post(()->{if(!"Wraps".equals(page))return;renderPageNow();scroller.post(()->scroller.scrollTo(0,y));});};
-        // Sideways drags change the design; up and down are left to the page, so it still scrolls over the card.
-        float[] down={0,0};boolean[] side={false};int slop=android.view.ViewConfiguration.get(this).getScaledTouchSlop();
-        box.setOnTouchListener((v,e)->{switch(e.getActionMasked()){
-            case MotionEvent.ACTION_DOWN:down[0]=e.getX();down[1]=e.getY();side[0]=false;return true;
-            case MotionEvent.ACTION_MOVE:{float dx=e.getX()-down[0],dy=e.getY()-down[1];
-                if(!side[0]&&Math.abs(dx)>slop*2&&Math.abs(dx)>Math.abs(dy)*1.3f){side[0]=true;v.getParent().requestDisallowInterceptTouchEvent(true);}
-                if(side[0])iv.setTranslationX(dx*.6f);return true;}
-            case MotionEvent.ACTION_UP:{float dx=e.getX()-down[0];if(side[0]&&Math.abs(dx)>dp(60))pick.accept(style+(dx<0?1:-1));else iv.animate().translationX(0).setDuration(150).start();side[0]=false;return true;}
-            case MotionEvent.ACTION_CANCEL:iv.animate().translationX(0).setDuration(150).start();side[0]=false;return true;}
-            return false;});
-        // Dots: which of the designs this is.
-        LinearLayout dots=row();dots.setGravity(Gravity.CENTER);LinearLayout.LayoutParams dsp=lp(-1,18);dsp.topMargin=dp(8);content.addView(dots,dsp);
-        for(int i=0;i<Wrap.STYLES.length;i++){View d0=new View(this);d0.setBackground(shape(i==style?lime:line,4));LinearLayout.LayoutParams dp0=lp(i==style?18:7,7);dp0.leftMargin=dp(3);dp0.rightMargin=dp(3);dots.addView(d0,dp0);}
-        android.widget.HorizontalScrollView hs=new android.widget.HorizontalScrollView(this);hs.setHorizontalScrollBarEnabled(false);LinearLayout.LayoutParams hsp=lp(-1,40);hsp.topMargin=dp(8);content.addView(hs,hsp);LinearLayout sr=row();hs.addView(sr);
-        for(int i=0;i<Wrap.STYLES.length;i++){final int si=i;boolean on=i==style;Button b=button(Wrap.STYLES[i],on?lime:raised,on?accentOn:ink);b.setPadding(dp(14),0,dp(14),0);LinearLayout.LayoutParams bp=lp(-2,-1);bp.rightMargin=dp(6);sr.addView(b,bp);b.setOnClickListener(v->{if(si!=style)pick.accept(si);});if(on)hs.post(()->hs.smoothScrollTo(Math.max(0,b.getLeft()-dp(40)),0));}
-        LinearLayout tr=row();LinearLayout.LayoutParams trp=lp(-1,40);trp.topMargin=dp(8);content.addView(tr,trp);
-        for(int i=0;i<2;i++){final boolean d2=i==1;boolean on=d2==dark;Button b=button(d2?"Dark":"Light",on?lime:raised,on?accentOn:ink);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-1,1);if(i>0)bp.leftMargin=dp(6);tr.addView(b,bp);b.setOnClickListener(v->{if(d2==dark)return;ks.edit().putBoolean("wrapDark",d2).apply();int y=scroller.getScrollY();wrapSlide=0;renderPageNow();scroller.post(()->scroller.scrollTo(0,y));});}
-        LinearLayout br=row();LinearLayout.LayoutParams brp=lp(-1,50);brp.topMargin=dp(10);content.addView(br,brp);
-        Button share=button("Share",lime,accentOn),save=button("Save to Photos",raised,ink);share.setTextSize(15);br.addView(share,new LinearLayout.LayoutParams(0,-1,1));LinearLayout.LayoutParams svp=new LinearLayout.LayoutParams(0,-1,1);svp.leftMargin=dp(8);br.addView(save,svp);
-        share.setEnabled(false);save.setEnabled(false);
-        // Your wraps, by year: the year's own wrap first, then its months.
-        TextView yh=tx("YOUR WRAPS",10,muted,true);yh.setLetterSpacing(.08f);LinearLayout.LayoutParams yhp=lp(-1,-2);yhp.topMargin=dp(22);content.addView(yh,yhp);
-        java.util.List<String> years=new java.util.ArrayList<>();for(String x:periods)if(x.length()==4)years.add(x);
-        for(String yr:years){LinearLayout yc=card();LinearLayout yrow=row();yrow.setGravity(Gravity.CENTER_VERTICAL);yc.addView(yrow);
-            yrow.addView(tx(yr,22,ink,true),new LinearLayout.LayoutParams(0,-2,1));boolean yOn=yr.equals(per);Button yb=button(yOn?"Year wrap ✓":"Year wrap",yOn?lime:raised,yOn?accentOn:ink);yb.setPadding(dp(14),0,dp(14),0);yrow.addView(yb,lp(-2,38));yb.setOnClickListener(v->{wrapPeriod=yr;wrapSlide=0;renderPageNow();scroller.post(()->scroller.smoothScrollTo(0,0));});
-            LinearLayout grid=col();LinearLayout.LayoutParams gp=lp(-1,-2);gp.topMargin=dp(10);yc.addView(grid,gp);LinearLayout rowM=null;int k=0;
-            for(String m:periods){if(m.length()!=7||!m.startsWith(yr))continue;if(k%4==0){rowM=row();LinearLayout.LayoutParams rp=lp(-1,40);if(k>0)rp.topMargin=dp(6);grid.addView(rowM,rp);}
-                boolean on=m.equals(per);Button mb=button(new SimpleDateFormat("MMM",Locale.getDefault()).format(parseDay(m+"-01")),on?lime:raised,on?accentOn:ink);LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(0,-1,1);if(k%4>0)mp.leftMargin=dp(6);rowM.addView(mb,mp);
-                mb.setOnClickListener(v->{wrapPeriod=m;wrapSlide=0;renderPageNow();scroller.post(()->scroller.smoothScrollTo(0,0));});k++;}
-            for(int f=k%4;f>0&&f<4;f++){View pad=new View(this);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(0,1,1);pp.leftMargin=dp(6);rowM.addView(pad,pp);}}
-        int slide=wrapSlide;wrapSlide=0;
-        new Thread(()->{Wrap.Data d=Wrap.of(this,per);android.graphics.Bitmap bmp=d.empty()?null:Wrap.render(this,d,style,dark);
-            runOnUiThread(()->{if(!"Wraps".equals(page)||!per.equals(wrapPeriod))return;
-                if(bmp==null){wait.setText("Nothing recorded in this period yet.");return;}
-                wrapBitmap=bmp;iv.setImageBitmap(bmp);wait.setVisibility(View.GONE);share.setEnabled(true);save.setEnabled(true);
-                // Arrives with a little motion: sliding in from the side you swiped, or rising into place.
-                if(!reducedMotion()){if(slide!=0){iv.setTranslationX(slide*w*.6f);iv.setAlpha(0f);iv.animate().translationX(0).alpha(1f).setDuration(260).setInterpolator(EASE).start();}
-                    else{iv.setScaleX(.92f);iv.setScaleY(.92f);iv.setAlpha(0f);iv.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(380).setInterpolator(new android.view.animation.OvershootInterpolator(1.1f)).start();}}
-                String caption="My "+(d.year?d.label:d.shortLabel+" "+per.substring(0,4))+" on Kadamm";
-                share.setOnClickListener(v->{try{java.io.File dir=new java.io.File(getCacheDir(),"share");dir.mkdirs();java.io.File f=new java.io.File(dir,"kadamm-wrap.png");try(java.io.FileOutputStream out=new java.io.FileOutputStream(f)){bmp.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out);}
-                    shareSheet("Share your wrap",caption,androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".files",f),"image/png");}catch(Exception e){toast("Couldn't prepare the picture");}});
-                save.setOnClickListener(v->saveToPhotos(bmp));if(wrapShareNow){wrapShareNow=false;share.performClick();}});},"KadammWrap").start();
+        if(wrapsPage==null)wrapsPage=new com.stride.run.glass.WrapsPage(this,new com.stride.run.glass.WrapsActions(){
+            @Override public void style(int i){int n=Wrap.STYLES.length;getSharedPreferences("kadamm_settings",MODE_PRIVATE).edit().putInt("wrapStyle_"+wrapPeriod,((i%n)+n)%n).apply();showWrap();}
+            @Override public void dark(boolean on){getSharedPreferences("kadamm_settings",MODE_PRIVATE).edit().putBoolean("wrapDark",on).apply();showWrap();}
+            @Override public void period(String p){wrapPeriod=p;showWrap();scroller.smoothScrollTo(0,0);}
+            @Override public void share(){shareWrap();}
+            @Override public void save(){if(wrapBitmap!=null)saveToPhotos(wrapBitmap);}
+        });
+        wrapsPage.setDark(darkTheme);showWrap();addGlass(wrapsPage.getView());
     }
-    private int wrapSlide;
+    /** Fills the Wraps page for [wrapPeriod] and draws its card off the main thread, at full story size. */
+    private void showWrap(){
+        java.util.List<String> periods=Wrap.periods(this);final String per=wrapPeriod;if(per==null)return;
+        int style=Wrap.styleFor(this,per);boolean dark=getSharedPreferences("kadamm_settings",MODE_PRIVATE).getBoolean("wrapDark",darkTheme);
+        java.util.List<com.stride.run.glass.WrapYear> years=new ArrayList<>();
+        for(String yr:periods){if(yr.length()!=4)continue;java.util.List<kotlin.Pair<String,String>> ms=new ArrayList<>();
+            for(String m:periods)if(m.length()==7&&m.startsWith(yr))ms.add(new kotlin.Pair<>(new SimpleDateFormat("MMM",Locale.getDefault()).format(parseDay(m+"-01")),m));
+            java.util.Collections.reverse(ms);years.add(new com.stride.run.glass.WrapYear(yr,ms));}
+        String title=per.length()==4?"Your "+per+" wrap":"Your "+new SimpleDateFormat("MMMM yyyy",Locale.getDefault()).format(parseDay(per+"-01"))+" wrap";
+        wrapsPage.setData(new com.stride.run.glass.WrapsData(per,title,java.util.Arrays.asList(Wrap.STYLES),style,dark,years));
+        wrapsPage.setPicture(null);wrapsPage.setEmpty(false);wrapBitmap=null;
+        new Thread(()->{Wrap.Data d=Wrap.of(this,per);android.graphics.Bitmap bmp=d.empty()?null:Wrap.render(this,d,style,dark);
+            runOnUiThread(()->{if(!"Wraps".equals(page)||!per.equals(wrapPeriod)||Wrap.styleFor(this,per)!=style)return;
+                wrapCaption="My "+(d.year?d.label:d.shortLabel+" "+per.substring(0,4))+" on Kadamm";
+                if(bmp==null){wrapsPage.setEmpty(true);return;}
+                wrapBitmap=bmp;wrapsPage.setPicture(bmp);if(wrapShareNow){wrapShareNow=false;shareWrap();}});},"KadammWrap").start();
+    }
+    private String wrapCaption="";
+    private void shareWrap(){
+        android.graphics.Bitmap bmp=wrapBitmap;if(bmp==null)return;
+        try{java.io.File dir=new java.io.File(getCacheDir(),"share");dir.mkdirs();java.io.File f=new java.io.File(dir,"kadamm-wrap.png");try(java.io.FileOutputStream out=new java.io.FileOutputStream(f)){bmp.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out);}
+            shareSheet("Share your wrap",wrapCaption,androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".files",f),"image/png");}catch(Exception e){toast("Couldn't prepare the picture");}
+    }
     private Date parseDay(String k){try{return DaySteps.parseDay(k);}catch(Exception e){return new Date();}}
     private void renderAchievements(){
         brand("YOUR PROGRESS","Achievements",null);
